@@ -1,0 +1,200 @@
+// Package auth handles ETSI portal authentication.
+//
+// ETSI and 3GPP share the same EOL (ETSI Online) login system via
+// /ETSIPages/LoginEOL.ashx. The auth flow:
+//
+//  1. (Optional) GET the portal landing page to establish session cookies.
+//  2. POST a JSON body {"username":..., "password":...} to LoginEOL.ashx
+//     with Content-type: application/json; charset=UTF-8.
+//     The server replies with empty body on success or "Failed" on bad creds.
+//
+// Reverse-engineered from the portal's own login() JS handler at
+// portal.etsi.org/tb.aspx (the one bound to EOLPassword's onkeydown=Enter).
+//
+// Some corporate networks may have their login attempts rejected by
+// ETSI-side IP throttling/lockout even with valid credentials. As a fallback,
+// users may import session cookies captured from a successful browser login
+// (see ImportCookies / "etsi-portal-tool login --cookies").
+package auth
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/cookiejar"
+	"net/url"
+	"strings"
+	"time"
+)
+
+const (
+	// PortalBase is the ETSI portal root.
+	PortalBase = "https://portal.etsi.org"
+	// LoginEndpoint is the EOL login handler (JSON POST).
+	LoginEndpoint = PortalBase + "/ETSIPages/LoginEOL.ashx"
+	// WarmupURL is a page that establishes the ASP.NET session cookies.
+	WarmupURL = PortalBase + "/tb.aspx"
+	// DefaultUserAgent identifies the client to ETSI.
+	DefaultUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
+		"AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+)
+
+// ErrInvalidCredentials is returned when the server replies with "Failed".
+// Note: ETSI may also return Failed when the account is temporarily locked
+// after repeated failed attempts (typically clears in 15-30 min) or when the
+// source IP is rate-limited — not necessarily a wrong password.
+var ErrInvalidCredentials = errors.New("ETSI portal rejected login (\"Failed\" — bad credentials, account lockout, or IP rate limit)")
+
+// Client is an authenticated HTTP client for the ETSI portal.
+// Its cookie jar carries the session across requests.
+type Client struct {
+	HTTP      *http.Client
+	UserAgent string
+	Username  string
+}
+
+// NewClient creates an unauthenticated client with a fresh cookie jar.
+func NewClient() (*Client, error) {
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		return nil, fmt.Errorf("creating cookie jar: %w", err)
+	}
+	return &Client{
+		HTTP: &http.Client{
+			Jar:     jar,
+			Timeout: 30 * time.Second,
+			CheckRedirect: func(req *http.Request, via []*http.Request) error {
+				if len(via) >= 10 {
+					return errors.New("stopped after 10 redirects")
+				}
+				return nil
+			},
+		},
+		UserAgent: DefaultUserAgent,
+	}, nil
+}
+
+// Login performs the EOL authentication flow against the portal.
+// On success, the Client's cookie jar holds session cookies usable for
+// subsequent authenticated requests.
+func (c *Client) Login(username, password string) error {
+	// Step 1: warmup GET to establish session cookies (optional but harmless).
+	if err := c.warmup(); err != nil {
+		// Warmup failures shouldn't block — login often works without it.
+		// Just log and continue.
+		_ = err
+	}
+
+	// Step 2: POST credentials as JSON to LoginEOL.ashx.
+	payload, err := json.Marshal(map[string]string{
+		"username": username,
+		"password": password,
+	})
+	if err != nil {
+		return fmt.Errorf("marshalling login payload: %w", err)
+	}
+
+	req, err := http.NewRequest(http.MethodPost, LoginEndpoint, bytes.NewReader(payload))
+	if err != nil {
+		return fmt.Errorf("building login request: %w", err)
+	}
+	req.Header.Set("Content-type", "application/json; charset=UTF-8")
+	req.Header.Set("Accept", "*/*")
+	req.Header.Set("Origin", PortalBase)
+	req.Header.Set("Referer", PortalBase+"/")
+	req.Header.Set("User-Agent", c.UserAgent)
+
+	resp, err := c.HTTP.Do(req)
+	if err != nil {
+		return fmt.Errorf("posting login: %w", err)
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 4096))
+	if err != nil {
+		return fmt.Errorf("reading login response: %w", err)
+	}
+	bodyStr := strings.TrimSpace(string(body))
+
+	// EOL convention: "Failed" body → bad credentials / lockout / rate limit.
+	if strings.EqualFold(bodyStr, "failed") {
+		return ErrInvalidCredentials
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("unexpected status %d: %s", resp.StatusCode, truncate(bodyStr, 200))
+	}
+
+	c.Username = username
+	return nil
+}
+
+// ImportCookies populates the client's cookie jar from a browser-captured
+// Cookie header string (e.g. "GItbid=275; ASPSESSIONIDxxx=...; .ASPXAUTH=...").
+// Use this as a fallback when programmatic login is rate-limited.
+func (c *Client) ImportCookies(cookieHeader string) error {
+	u, err := url.Parse(PortalBase)
+	if err != nil {
+		return err
+	}
+	// Wrap in a fake request to leverage Go's parser.
+	req := &http.Request{Header: http.Header{"Cookie": []string{cookieHeader}}}
+	cookies := req.Cookies()
+	if len(cookies) == 0 {
+		return errors.New("no cookies parsed from header")
+	}
+	c.HTTP.Jar.SetCookies(u, cookies)
+	return nil
+}
+
+// VerifySession does an authenticated GET against a protected endpoint to
+// confirm the session is alive. Returns nil if the session is valid.
+func (c *Client) VerifySession() error {
+	req, err := http.NewRequest(http.MethodGet, PortalBase+"/tb.aspx?tbid=275", nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("User-Agent", c.UserAgent)
+	resp, err := c.HTTP.Do(req)
+	if err != nil {
+		return fmt.Errorf("verify GET: %w", err)
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	// If response contains the login form, the session is dead.
+	if strings.Contains(string(body), "EOLUsername") && strings.Contains(string(body), "EOLPassword") {
+		return errors.New("session expired (login form returned)")
+	}
+	return nil
+}
+
+func (c *Client) warmup() error {
+	req, err := http.NewRequest(http.MethodGet, WarmupURL, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("User-Agent", c.UserAgent)
+	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+	resp, err := c.HTTP.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
+	return nil
+}
+
+// Cookies returns the current cookies for the portal domain (debug aid).
+func (c *Client) Cookies() []*http.Cookie {
+	u, _ := url.Parse(PortalBase)
+	return c.HTTP.Jar.Cookies(u)
+}
+
+func truncate(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return s[:n] + "…"
+}
