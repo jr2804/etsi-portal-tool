@@ -28,6 +28,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/jan-reimes/etsi-portal-tool/internal/tlsclient"
 )
 
 const (
@@ -62,15 +64,22 @@ type Client struct {
 }
 
 // NewClient creates an unauthenticated client with a fresh cookie jar.
+//
+// The HTTP transport uses uTLS to impersonate Chrome's TLS fingerprint,
+// bypassing the TLS-fingerprint-based blocking that ETSI applies to Go's
+// default crypto/tls ClientHello. Without uTLS, the login POST returns
+// "Failed" from corporate IPs even with correct credentials.
 func NewClient() (*Client, error) {
 	jar, err := cookiejar.New(nil)
 	if err != nil {
 		return nil, fmt.Errorf("creating cookie jar: %w", err)
 	}
+	transport := tlsclient.NewChromeTransport()
 	return &Client{
 		HTTP: &http.Client{
 			Jar:     jar,
 			Timeout: 30 * time.Second,
+			Transport: transport,
 			CheckRedirect: func(req *http.Request, via []*http.Request) error {
 				if len(via) >= 10 {
 					return errors.New("stopped after 10 redirects")
