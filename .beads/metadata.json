@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "etsi",
+  "project_id": "5a3d0a38-9e45-4b9f-99c7-908d8927141c"
+}
