@@ -35,6 +35,11 @@ const (
 	PortalBase = "https://portal.etsi.org"
 	// LoginEndpoint is the EOL login handler (JSON POST).
 	LoginEndpoint = PortalBase + "/ETSIPages/LoginEOL.ashx"
+	// LoginURL is the dedicated login page that establishes the ASP.NET session.
+	// The 3gpp-crawler warms up against this page (not a content page) before
+	// posting credentials — it sets session cookies that the login handler ties
+	// authentication to.
+	LoginURL = PortalBase + "/login.aspx"
 	// WarmupURL is a page that establishes the ASP.NET session cookies.
 	WarmupURL = PortalBase + "/tb.aspx"
 	// DefaultUserAgent identifies the client to ETSI.
@@ -81,11 +86,11 @@ func NewClient() (*Client, error) {
 // On success, the Client's cookie jar holds session cookies usable for
 // subsequent authenticated requests.
 func (c *Client) Login(username, password string) error {
-	// Step 1: warmup GET to establish session cookies (optional but harmless).
+	// Step 1: warmup GET to establish session cookies.
+	// This is critical — the login handler ties auth to the session created
+	// by this initial page load (same as the browser loading tb.aspx).
 	if err := c.warmup(); err != nil {
-		// Warmup failures shouldn't block — login often works without it.
-		// Just log and continue.
-		_ = err
+		_ = err // non-fatal
 	}
 
 	// Step 2: POST credentials as JSON to LoginEOL.ashx.
@@ -102,9 +107,10 @@ func (c *Client) Login(username, password string) error {
 		return fmt.Errorf("building login request: %w", err)
 	}
 	req.Header.Set("Content-type", "application/json; charset=UTF-8")
-	req.Header.Set("Accept", "*/*")
+	req.Header.Set("Accept", "application/json, text/javascript, */*; q=0.01")
+	req.Header.Set("X-Requested-With", "XMLHttpRequest")
 	req.Header.Set("Origin", PortalBase)
-	req.Header.Set("Referer", PortalBase+"/")
+	req.Header.Set("Referer", LoginURL)
 	req.Header.Set("User-Agent", c.UserAgent)
 
 	resp, err := c.HTTP.Do(req)
@@ -127,7 +133,39 @@ func (c *Client) Login(username, password string) error {
 		return fmt.Errorf("unexpected status %d: %s", resp.StatusCode, truncate(bodyStr, 200))
 	}
 
+	// Step 3: The login POST marks the session as authenticated server-side
+	// but does NOT set the .ASPXAUTH cookie. The browser's login() JS calls
+	// location.reload() after success, which triggers a GET that picks up the
+	// Forms Authentication cookie. We replicate that here.
+	if err := c.fetchAuthCookie(); err != nil {
+		return fmt.Errorf("fetching auth cookie after login: %w", err)
+	}
+
 	c.Username = username
+	return nil
+}
+
+// fetchAuthCookie completes the authentication chain after the login POST.
+//
+// The login POST sets .DOTNETNUKE (DNN auth ticket) via a 302 redirect.
+// However, the ETSI portal also uses Classic ASP components that need their
+// own session cookies (ASPSESSIONID*). Loading a Classic ASP page (normally
+// loaded as an iframe during a full page load) establishes these sessions.
+func (c *Client) fetchAuthCookie() error {
+	// Load a Classic ASP page to pick up ASPSESSIONID* cookies.
+	aspURL := PortalBase + "/Portal_Pub/form1.asp?tbid=275&SubTB=275,634&Alone=1"
+	req, err := http.NewRequest(http.MethodGet, aspURL, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("User-Agent", c.UserAgent)
+	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+	resp, err := c.HTTP.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
 	return nil
 }
 
@@ -151,32 +189,42 @@ func (c *Client) ImportCookies(cookieHeader string) error {
 
 // VerifySession does an authenticated GET against a protected endpoint to
 // confirm the session is alive. Returns nil if the session is valid.
+//
+// IMPORTANT: Do NOT check for EOLUsername in the HTML — it is ALWAYS present
+// in the page HTML, even when authenticated (the login form is hidden by
+// CSS/JS). Instead, we call the REST API IsLoggedIn endpoint.
 func (c *Client) VerifySession() error {
-	req, err := http.NewRequest(http.MethodGet, PortalBase+"/tb.aspx?tbid=275", nil)
+	req, err := http.NewRequest(http.MethodGet,
+		PortalBase+"/webservices/Rest/Meetings.svc/IsLoggedIn?t="+fmt.Sprintf("%d", time.Now().UnixMilli()), nil)
 	if err != nil {
 		return err
 	}
 	req.Header.Set("User-Agent", c.UserAgent)
+	req.Header.Set("Accept", "application/json, text/javascript, */*; q=0.01")
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
 		return fmt.Errorf("verify GET: %w", err)
 	}
 	defer resp.Body.Close()
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	// If response contains the login form, the session is dead.
-	if strings.Contains(string(body), "EOLUsername") && strings.Contains(string(body), "EOLPassword") {
-		return errors.New("session expired (login form returned)")
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
+	bodyStr := strings.TrimSpace(string(body))
+	if bodyStr != "true" {
+		return fmt.Errorf("session not authenticated (IsLoggedIn returned %q)", bodyStr)
 	}
 	return nil
 }
 
 func (c *Client) warmup() error {
-	req, err := http.NewRequest(http.MethodGet, WarmupURL, nil)
+	req, err := http.NewRequest(http.MethodGet, LoginURL, nil)
 	if err != nil {
 		return err
 	}
 	req.Header.Set("User-Agent", c.UserAgent)
 	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+	req.Header.Set("Accept-Language", "en-US,en;q=0.9")
+	req.Header.Set("Accept-Encoding", "gzip, deflate, br")
+	req.Header.Set("Connection", "keep-alive")
+	req.Header.Set("Upgrade-Insecure-Requests", "1")
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
 		return err
