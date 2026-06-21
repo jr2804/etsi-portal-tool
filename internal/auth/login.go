@@ -24,7 +24,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/http/cookiejar"
 	"net/url"
 	"strings"
 	"time"
@@ -44,9 +43,10 @@ const (
 	LoginURL = PortalBase + "/login.aspx"
 	// WarmupURL is a page that establishes the ASP.NET session cookies.
 	WarmupURL = PortalBase + "/tb.aspx"
-	// DefaultUserAgent identifies the client to ETSI.
-	DefaultUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
-		"AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+	// DefaultUserAgent is empty — SURF sets the correct UA for the chosen
+	// impersonation profile (Chrome or Firefox). Do NOT override it or the
+	// TLS/UA mismatch will trigger bot detection.
+	DefaultUserAgent = ""
 )
 
 // ErrInvalidCredentials is returned when the server replies with "Failed".
@@ -65,28 +65,17 @@ type Client struct {
 
 // NewClient creates an unauthenticated client with a fresh cookie jar.
 //
-// The HTTP transport uses uTLS to impersonate Chrome's TLS fingerprint,
-// bypassing the TLS-fingerprint-based blocking that ETSI applies to Go's
-// default crypto/tls ClientHello. Without uTLS, the login POST returns
-// "Failed" from corporate IPs even with correct credentials.
+// The HTTP transport uses SURF to impersonate Chrome's TLS fingerprint AND
+// HTTP/2 settings, bypassing the TLS-fingerprint-based blocking that ETSI
+// applies to Go's default crypto/tls ClientHello. Without this, the login
+// POST returns "Failed" from corporate IPs even with correct credentials.
 func NewClient() (*Client, error) {
-	jar, err := cookiejar.New(nil)
+	httpClient, err := tlsclient.NewFirefoxClient()
 	if err != nil {
-		return nil, fmt.Errorf("creating cookie jar: %w", err)
+		return nil, fmt.Errorf("creating Firefox-impersonating HTTP client: %w", err)
 	}
-	transport := tlsclient.NewChromeTransport()
 	return &Client{
-		HTTP: &http.Client{
-			Jar:     jar,
-			Timeout: 30 * time.Second,
-			Transport: transport,
-			CheckRedirect: func(req *http.Request, via []*http.Request) error {
-				if len(via) >= 10 {
-					return errors.New("stopped after 10 redirects")
-				}
-				return nil
-			},
-		},
+		HTTP:      httpClient,
 		UserAgent: DefaultUserAgent,
 	}, nil
 }
@@ -115,12 +104,13 @@ func (c *Client) Login(username, password string) error {
 	if err != nil {
 		return fmt.Errorf("building login request: %w", err)
 	}
+	c.setUserAgent(req)
 	req.Header.Set("Content-type", "application/json; charset=UTF-8")
 	req.Header.Set("Accept", "application/json, text/javascript, */*; q=0.01")
 	req.Header.Set("X-Requested-With", "XMLHttpRequest")
 	req.Header.Set("Origin", PortalBase)
 	req.Header.Set("Referer", LoginURL)
-	req.Header.Set("User-Agent", c.UserAgent)
+	c.setUserAgent(req)
 
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
@@ -167,7 +157,7 @@ func (c *Client) fetchAuthCookie() error {
 	if err != nil {
 		return err
 	}
-	req.Header.Set("User-Agent", c.UserAgent)
+	c.setUserAgent(req)
 	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
@@ -208,7 +198,7 @@ func (c *Client) VerifySession() error {
 	if err != nil {
 		return err
 	}
-	req.Header.Set("User-Agent", c.UserAgent)
+	c.setUserAgent(req)
 	req.Header.Set("Accept", "application/json, text/javascript, */*; q=0.01")
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
@@ -223,12 +213,20 @@ func (c *Client) VerifySession() error {
 	return nil
 }
 
+// setUserAgent sets the User-Agent header only if non-empty.
+// When empty (default), SURF's impersonation provides the correct UA.
+func (c *Client) setUserAgent(req *http.Request) {
+	if c.UserAgent != "" {
+		req.Header.Set("User-Agent", c.UserAgent)
+	}
+}
+
 func (c *Client) warmup() error {
 	req, err := http.NewRequest(http.MethodGet, LoginURL, nil)
 	if err != nil {
 		return err
 	}
-	req.Header.Set("User-Agent", c.UserAgent)
+	c.setUserAgent(req)
 	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
 	req.Header.Set("Accept-Language", "en-US,en;q=0.9")
 	req.Header.Set("Accept-Encoding", "gzip, deflate, br")
