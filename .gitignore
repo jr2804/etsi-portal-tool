@@ -30,6 +30,9 @@ Thumbs.db
 # Beads — keep .beads/ tracked but ignore lock/cache
 .beads/*.db-shm
 .beads/*.db-wal
+# Dolt embedded database is platform-specific binary data
+# Rebuild on other platforms via: bd init && bd import
+.beads/embeddeddolt/
 
 # Beads / Dolt files (added by bd init)
 .dolt/
