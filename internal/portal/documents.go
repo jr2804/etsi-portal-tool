@@ -145,3 +145,26 @@ func extractFilename(resp *http.Response, uid string) string {
 func DownloadURL(uid string) string {
 	return fmt.Sprintf("https://portal.etsi.org/TDocOutput/TDoc.aspx?uid=%s", uid)
 }
+
+// DumpContributionHTML fetches the raw HTML of the contribution portlet
+// for debugging purposes. Uses plain HTTP (no browser needed).
+func (s *DocumentService) DumpContributionHTML(tbid int, meetingID string) (string, error) {
+	baseURL := s.client.authURL("")
+	pageURL := fmt.Sprintf("%s/ngppapp/ContributionPortlet.aspx?tbid=%d&MeetingID=%s&Alone=1",
+		baseURL, tbid, meetingID)
+
+	html, err := s.fetchPage(pageURL)
+	if err != nil {
+		return "", fmt.Errorf("fetching contribution page: %w", err)
+	}
+
+	// If there's a page-size dropdown, postback to "All" for complete data.
+	if strings.Contains(string(html), `ddlNbItemsPerPage`) {
+		html, err = s.postbackAll(pageURL, string(html))
+		if err != nil {
+			return "", fmt.Errorf("postback to select all items: %w", err)
+		}
+	}
+
+	return string(html), nil
+}

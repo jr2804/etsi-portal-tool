@@ -29,8 +29,7 @@ delegation) plus a local web GUI (installable as a PWA on Android/iOS).
 | HTML templates   | [templ](https://github.com/a-h/templ)                                |
 | Interactivity    | HTMX (no SPA framework)                                              |
 | Mobile           | PWA — `manifest.json` + service worker, embedded via Go `embed`      |
-| HTML scraping    | [goquery](https://github.com/PuerkitoBio/goquery)                    |
-| ASP.NET fallback | [chromedp](https://github.com/chromedp/chromedp) — for `__doPostBack` flows |
+| HTML scraping    | [goquery](https://github.com/PuerkitoBio/goquery) — plain HTTP, no browser needed |
 | Credential vault | Argon2id + AES-256-GCM, pure-Go (`golang.org/x/crypto`), no CGO      |
 | Storage          | `~/.etsi-portal-tool/` — encrypted vault + SQLite metadata cache     |
 | Issue tracking   | [beads](https://github.com/gastownhall/beads) — embedded Dolt DB     |
@@ -115,7 +114,7 @@ etsi-portal-tool/
 ├── internal/
 │   ├── auth/                   # EOL login, cookie import, session verify
 │   ├── cli/                    # Cobra commands
-│   ├── portal/                 # meeting/document scraping (WIP)
+│   ├── portal/                 # meeting/document scraping (plain HTTP)
 │   └── web/                    # Chi + templ + HTMX server (WIP)
 ├── .beads/                     # beads issue tracker DB (Dolt)
 ├── .env.example                # template for ETSI_USERNAME/ETSI_PASSWORD

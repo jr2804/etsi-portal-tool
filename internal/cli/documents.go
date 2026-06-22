@@ -6,10 +6,8 @@ import (
 	"os"
 	"strings"
 	"text/tabwriter"
-	"time"
 
 	"github.com/jan-reimes/etsi-portal-tool/internal/portal"
-	"github.com/jan-reimes/etsi-portal-tool/internal/scraper"
 	"github.com/spf13/cobra"
 )
 
@@ -26,11 +24,9 @@ var documentsCmd = &cobra.Command{
 	Aliases: []string{"document", "doc", "tdoc"},
 	Short:   "List, inspect, and download technical documents (TDocs)",
 	Long: `List, inspect, and download technical documents (TDocs).
-
-The --tc flag accepts a TBID or short code (e.g. STQ, stq).
-
-The 'list' subcommand requires a meeting ID from 'meetings list --browser'.
-It scrapes the contribution portlet (no authentication needed).
+The 'list' subcommand scrapes the contribution portlet via plain HTTP
+(no browser needed). No authentication required — contributions are
+publicly visible.
 
 Subcommands:
 
@@ -49,8 +45,9 @@ var documentsListCmd = &cobra.Command{
 	Short: "List all TDocs for a meeting",
 	Long: `List all technical documents (contributions) for a meeting.
 
-Requires a meeting ID (from 'meetings list --tc STQ --browser') and
-the committee code. Scrapes the contribution portlet via headless Chrome.
+Requires a meeting ID (from 'meetings list --tc STQ') and
+the committee code. Scrapes the contribution portlet via plain HTTP
+(no browser needed).
 
 Use --type to filter by document type (Agenda, Draft, Report, LSin, etc.).
 Use --search to filter by title text.
@@ -78,13 +75,13 @@ Examples:
 
 		// Apply filters.
 		if docFilterType != "" {
-			tdocs = filterTDocs(tdocs, func(d scraper.ScrapedTDoc) bool {
+			tdocs = filterTDocs(tdocs, func(d portal.ScrapedTDoc) bool {
 				return strings.EqualFold(d.Type, docFilterType)
 			})
 		}
 		if docFilterText != "" {
 			search := strings.ToLower(docFilterText)
-			tdocs = filterTDocs(tdocs, func(d scraper.ScrapedTDoc) bool {
+			tdocs = filterTDocs(tdocs, func(d portal.ScrapedTDoc) bool {
 				return strings.Contains(strings.ToLower(d.Title), search) ||
 					strings.Contains(strings.ToLower(d.UID), search)
 			})
@@ -145,7 +142,7 @@ Examples:
 		}
 
 		// Find the document by UID (case-insensitive).
-		var found *scraper.ScrapedTDoc
+		var found *portal.ScrapedTDoc
 		for i := range tdocs {
 			if strings.EqualFold(tdocs[i].UID, uid) {
 				found = &tdocs[i]
@@ -215,7 +212,7 @@ Examples:
 				return err
 			}
 
-			var found *scraper.ScrapedTDoc
+			var found *portal.ScrapedTDoc
 			for i := range tdocs {
 				if strings.EqualFold(tdocs[i].UID, uidArg) {
 					found = &tdocs[i]
@@ -306,24 +303,20 @@ Examples:
 	},
 }
 
-// scrapeTDocs is a shared helper that loads TDocs via headless browser.
-func scrapeTDocs(tbid int, meetingID string) ([]scraper.ScrapedTDoc, error) {
-	b, err := scraper.NewBrowser()
+// scrapeTDocs is a shared helper that loads TDocs via plain HTTP (no browser needed).
+func scrapeTDocs(tbid int, meetingID string) ([]portal.ScrapedTDoc, error) {
+	pc, err := newPortalClient()
 	if err != nil {
-		return nil, fmt.Errorf("creating browser: %w", err)
+		return nil, fmt.Errorf("creating portal client: %w", err)
 	}
-	defer b.Close()
+	defer pc.Close()
 
-	s := scraper.New(b)
-	ctx, cancel := b.NewContext(45 * time.Second)
-	defer cancel()
-
-	return s.ListTDocs(ctx, tbid, meetingID)
+	return pc.Documents().ListTDocsHTTP(tbid, meetingID)
 }
 
 // filterTDocs applies a predicate filter to the TDoc list.
-func filterTDocs(docs []scraper.ScrapedTDoc, pred func(scraper.ScrapedTDoc) bool) []scraper.ScrapedTDoc {
-	var result []scraper.ScrapedTDoc
+func filterTDocs(docs []portal.ScrapedTDoc, pred func(portal.ScrapedTDoc) bool) []portal.ScrapedTDoc {
+	var result []portal.ScrapedTDoc
 	for _, d := range docs {
 		if pred(d) {
 			result = append(result, d)
