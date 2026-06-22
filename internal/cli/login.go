@@ -9,6 +9,7 @@ import (
 
 	"github.com/jan-reimes/etsi-portal-tool/internal/auth"
 	"github.com/jan-reimes/etsi-portal-tool/internal/session"
+	"github.com/jan-reimes/etsi-portal-tool/internal/vault"
 	"github.com/spf13/cobra"
 )
 
@@ -16,6 +17,8 @@ var (
 	loginCookies string
 	loginVerify  bool
 	loginBrowser bool
+	loginVault   bool
+	loginService string
 )
 
 var loginCmd = &cobra.Command{
@@ -26,12 +29,16 @@ var loginCmd = &cobra.Command{
 Modes:
 
   1) Credentials (default): reads ETSI_USERNAME and ETSI_PASSWORD from env
-     and POSTs to LoginEOL.ashx via uTLS (Chrome fingerprint).
+     and POSTs to LoginEOL.ashx via SURF (Chrome fingerprint).
 
-  2) Cookies (--cookies): import a Cookie header captured from a successful
+  2) Vault (--vault): reads credentials from the encrypted credential vault
+     at ~/.etsi-portal-tool/vault.enc. Defaults to service name "etsi";
+     override with --service.
+
+  3) Cookies (--cookies): import a Cookie header captured from a successful
      browser login (DevTools → Network → request → Headers → Cookie).
 
-  3) Browser (--browser): launches Camoufox (anti-detect Firefox) to
+  4) Browser (--browser): launches Camoufox (anti-detect Firefox) to
      authenticate and extract all cookies including HttpOnly ones. Requires
      camoufox-browser installed as a uv tool.
 
@@ -67,20 +74,26 @@ Modes:
 			}
 			fmt.Println("✓ Cookies imported")
 
-		default:
-			u := os.Getenv("ETSI_USERNAME")
-			p := os.Getenv("ETSI_PASSWORD")
-			if u == "" || p == "" {
-				return errors.New("ETSI_USERNAME and ETSI_PASSWORD must be set " +
-					"(or use --cookies / --browser)")
-			}
-			if err := client.Login(u, p); err != nil {
-				// If direct login fails (rate limit), suggest --browser
-				fmt.Fprintf(os.Stderr, "Direct login failed: %v\n", err)
-				fmt.Fprintln(os.Stderr, "Tip: use --browser to authenticate via Camoufox (bypasses rate limiting)")
+		case loginVault:
+			if err := loginFromVault(client); err != nil {
 				return err
 			}
-			fmt.Printf("✓ Logged in as %s\n", client.Username)
+
+		default:
+			// Default: try env vars first, then fall back to vault.
+			u := os.Getenv("ETSI_USERNAME")
+			p := os.Getenv("ETSI_PASSWORD")
+			if u != "" && p != "" {
+				if err := client.Login(u, p); err != nil {
+					fmt.Fprintf(os.Stderr, "Direct login failed: %v\n", err)
+					fmt.Fprintln(os.Stderr, "Tip: use --vault or --browser for alternative auth methods")
+					return err
+				}
+				fmt.Printf("✓ Logged in as %s\n", client.Username)
+			} else if err := loginFromVault(client); err != nil {
+				return errors.New("ETSI_USERNAME and ETSI_PASSWORD must be set " +
+					"(or use --vault / --cookies / --browser)")
+			}
 		}
 
 		// Print session cookies (truncated).
@@ -110,11 +123,51 @@ Modes:
 	},
 }
 
+// loginFromVault reads credentials from the vault and authenticates.
+func loginFromVault(client *auth.Client) error {
+	service := loginService
+	if service == "" {
+		service = "etsi"
+	}
+
+	configDir, err := vault.ConfigDir()
+	if err != nil {
+		return fmt.Errorf("finding config dir: %w", err)
+	}
+
+	v, err := vault.Open(configDir)
+	if err != nil {
+		return fmt.Errorf("opening vault: %w", err)
+	}
+
+	// Try ETSI_VAULT_PASSPHRASE env var first, then prompt.
+	if err := v.Open(); err != nil {
+		return fmt.Errorf("opening vault (set ETSI_VAULT_PASSPHRASE or use --browser/--cookies): %w", err)
+	}
+
+	entry, err := v.Get(service)
+	if err != nil {
+		return fmt.Errorf("no credentials for service %q in vault; use 'vault set %s <username>'", service, service)
+	}
+
+	if err := client.Login(entry.Username, entry.Password); err != nil {
+		fmt.Fprintf(os.Stderr, "Login with vault credentials failed: %v\n", err)
+		fmt.Fprintln(os.Stderr, "Tip: update your vault credentials with 'vault set' or try --browser")
+		return err
+	}
+	fmt.Printf("✓ Logged in as %s (from vault)\n", client.Username)
+	return nil
+}
+
 func init() {
 	loginCmd.Flags().StringVar(&loginCookies, "cookies", "",
 		"Import a browser Cookie header instead of using credentials")
 	loginCmd.Flags().BoolVar(&loginBrowser, "browser", false,
 		"Authenticate via Camoufox browser (bypasses rate limiting)")
+	loginCmd.Flags().BoolVar(&loginVault, "vault", false,
+		"Read credentials from encrypted vault")
+	loginCmd.Flags().StringVar(&loginService, "service", "etsi",
+		"Vault service name to use (default: etsi)")
 	loginCmd.Flags().BoolVar(&loginVerify, "verify", false,
 		"Verify the session against a protected page after login")
 	RootCmd.AddCommand(loginCmd)
@@ -125,7 +178,26 @@ func loginViaBrowser() (string, error) {
 	u := os.Getenv("ETSI_USERNAME")
 	p := os.Getenv("ETSI_PASSWORD")
 	if u == "" || p == "" {
-		return "", errors.New("ETSI_USERNAME and ETSI_PASSWORD must be set")
+		// Try reading from vault first.
+		service := loginService
+		if service == "" {
+			service = "etsi"
+		}
+		configDir, _ := vault.ConfigDir()
+		v, err := vault.Open(configDir)
+		if err == nil {
+			if err := v.Open(); err == nil {
+				entry, err := v.Get(service)
+				if err == nil {
+					u = entry.Username
+					p = entry.Password
+				}
+			}
+		}
+	}
+	if u == "" || p == "" {
+		return "", errors.New("ETSI_USERNAME and ETSI_PASSWORD must be set " +
+			"(or store credentials in vault with 'vault set etsi <username>')")
 	}
 
 	scriptPath := "scripts/camoufox_login.py"
@@ -142,9 +214,5 @@ func loginViaBrowser() (string, error) {
 		return "", fmt.Errorf("camoufox script: %w", err)
 	}
 
-	// The script prints a JSON array of cookies to stdout.
-	// Convert to Cookie header format.
-	// For simplicity, the script also prints the cookie header to stderr.
-	// Here we parse the JSON and build the header.
 	return string(output), nil
 }

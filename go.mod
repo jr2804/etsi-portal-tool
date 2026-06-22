@@ -5,6 +5,8 @@ go 1.26.4
 require (
 	github.com/enetx/surf v1.0.200
 	github.com/spf13/cobra v1.10.2
+	golang.org/x/crypto v0.41.0
+	golang.org/x/term v0.34.0
 )
 
 require (
@@ -21,7 +23,6 @@ require (
 	github.com/refraction-networking/utls v1.8.3-0.20260301010127-aa6edf4b11af // indirect
 	github.com/spf13/pflag v1.0.9 // indirect
 	github.com/wzshiming/socks5 v0.7.0 // indirect
-	golang.org/x/crypto v0.41.0 // indirect
 	golang.org/x/net v0.43.0 // indirect
 	golang.org/x/sys v0.35.0 // indirect
 	golang.org/x/text v0.35.0 // indirect

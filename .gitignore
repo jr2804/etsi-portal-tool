@@ -10,7 +10,6 @@ etsi-portal-tool.exe
 *.local.env
 *.creds
 secrets/
-~/.etsi-portal-tool/
 
 # Go
 *.test

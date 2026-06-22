@@ -47,12 +47,37 @@ ETSI and 3GPP share the **EOL (ETSI Online)** login. The flow:
    - Response: empty body on success, `Failed` on bad credentials / lockout /
      IP rate-limit
 
-### Credentials are NEVER stored in plain text
+### Credential Vault (recommended)
 
-The PoC accepts `ETSI_USERNAME` / `ETSI_PASSWORD` env vars only for testing.
-Production stores credentials in an Argon2id+AES-256-GCM encrypted vault
-at `~/.etsi-portal-tool/vault.enc`, unlocked by a master passphrase (or
-`ETSI_VAULT_PASSPHRASE` for headless/agent use).
+Credentials are stored in an **Argon2id + AES-256-GCM** encrypted vault at
+`~/.etsi-portal-tool/vault.enc`:
+
+```bash
+# Initialize the vault (creates ~/.etsi-portal-tool/vault.enc)
+etsi-portal-tool vault init
+
+# Store ETSI/3GPP credentials
+etsi-portal-tool vault set etsi <username>
+# Prompts for password interactively, or pass as third arg
+
+# Login using vault credentials
+etsi-portal-tool login --vault
+
+# For headless/agent use, set ETSI_VAULT_PASSPHRASE env var
+export ETSI_VAULT_PASSPHRASE="your-master-passphrase"
+etsi-portal-tool login --vault
+```
+
+### Env-var fallback
+
+When no vault is configured, the tool reads `ETSI_USERNAME` and
+`ETSI_PASSWORD` from the environment:
+
+```bash
+export ETSI_USERNAME=your-username
+export ETSI_PASSWORD=your-password
+etsi-portal-tool login --verify
+```
 
 ### Cookie-import fallback
 
