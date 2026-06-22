@@ -23,6 +23,7 @@ package. They run via `uv` with PEP 723 inline dependencies (no project-level
 | RE probe: capture `GetMeetings` request + response via route interception (non-headless, interactive) | `capture_meetings_payload.py` |
 | RE probe: capture exact `GetMeetings` request body + headers via route interception (headless) | `intercept_meetings.py` |
 | Go side that locates and invokes the bridge script | `internal/cli/login.go` → `loginViaBrowser()` / `resolveScript()` |
+| Committee-registry generator: parses tb.aspx TB selector → Go literals | `gen_committees.go.js` (node, stdin→stdout) |
 
 ## Local Contracts
 
@@ -46,6 +47,10 @@ package. They run via `uv` with PEP 723 inline dependencies (no project-level
   `/tmp/...` (breaks on Windows). All scripts already follow this.
 - **stdout discipline:** bridge/consumed scripts keep stdout machine-readable;
   everything human-facing goes to stderr.
+- **Node maintenance scripts** (e.g. `gen_committees.go.js`) read stdin and
+  write Go source to stdout — run them with `node`, no project dependencies.
+  They regenerate data blocks embedded in `internal/`; re-run them when the
+  upstream portal data changes, then rebuild.
 - **Runtime dependency:** a Camoufox-compatible browser is fetched by the
   `camoufox` package on first use. It is **not** needed to edit or syntax-check
   the scripts.

@@ -19,7 +19,7 @@ portal.etsi.org runs on:
 | `/LoginEOL.ashx` | POST | Authenticate (JSON body) | ✅ Works |
 | `/webservices/Rest/Meetings.svc/IsLoggedIn` | GET | Session verification | ✅ Works |
 | `Meetings.svc/GetPermissions` | POST | User permissions | ✅ Works |
-| `Meetings.svc/GetMeetings` | POST | List meetings | ⚠️ Payload unknown |
+| `Meetings.svc/GetMeetings` | POST | List meetings | ✅ Works (payload solved) |
 | `Meetings.svc/GetMeeting` | POST | Meeting detail | ❓ Untested |
 | `/ngppapp/ContributionPortlet.aspx` | GET/POST | List TDocs for a meeting | ✅ Works (plain HTTP) |
 | `/TDocOutput/TDoc.aspx` | GET | Download TDoc by numeric ID | ✅ Works |
@@ -34,25 +34,43 @@ POST /ETSIPages/LoginEOL.ashx        → JSON: {"username":"...","password":"...
 GET  /tb.aspx?tbid=275               → DNN module page + SPA init
 ```
 
-## The GetMeetings Payload Problem
+## The GetMeetings Payload (solved)
 
-The SPA calls `POST /webservices/Rest/Meetings.svc/GetMeetings` with a
-specific JSON body and receives HTTP 200 with meeting data.
+The SPA calls `POST /webservices/Rest/Meetings.svc/GetMeetings` and receives
+HTTP 200 with meeting data. Earlier, 29+ guessed payloads returned HTTP 400.
 
-**All direct XHR/fetch attempts with guessed payloads return HTTP 400.**
-29+ payload format variations were tested (different casing, wrapping,
-array vs. scalar, WCF DataContract naming conventions, etc.).
+**Resolution:** the payload format was recovered from the SPA bundle
+`/webservices/client/Meetings/application.min.js` (a public static asset). The
+query is wrapped in a `getMeetingsInput` object whose shape is visible in the
+bundle's `getPageOfMeetings` / `getMeeting` handlers:
 
-### Why the SPA succeeds but manual calls fail:
+```json
+{
+  "getMeetingsInput": {
+    "StartRow": 0,
+    "ResultsPerPage": 100,
+    "SortBy": "Date",
+    "SortAscending": false,
+    "StartDate": "2026-06-23 00:00:00",
+    "EndDate": "2100-01-01 00:00:00",
+    "Tbs": [275],
+    "IncludeChildTbs": true,
+    "IncludeNonTBMeetings": false
+  }
+}
+```
 
-The payload format is **dynamically constructed** at runtime by the Webpack
-bundle (205 KB minified). Method names like `"GetMeetings"` do NOT appear
-literally in the JS source — they are composed via a WCF service proxy
-pattern with dynamic key resolution.
+Key facts (verified live):
 
-**Current status:** The meetings API is not usable via plain HTTP. The
-`meetings list` command uses the REST API (which requires authentication)
-and returns HTTP 400 for external calls. This is a known limitation.
+- The committee is `Tbs` — an **array** of TBIDs (the old `{"tbid":N}` returns
+  HTTP 400). `IncludeChildTbs:true` expands sub-committees server-side.
+- The **response is a bare JSON array** `[ … ]`, not the `{"d":[…]}` wrapper.
+- The endpoint is **unauthenticated** (public) — `meetings list` needs no login.
+- Null `StartDate`/`EndDate` returns only currently-ongoing meetings; set
+  `StartDate` to start-of-today for upcoming, or a wide window for `--all`.
+- Paginate via `StartRow` until a partial page is returned.
+
+Implemented in `internal/portal/meetings.go` (`MeetingService.ListMeetings`).
 
 ## Contribution Portlet (TDoc Listing) — Plain HTTP
 
@@ -147,4 +165,4 @@ STQ(26)082031    LSin    Available   LS from 3GPP SA2 on new study item         
 |---|---|---|
 | 2026-06-22 | Worky | Initial document — 29+ payload probes, all failed |
 | 2026-06-22 | Worky | chromedp DOM scraping implemented and verified |
-| 2026-06-22 | Worky | **Replaced chromedp with plain HTTP + ASP.NET postback** for contribution portlet. Tool is now self-contained — no browser needed. |
+| 2026-06-23 | Worky | **Solved GetMeetings payload** via SPA bundle analysis (`getMeetingsInput` wrapper, `Tbs` array, bare-array response, public/no-auth). `meetings list` now works. |

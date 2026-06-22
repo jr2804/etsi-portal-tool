@@ -13,6 +13,7 @@ Meetings.svc REST API) and technical documents (via HTML scraping).
 | Portal client lifecycle (session management, login helpers) | `portal.Client` |
 | Meeting list/detail via Meetings.svc/GetMeetings | `portal.MeetingService` |
 | Meeting permissions/status via Meetings.svc/GetPermissions | `portal.MeetingService` |
+| Committee list (live from TB selector) + offline registry | `portal.committee.go` |
 | TDoc list via HTML scraping (tb.aspx) | `portal.DocumentService` |
 | TDoc download via TDocOutput/TDoc.aspx | `portal.DocumentService` |
 | Committee/TBID types and known mappings | `portal/types.go` |
@@ -22,9 +23,31 @@ Meetings.svc REST API) and technical documents (via HTML scraping).
 - **Session dependency:** Portal methods always use the cached cookie jar from
   auth.Client. Callers (CLI commands) are responsible for ensuring an active
   session before calling portal methods.
-- **Meetings API:** Uses the REST-ish JSON endpoint at
-  `/webservices/Rest/Meetings.svc/GetMeetings`. Payload: `{"tbid": N}`.
-  Response: `{"d": [...]}` — the `d` wrapper is the WCF/ASP.NET pattern.
+- **Meetings API (GetMeetings):** `POST /webservices/Rest/Meetings.svc/GetMeetings`.
+  Body wraps the query in a `getMeetingsInput` object (reverse-engineered from
+  the SPA bundle `/webservices/client/Meetings/application.min.js`):
+  `{"getMeetingsInput":{"StartRow":0,"ResultsPerPage":100,"SortBy":"Date",
+  "SortAscending":false,"StartDate":"…","EndDate":"…","Tbs":[275],
+  "IncludeChildTbs":true,"IncludeNonTBMeetings":false}}`.
+  - **Tbs** is an array of TBIDs (send top-level bodies; `IncludeChildTbs`
+    expands sub-committees server-side — do NOT pre-expand client-side).
+  - **Response is a bare JSON array** `[ … ]`, NOT the `{"d":[…]}` WCF wrapper
+    (GetPermissions, by contrast, DOES use the `d` wrapper — don't unify them).
+  - **Unauthenticated** — the endpoint is public; `meetings list` needs no login.
+  - **Dates:** null StartDate/EndDate returns only currently-ongoing meetings.
+    For "upcoming" set `StartDate` to start-of-today; for `--all` widen to a
+    far-past → far-future window.
+  - **Pagination:** repeat with `StartRow += ResultsPerPage` until a partial
+    page is returned (bounded by `maxMeetingsPages`).
+- **Committee registry:** `KnownCommittees` (committee.go) is an offline
+  fallback used for name→TBID resolution. The authoritative, current list is
+  `Client.FetchCommittees()`, parsed from the public TB selector at
+  `/tb.aspx?tbid=275`. The selector cell `<td class="TB|GOVERNANCE|EXTERNAL">`
+  carries the short name (link text), description (`title` attr) and hierarchy
+  (`SubTB` query param: self first, then children). Refresh the generated
+  block with `scripts/gen_committees.go.js`. NB: fetch with a plain browser-UA
+  client, not the SURF auth client — the auth client renders the active body as
+  a selected `<td>` and omits it from the anchor list.
 - **TDoc scraping:** Uses goquery to parse the HTML page at
   `/tb.aspx?tbid=N&SubTB=N,M&View=TDoc&MeetingID=ID`. Page structure varies
   by portal version — the scraper is heuristic and may need updating.
@@ -43,7 +66,9 @@ Meetings.svc REST API) and technical documents (via HTML scraping).
   2. Use `s.client.doGet()` / `doPostJSON()` for REST, `doGetHTML()` for pages
   3. Parse JSON via `json.Unmarshal` or HTML via goquery
   4. Return structured types
-- Add known committees and TBIDs to `types.go` as they're discovered.
+- Add known committees and TBIDs to `KnownCommittees` (committee.go) only if
+  they must resolve offline; otherwise rely on `FetchCommittees()`. Refresh the
+  generated block via `scripts/gen_committees.go.js`.
 - When portal HTML structure changes (common!), the scraper in
   `documents.go` will need updating — test with `go run .` against a real
   meeting page.

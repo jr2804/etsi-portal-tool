@@ -3,6 +3,7 @@ package portal
 import (
 	"encoding/json"
 	"fmt"
+	"time"
 )
 
 // MeetingsAPI path for the REST service.
@@ -13,71 +14,142 @@ type MeetingService struct {
 	client *Client
 }
 
-// MeetingListItem is an item returned by GetMeetings.\n// The "d\"/"Data" wrapper is stripped by the JSON response parser.
+// MeetingListItem is an item returned by GetMeetings.
+//
+// Field names and JSON tags match the actual Meetings.svc response (the portal
+// returns a bare JSON array, not the {"d":[...]} WCF wrapper). Only fields the
+// CLI uses are strongly typed; the full payload is far larger.
 type MeetingListItem struct {
-	ID                  int    `json:"ID"`
-	ParentID            int    `json:"ParentID"`
-	Tbid                int    `json:"TBID"`
-	Title               string `json:"Title"`
-	Description         string `json:"Description"`
-	Venue               string `json:"Venue"`
-	Location            string `json:"Location"`
-	StartDate           string `json:"StartDate"`
-	EndDate             string `json:"EndDate"`
-	CreationDate        string `json:"CreationDate"`
-	IsPrivate           bool   `json:"isPrivate"`
-	SharepointID        int    `json:"SharepointID"`
-	Status              int    `json:"Status"`
-	StatusDescription   string `json:"StatusDescription"`
-	IsPastEvent         bool   `json:"isPastEvent"`
-	MeetingType         string `json:"MeetingType"`
-	ShowDocUserList     bool   `json:"showDocUserList"`
-	WPStatus            string `json:"WPStatus"`
-	InitialStatusName   string `json:"InitialStatusName"`
+	ID            int    `json:"Id"`
+	TBID          int    `json:"TBId"`
+	TB            string `json:"TB"`
+	Title         string `json:"Title"`
+	ShortTitle    string `json:"ShortTitle"`
+	Type          string `json:"Type"`          // e.g. "PL" (plenary)
+	MeetingPeriod string `json:"MeetingPeriod"` // e.g. "ONGOING"
+	Status        string `json:"Status"`
+	Location      string `json:"Location"`
+	Country       string `json:"Country"`
+	StartDate     string `json:"StartDate"` // "2006-01-02 15:04:05"
+	EndDate       string `json:"EndDate"`
+	DocCount      int    `json:"DocCount"`
+	Registered    bool   `json:"Registered"`
 }
 
-// getMeetingsRequest is the JSON body for GetMeetings.
+// ListMeetingsOptions controls a GetMeetings query.
+type ListMeetingsOptions struct {
+	// IncludeChildTbs requests meetings for the given bodies and all their
+	// sub-committees (server-side; equivalent to the portal's recursive view).
+	IncludeChildTbs bool
+	// IncludePast expands the date window to the past. When false (default),
+	// only upcoming/ongoing meetings are returned.
+	IncludePast bool
+	// ResultsPerPage is the page size; 0 defaults to 100. Paging is handled
+	// automatically until a partial page is returned.
+	ResultsPerPage int
+}
+
+// getMeetingsInput is the JSON body for GetMeetings. The outer wrapper key is
+// "getMeetingsInput" (reverse-engineered from the portal SPA bundle at
+// /webservices/client/Meetings/application.min.js). The committee is supplied
+// as a Tbs array; pagination via StartRow/ResultsPerPage.
+type getMeetingsInput struct {
+	StartRow             int     `json:"StartRow"`
+	ResultsPerPage       int     `json:"ResultsPerPage"`
+	SortBy               string  `json:"SortBy"`
+	SortAscending        bool    `json:"SortAscending"`
+	StartDate            *string `json:"StartDate,omitempty"` // "2006-01-02 15:04:05"
+	EndDate              *string `json:"EndDate,omitempty"`
+	Tbs                  []int   `json:"Tbs"`
+	IncludeChildTbs      bool    `json:"IncludeChildTbs"`
+	IncludeNonTBMeetings bool    `json:"IncludeNonTBMeetings"`
+}
+
 type getMeetingsRequest struct {
-	Tbid int `json:"tbid"`
+	GetMeetingsInput getMeetingsInput `json:"getMeetingsInput"`
 }
 
-// GetMeetingsResponse is the raw JSON response wrapper from Meetings.svc/GetMeetings.
-type getMeetingsResponse struct {
-	Data []MeetingListItem `json:"d"`
-}
+// maxMeetingsPages bounds automatic pagination to avoid runaway loops against
+// unexpected portal responses.
+const maxMeetingsPages = 200
 
-// ListMeetings retrieves all meetings for a given committee (TBID).
-func (s *MeetingService) ListMeetings(tbid int) ([]MeetingListItem, error) {
-	url := s.client.authURL(meetingsAPIPath + "/GetMeetings")
-	payload := getMeetingsRequest{Tbid: tbid}
-
-	body, err := s.client.doPostJSON(url, payload)
-	if err != nil {
-		return nil, fmt.Errorf("list meetings for TBID %d: %w", tbid, err)
+// ListMeetings retrieves meetings for one or more committees (TBIDs).
+//
+// The endpoint is unauthenticated (public). With IncludeChildTbs the server
+// expands each parent to its sub-committees, so callers should pass top-level
+// TBIDs rather than pre-expanding them client-side.
+func (s *MeetingService) ListMeetings(tbids []int, opts ListMeetingsOptions) ([]MeetingListItem, error) {
+	if len(tbids) == 0 {
+		return nil, fmt.Errorf("no TBIDs provided")
+	}
+	pageSize := opts.ResultsPerPage
+	if pageSize <= 0 {
+		pageSize = 100
 	}
 
-	var resp getMeetingsResponse
-	if err := json.Unmarshal(body, &resp); err != nil {
-		return nil, fmt.Errorf("parsing meetings response: %w", err)
+	// Default window: upcoming = start-of-today → far future. With IncludePast,
+	// open the window to the distant past so all meetings are returned. (Null
+	// dates return only currently-ongoing meetings, which is not what "upcoming"
+	// means to a delegate.)
+	const farFuture = "2100-01-01 00:00:00"
+	now := time.Now()
+	var startDate *string
+	if opts.IncludePast {
+		past := "2000-01-01 00:00:00"
+		startDate = &past
+	} else {
+		start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()).Format("2006-01-02 15:04:05")
+		startDate = &start
 	}
-	return resp.Data, nil
+	endDate := farFuture
+
+	reqURL := s.client.authURL(meetingsAPIPath + "/GetMeetings")
+	var all []MeetingListItem
+	for page := 0; page < maxMeetingsPages; page++ {
+		payload := getMeetingsRequest{
+			GetMeetingsInput: getMeetingsInput{
+				StartRow:             page * pageSize,
+				ResultsPerPage:       pageSize,
+				SortBy:               "Date",
+				SortAscending:        false,
+				StartDate:            startDate,
+				EndDate:              &endDate,
+				Tbs:                  tbids,
+				IncludeChildTbs:      opts.IncludeChildTbs,
+				IncludeNonTBMeetings: false,
+			},
+		}
+
+		body, err := s.client.doPostJSON(reqURL, payload)
+		if err != nil {
+			return nil, fmt.Errorf("list meetings for TBID %v: %w", tbids, err)
+		}
+
+		// Response is a bare JSON array (not the {"d":[...]} WCF wrapper).
+		var pageItems []MeetingListItem
+		if err := json.Unmarshal(body, &pageItems); err != nil {
+			return nil, fmt.Errorf("parsing meetings response: %w (body: %s)", err, truncate(string(body), 200))
+		}
+		all = append(all, pageItems...)
+		if len(pageItems) < pageSize {
+			break // partial page → done
+		}
+	}
+	return all, nil
 }
 
-// GetPermissions returns the user's permissions for a meeting.
+// GetPermissionsRequest is the JSON body for GetPermissions.
 type GetPermissionsRequest struct {
 	MeetingID int `json:"meetingId"`
 	ItemID    int `json:"itemId,omitempty"`
 }
 
+// PermissionInfo describes a user's permissions for a meeting item.
 type PermissionInfo struct {
 	ItemID                int    `json:"ItemID"`
 	CanWrite              bool   `json:"CanWrite"`
 	CanSharepointWrite    bool   `json:"CanSharepointWrite"`
 	SharepointWriteStatus string `json:"SharepointWriteStatus"`
-}
-
-type getPermissionsResponse struct {
-	Data []PermissionInfo `json:"d"`
 }
 
 // GetPermissions retrieves user permissions for a meeting.
@@ -90,7 +162,10 @@ func (s *MeetingService) GetPermissions(meetingID int) ([]PermissionInfo, error)
 		return nil, fmt.Errorf("get permissions for meeting %d: %w", meetingID, err)
 	}
 
-	var resp getPermissionsResponse
+	// GetPermissions uses the {"d":[...]} wrapper (unlike GetMeetings).
+	var resp struct {
+		Data []PermissionInfo `json:"d"`
+	}
 	if err := json.Unmarshal(body, &resp); err != nil {
 		return nil, fmt.Errorf("parsing permissions response: %w", err)
 	}
