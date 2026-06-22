@@ -84,6 +84,7 @@ CLI + Web GUI for managing operations on the ETSI portal (`portal.etsi.org`) —
 - `go vet ./...` must pass.
 - `go test ./...` must pass (when tests exist).
 - All checks above run before declaring any task done.
+- Canonical way to run these is via mise tasks defined in `.config/mise/conf.d/go.toml`: `mise run build`, `mise run vet`, `mise run test`.
 
 ## Child DOX Index
 
