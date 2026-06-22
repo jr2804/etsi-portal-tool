@@ -1,12 +1,24 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.9"
+# dependencies = [
+#   "cloverlabs-camoufox",
+# ]
+# ///
 """Capture the GetMeetings request body from ETSI portal using Camoufox."""
 
 import asyncio
 import json
 import os
 import sys
+import tempfile
+from pathlib import Path
 
 from camoufox import Camoufox
+
+_OUT = Path(tempfile.gettempdir())
+PAYLOAD_PATH = _OUT / "meetings_payload.json"
+SCREENSHOT_PATH = _OUT / "meetings_page.png"
 
 
 async def main():
@@ -55,9 +67,9 @@ async def main():
                 print("=" * 60 + "\n")
                 
                 # Save to file
-                with open("/tmp/meetings_payload.json", "w") as f:
+                with open(PAYLOAD_PATH, "w") as f:
                     json.dump(captured, f, indent=2)
-                print("Saved to /tmp/meetings_payload.json")
+                print(f"Saved to {PAYLOAD_PATH}")
                 
                 return response
             else:
@@ -78,8 +90,8 @@ async def main():
         await asyncio.sleep(5)
         
         # Take a screenshot for reference
-        await page.screenshot(path="/tmp/meetings_page.png")
-        print("Screenshot saved to /tmp/meetings_page.png")
+        await page.screenshot(path=str(SCREENSHOT_PATH))
+        print(f"Screenshot saved to {SCREENSHOT_PATH}")
         
         # Print page title
         print(f"Page title: {await page.title()}")
