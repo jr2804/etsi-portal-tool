@@ -7,7 +7,7 @@ import (
 	"os"
 	"syscall"
 
-	"github.com/jan-reimes/etsi-portal-tool/internal/vault"
+	"forge.etsi.org/reimes/etsi-portal-tool/internal/vault"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 )

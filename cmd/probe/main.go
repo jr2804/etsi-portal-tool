@@ -7,8 +7,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/jan-reimes/etsi-portal-tool/internal/auth"
-	"github.com/jan-reimes/etsi-portal-tool/internal/session"
+	"forge.etsi.org/reimes/etsi-portal-tool/internal/auth"
+	"forge.etsi.org/reimes/etsi-portal-tool/internal/session"
 )
 
 func main() {

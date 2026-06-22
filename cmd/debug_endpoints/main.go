@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jan-reimes/etsi-portal-tool/internal/auth"
+	"forge.etsi.org/reimes/etsi-portal-tool/internal/auth"
 )
 
 type nopCloseReader struct{ io.Reader }

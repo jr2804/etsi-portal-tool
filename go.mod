@@ -1,4 +1,4 @@
-module github.com/jan-reimes/etsi-portal-tool
+module forge.etsi.org/reimes/etsi-portal-tool
 
 go 1.26.4
 

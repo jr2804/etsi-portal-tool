@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/jan-reimes/etsi-portal-tool/internal/auth"
+	"forge.etsi.org/reimes/etsi-portal-tool/internal/auth"
 	"github.com/spf13/cobra"
 )
 
