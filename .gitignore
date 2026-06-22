@@ -10,6 +10,7 @@ etsi-portal-tool.exe
 *.local.env
 *.creds
 secrets/
+.config/mise/mise.local.toml
 
 # Go
 *.test
