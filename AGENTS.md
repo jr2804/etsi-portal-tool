@@ -54,6 +54,8 @@ CLI + Web GUI for managing operations on the ETSI portal (`portal.etsi.org`) —
 | `internal/session/` | session package | Cookie persistence |
 | `internal/tlsclient/` | tlsclient package | SURF TLS impersonation |
 | `internal/vault/` | vault package | Encrypted credential store |
+| `internal/portal/` | portal package | High-level portal API (meetings, TDocs) |
+| `internal/scraper/` | scraper package | Headless Chrome (chromedp) DOM scraping |
 | `docs/` | project docs | Authentication guide etc. |
 | `scripts/` | utility scripts | Camoufox browser-automation login |
 | `go.mod` / `go.sum` | module root | Go module definition |
@@ -89,6 +91,9 @@ CLI + Web GUI for managing operations on the ETSI portal (`portal.etsi.org`) —
 |-------|-------|---------|
 | `internal/auth/AGENTS.md` | `internal/auth/` | EOL authentication against portal.etsi.org (LoginEOL.ashx) |
 | `internal/vault/AGENTS.md` | `internal/vault/` | Argon2id + AES-256-GCM encrypted credential vault |
+| `internal/portal/AGENTS.md` | `internal/portal/` | High-level portal REST API + HTML scraping (meetings, TDocs) |
+| `internal/scraper/AGENTS.md` | `internal/scraper/` | Headless Chrome (chromedp) DOM scraping |
+
 ## User Preferences
 
 No user preferences recorded yet.

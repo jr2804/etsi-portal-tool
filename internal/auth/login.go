@@ -104,13 +104,13 @@ func (c *Client) Login(username, password string) error {
 	if err != nil {
 		return fmt.Errorf("building login request: %w", err)
 	}
-	c.setUserAgent(req)
+	c.SetUserAgent(req)
 	req.Header.Set("Content-type", "application/json; charset=UTF-8")
 	req.Header.Set("Accept", "application/json, text/javascript, */*; q=0.01")
 	req.Header.Set("X-Requested-With", "XMLHttpRequest")
 	req.Header.Set("Origin", PortalBase)
 	req.Header.Set("Referer", LoginURL)
-	c.setUserAgent(req)
+	c.SetUserAgent(req)
 
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
@@ -157,7 +157,7 @@ func (c *Client) fetchAuthCookie() error {
 	if err != nil {
 		return err
 	}
-	c.setUserAgent(req)
+	c.SetUserAgent(req)
 	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
@@ -198,7 +198,7 @@ func (c *Client) VerifySession() error {
 	if err != nil {
 		return err
 	}
-	c.setUserAgent(req)
+	c.SetUserAgent(req)
 	req.Header.Set("Accept", "application/json, text/javascript, */*; q=0.01")
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
@@ -207,15 +207,17 @@ func (c *Client) VerifySession() error {
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
 	bodyStr := strings.TrimSpace(string(body))
-	if bodyStr != "true" {
-		return fmt.Errorf("session not authenticated (IsLoggedIn returned %q)", bodyStr)
+
+	// Accept raw "true", "<boolean ...>true</boolean>", or {"d": true} JSON.
+	if bodyStr == "true" || strings.Contains(bodyStr, ">true<") || strings.Contains(bodyStr, `"d":true`) {
+		return nil
 	}
-	return nil
+	return fmt.Errorf("session not authenticated (IsLoggedIn returned %q)", bodyStr)
 }
 
-// setUserAgent sets the User-Agent header only if non-empty.
+// SetUserAgent sets the User-Agent header only if non-empty.
 // When empty (default), SURF's impersonation provides the correct UA.
-func (c *Client) setUserAgent(req *http.Request) {
+func (c *Client) SetUserAgent(req *http.Request) {
 	if c.UserAgent != "" {
 		req.Header.Set("User-Agent", c.UserAgent)
 	}
@@ -226,7 +228,7 @@ func (c *Client) warmup() error {
 	if err != nil {
 		return err
 	}
-	c.setUserAgent(req)
+	c.SetUserAgent(req)
 	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
 	req.Header.Set("Accept-Language", "en-US,en;q=0.9")
 	req.Header.Set("Accept-Encoding", "gzip, deflate, br")
