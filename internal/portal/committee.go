@@ -16,6 +16,9 @@ type Committee struct {
 	Aliases []string `json:"aliases,omitempty"`     // additional short codes
 }
 
+// BaseURL is the ETSI portal root URL.
+const BaseURL = "https://portal.etsi.org"
+
 // KnownCommittees is the registry of ETSI technical committees.
 // Keyed by TBID. Sub-committees have Parent set to their parent's TBID.
 //
