@@ -127,8 +127,8 @@ func listMeetingsBrowser(tbid int) error {
 	}
 
 	w := tabwriter.NewWriter(os.Stdout, 0, 0, 3, ' ', 0)
-	fmt.Fprintf(w, "TB\tTitle\tStart\tEnd\tLocation\tParticipants\tDocs\n")
-	fmt.Fprintf(w, "--\t-----\t-----\t---\t--------\t------------\t----\n")
+	fmt.Fprintf(w, "ID	TB	Title	Start	End	Location	Participants	Docs\n")
+	fmt.Fprintf(w, "--	--	-----	-----	---	--------	------------	----\n")
 	for _, m := range meetings {
 		part := ""
 		if m.F2FParticipants > 0 || m.OnlineParticipants > 0 {
@@ -138,8 +138,8 @@ func listMeetingsBrowser(tbid int) error {
 		if m.DocCount > 0 {
 			docs = fmt.Sprintf("%d", m.DocCount)
 		}
-		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
-			m.TB, m.Title, m.StartDate, m.EndDate, m.Location, part, docs)
+		fmt.Fprintf(w, "%s	%s	%s	%s	%s	%s	%s	%s\n",
+			m.MeetingID, m.TB, m.Title, m.StartDate, m.EndDate, m.Location, part, docs)
 	}
 	w.Flush()
 

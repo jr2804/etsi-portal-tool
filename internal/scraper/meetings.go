@@ -123,6 +123,9 @@ func parseMeetingHTML(html string) ([]ScrapedMeeting, error) {
 		// Document count.
 		m.DocCount = extractDocCountFromLines(lines)
 
+		// Meeting ID: extract from Contribution.aspx?MeetingId= links.
+		m.MeetingID = extractMeetingID(sel)
+
 		if m.Title != "" || m.TB != "" {
 			meetings = append(meetings, m)
 		}
@@ -264,4 +267,22 @@ func extractDocCountFromLines(lines []string) int {
 		}
 	}
 	return 0
+}
+
+// extractMeetingID extracts the portal meeting ID from the Contribution.aspx link.
+// The link href is: Contribution.aspx?MeetingId=82821
+var meetingIDRe = regexp.MustCompile(`MeetingId=(\d+)`)
+
+func extractMeetingID(sel *goquery.Selection) string {
+	var meetingID string
+	sel.Find("a[href]").Each(func(_ int, s *goquery.Selection) {
+		if meetingID != "" {
+			return
+		}
+		href, _ := s.Attr("href")
+		if m := meetingIDRe.FindStringSubmatch(href); len(m) > 1 {
+			meetingID = m[1]
+		}
+	})
+	return meetingID
 }

@@ -5,17 +5,20 @@ import (
 	"fmt"
 	"os"
 	"text/tabwriter"
+	"time"
 
 	"github.com/jan-reimes/etsi-portal-tool/internal/portal"
+	"github.com/jan-reimes/etsi-portal-tool/internal/scraper"
 	"github.com/spf13/cobra"
 )
 
 var (
-	docMeetingID int
-	docTC        string
-	docSubTB     int
-	docUID       string
-	docOutput    string
+	docMeetingID   string
+	docTC          string
+	docSubTB       int
+	docUID         string
+	docOutput      string
+	docUseBrowser  bool
 )
 
 var documentsCmd = &cobra.Command{
@@ -23,6 +26,8 @@ var documentsCmd = &cobra.Command{
 	Aliases: []string{"document", "doc", "tdoc"},
 	Short:   "List and download technical documents (TDocs)",
 	Long: `List and download technical documents from ETSI meetings.
+
+The --tc flag accepts a TBID or short code (e.g. STQ, stq).
 
 Subcommands:
 
@@ -38,12 +43,18 @@ Subcommands:
 var documentsListCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List TDocs for a meeting",
-	Long: `List all technical documents (TDocs) for a meeting.
+	Long: `List technical documents (TDocs/contributions) for a meeting.
+
+Requires a meeting ID (from 'meetings list --tc STQ --browser') and
+the committee code.
+
+Use --browser for headless Chrome scraping (works without authentication).
+Without --browser, uses the authenticated REST API.
 
 Examples:
 
-  etsi-portal-tool documents list --meeting-id 12345 --tc 275
-  etsi-portal-tool documents list -m 12345 -t STQ --sub-tb 634
+  etsi-portal-tool documents list --meeting-id 82821 --tc STQ --browser
+  etsi-portal-tool documents list -m 82821 -t 275 -b
 `,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		tbids, err := portal.ResolveTCs(docTC)
@@ -53,44 +64,98 @@ Examples:
 		if len(tbids) != 1 {
 			return fmt.Errorf("documents list requires exactly one TC, got %d from %q", len(tbids), docTC)
 		}
-		docTBID := tbids[0]
+		tbid := tbids[0]
 
-		pc, err := newPortalClient()
-		if err != nil {
-			return fmt.Errorf("creating portal client: %w", err)
+		if docUseBrowser {
+			return listTDocsBrowser(tbid, docMeetingID)
 		}
-		defer pc.Close()
-
-		if err := ensureSession(pc); err != nil {
-			return err
-		}
-
-		if docSubTB == 0 {
-			docSubTB = docTBID
-		}
-
-		tdocs, err := pc.Documents().ListTDocs(docTBID, docSubTB, docMeetingID)
-		if err != nil {
-			return fmt.Errorf("listing TDocs: %w", err)
-		}
-
-		if len(tdocs) == 0 {
-			fmt.Println("No documents found.")
-			return nil
-		}
-
-		w := tabwriter.NewWriter(os.Stdout, 0, 0, 3, ' ', 0)
-		fmt.Fprintf(w, "UID\tTitle\tSource\tAgenda\tDate\n")
-		fmt.Fprintf(w, "---\t-----\t------\t------\t----\n")
-		for _, doc := range tdocs {
-			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n",
-				doc.UID, truncateString(doc.Title, 60), doc.Source, doc.AgendaItem, doc.Date)
-		}
-		w.Flush()
-
-		fmt.Fprintf(os.Stderr, "\n%d document(s) found.\n", len(tdocs))
-		return nil
+		return listTDocsAPI(tbid, docMeetingID)
 	},
+}
+
+func listTDocsBrowser(tbid int, meetingID string) error {
+	b, err := scraper.NewBrowser()
+	if err != nil {
+		return fmt.Errorf("creating browser: %w", err)
+	}
+	defer b.Close()
+
+	s := scraper.New(b)
+	ctx, cancel := b.NewContext(45 * time.Second)
+	defer cancel()
+
+	tdocs, err := s.ListTDocs(ctx, tbid, meetingID)
+	if err != nil {
+		return fmt.Errorf("scraping TDocs: %w", err)
+	}
+
+	if len(tdocs) == 0 {
+		fmt.Println("No documents found.")
+		return nil
+	}
+
+	w := tabwriter.NewWriter(os.Stdout, 0, 0, 3, ' ', 0)
+	fmt.Fprintf(w, "UID\tType\tTitle\tStatus\tMeeting\n")
+	fmt.Fprintf(w, "---\t----\t-----\t------\t-------\n")
+	for _, doc := range tdocs {
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n",
+			doc.UID, doc.Type, truncateString(doc.Title, 60), doc.Status, doc.Meeting)
+	}
+	w.Flush()
+
+	fmt.Fprintf(os.Stderr, "\n%d document(s) found for meeting %s (%s).\n",
+		len(tdocs), meetingID, portal.CommitteeName(tbid))
+	return nil
+}
+
+func listTDocsAPI(tbid int, meetingID string) error {
+	pc, err := newPortalClient()
+	if err != nil {
+		return fmt.Errorf("creating portal client: %w", err)
+	}
+	defer pc.Close()
+
+	if err := ensureSession(pc); err != nil {
+		return err
+	}
+
+	subTB := docSubTB
+	if subTB == 0 {
+		subTB = tbid
+	}
+
+	tdocs, err := pc.Documents().ListTDocs(tbid, subTB, mustAtoi(meetingID))
+	if err != nil {
+		return fmt.Errorf("listing TDocs: %w", err)
+	}
+
+	if len(tdocs) == 0 {
+		fmt.Println("No documents found.")
+		return nil
+	}
+
+	w := tabwriter.NewWriter(os.Stdout, 0, 0, 3, ' ', 0)
+	fmt.Fprintf(w, "UID\tTitle\tSource\tAgenda\tDate\n")
+	fmt.Fprintf(w, "---\t-----\t------\t------\t----\n")
+	for _, doc := range tdocs {
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n",
+			doc.UID, truncateString(doc.Title, 60), doc.Source, doc.AgendaItem, doc.Date)
+	}
+	w.Flush()
+
+	fmt.Fprintf(os.Stderr, "\n%d document(s) found.\n", len(tdocs))
+	return nil
+}
+
+func mustAtoi(s string) int {
+	n := 0
+	for _, c := range s {
+		if c < '0' || c > '9' {
+			return 0
+		}
+		n = n*10 + int(c-'0')
+	}
+	return n
 }
 
 var documentsDownloadCmd = &cobra.Command{
@@ -100,7 +165,7 @@ var documentsDownloadCmd = &cobra.Command{
 
 Examples:
 
-  etsi-portal-tool documents download 12345
+  etsi-portal-tool documents download STQ(26)082029
   etsi-portal-tool documents download 12345 --output report.pdf
 `,
 	Args: cobra.ExactArgs(1),
@@ -154,11 +219,12 @@ Example:
 
 func init() {
 	// documents list flags
-	documentsListCmd.Flags().IntVarP(&docMeetingID, "meeting-id", "m", 0, "Meeting ID (required)")
+	documentsListCmd.Flags().StringVarP(&docMeetingID, "meeting-id", "m", "", "Meeting ID (from meetings list)")
 	documentsListCmd.MarkFlagRequired("meeting-id")
-	documentsListCmd.Flags().StringVarP(&docTC, "tc", "t", "", "Committee: TBID, short code, or comma-separated (required)")
+	documentsListCmd.Flags().StringVarP(&docTC, "tc", "t", "", "Committee: TBID or short code (required)")
 	documentsListCmd.MarkFlagRequired("tc")
 	documentsListCmd.Flags().IntVarP(&docSubTB, "sub-tb", "s", 0, "Sub-TB ID (defaults to TC)")
+	documentsListCmd.Flags().BoolVarP(&docUseBrowser, "browser", "b", false, "Use headless browser scraping")
 
 	// documents download flags
 	documentsDownloadCmd.Flags().StringVarP(&docOutput, "output", "o", "", "Output file path (default: auto)")

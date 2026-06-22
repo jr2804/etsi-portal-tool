@@ -71,3 +71,26 @@ func init() {
 	dumpCmd.Flags().StringVarP(&outputPath, "output", "o", "", "Output path (default: /tmp/etsi-page-dump.html)")
 	RootCmd.AddCommand(dumpCmd)
 }
+
+var dumpContribMeetingID string
+
+var dumpContribCmd = &cobra.Command{
+	Use:   "contrib",
+	Short: "Dump contribution/TDoc page HTML for debugging",
+	RunE: func(cmd *cobra.Command, args []string) error {
+		b, err := scraper.NewBrowser()
+		if err != nil {
+			return err
+		}
+		defer b.Close()
+		ctx, cancel := b.NewContext(30 * time.Second)
+		defer cancel()
+		return scraper.DumpContributionPage(ctx, dumpContribMeetingID, outputPath)
+	},
+}
+
+func init() {
+	dumpContribCmd.Flags().StringVarP(&dumpContribMeetingID, "meeting-id", "m", "82821", "Meeting ID")
+	dumpContribCmd.Flags().StringVarP(&outputPath, "output", "o", "", "Output path")
+	dumpCmd.AddCommand(dumpContribCmd)
+}
