@@ -1,3 +1,4 @@
+// Package cli — debug dump command.
 package cli
 
 import (
@@ -5,11 +6,12 @@ import (
 	"os"
 	"time"
 
+	"github.com/jan-reimes/etsi-portal-tool/internal/portal"
 	"github.com/jan-reimes/etsi-portal-tool/internal/scraper"
 	"github.com/spf13/cobra"
 )
 
-var dumpTBID int
+var dumpTC string
 
 var dumpCmd = &cobra.Command{
 	Use:   "dump [flags]",
@@ -21,11 +23,18 @@ isn't producing correct output.
 The HTML is saved to /tmp/etsi-page-dump.html by default.
 
 Examples:
-  etsi-portal-tool dump --tbid 275
-  etsi-portal-tool dump --tbid 275 --output /tmp/meetings.html
+  etsi-portal-tool dump --tc 275
+  etsi-portal-tool dump --tc STQ --output /tmp/meetings.html
 `,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		return dumpHTML(dumpTBID)
+		tbids, err := portal.ResolveTCs(dumpTC)
+		if err != nil {
+			return err
+		}
+		if len(tbids) != 1 {
+			return fmt.Errorf("dump requires exactly one TC, got %d from %q", len(tbids), dumpTC)
+		}
+		return dumpHTML(tbids[0])
 	},
 }
 
@@ -41,7 +50,7 @@ func dumpHTML(tbid int) error {
 	ctx, cancel := b.NewContext(45 * time.Second)
 	defer cancel()
 
-	fmt.Fprintf(os.Stderr, "Loading page for tbid=%d...\n", tbid)
+	fmt.Fprintf(os.Stderr, "Loading page for %s (%d)...\n", portal.CommitteeName(tbid), tbid)
 	fmt.Fprintf(os.Stderr, "Chrome binary: %s\n", b.ChromeBinary())
 
 	path := "/tmp/etsi-page-dump.html"
@@ -58,7 +67,7 @@ func dumpHTML(tbid int) error {
 }
 
 func init() {
-	dumpCmd.Flags().IntVarP(&dumpTBID, "tbid", "t", 275, "Technical committee TBID")
+	dumpCmd.Flags().StringVarP(&dumpTC, "tc", "t", "275", "Technical committee: TBID or short code")
 	dumpCmd.Flags().StringVarP(&outputPath, "output", "o", "", "Output path (default: /tmp/etsi-page-dump.html)")
 	RootCmd.AddCommand(dumpCmd)
 }

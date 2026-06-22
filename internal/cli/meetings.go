@@ -13,7 +13,7 @@ import (
 )
 
 var (
-	meetingsTBID      int
+	meetingsTC        string
 	meetingsListAll   bool
 	meetingsUseBrowser bool
 )
@@ -24,13 +24,16 @@ var meetingsCmd = &cobra.Command{
 	Short:   "List and manage ETSI meetings",
 	Long: `Inspect meetings for committees on the ETSI portal.
 
+The --tc flag accepts a numeric TBID, a short code (case-insensitive),
+or a comma-separated list of either. Use 'tc list' to see known codes.
+
 Subcommands:
 
-  list    List meetings for a committee (use --tbid)
+  list    List meetings for one or more committees
   get     Show meeting details (not yet implemented)
 
 Use --browser to use headless Chrome (chromedp) scraping instead of the
-REST API. This is useful when the GetMeetings WCF payload is unknown.
+REST API. This is needed while the GetMeetings WCF payload is unknown.
 `,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return cmd.Help()
@@ -39,23 +42,43 @@ REST API. This is useful when the GetMeetings WCF payload is unknown.
 
 var meetingsListCmd = &cobra.Command{
 	Use:   "list",
-	Short: "List meetings for a committee",
-	Long: `List all meetings for a given TBID (technical committee).
+	Short: "List meetings for one or more committees",
+	Long: `List upcoming meetings for the given technical committee(s).
 
-Uses the Meetings.svc/GetMeetings REST API by default. Falls back
-to the --browser flag for headless Chrome scraping.
+The --tc flag accepts:
+  - Numeric TBID:   275
+  - Short code:     STQ, stq, Stq (case-insensitive)
+  - Comma-separated: 275,276  or  STQ,ERM
 
 Examples:
 
-  etsi-portal-tool meetings list --tbid 275       # STQ (REST API)
-  etsi-portal-tool meetings list --tbid 275 --all  # past and future
-  etsi-portal-tool meetings list --tbid 275 --browser  # use chromedp
+  etsi-portal-tool meetings list --tc 275
+  etsi-portal-tool meetings list --tc STQ
+  etsi-portal-tool meetings list --tc stq,erm
+  etsi-portal-tool meetings list --tc 275 --browser
+  etsi-portal-tool meetings list --tc 275 --all
 `,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		if meetingsUseBrowser {
-			return listMeetingsBrowser(meetingsTBID)
+		tbids, err := portal.ResolveTCs(meetingsTC)
+		if err != nil {
+			return err
 		}
-		return listMeetingsAPI(meetingsTBID)
+
+		for i, tbid := range tbids {
+			if i > 0 {
+				fmt.Println()
+			}
+			if meetingsUseBrowser {
+				if err := listMeetingsBrowser(tbid); err != nil {
+					return err
+				}
+			} else {
+				if err := listMeetingsAPI(tbid); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
 	},
 }
 
@@ -104,8 +127,8 @@ func listMeetingsBrowser(tbid int) error {
 	}
 
 	w := tabwriter.NewWriter(os.Stdout, 0, 0, 3, ' ', 0)
-	fmt.Fprintf(w, "TB	Title	Start	End	Location	Participants	Docs\n")
-	fmt.Fprintf(w, "--	-----	-----	---	--------	------------	----\n")
+	fmt.Fprintf(w, "TB\tTitle\tStart\tEnd\tLocation\tParticipants\tDocs\n")
+	fmt.Fprintf(w, "--\t-----\t-----\t---\t--------\t------------\t----\n")
 	for _, m := range meetings {
 		part := ""
 		if m.F2FParticipants > 0 || m.OnlineParticipants > 0 {
@@ -115,13 +138,13 @@ func listMeetingsBrowser(tbid int) error {
 		if m.DocCount > 0 {
 			docs = fmt.Sprintf("%d", m.DocCount)
 		}
-		fmt.Fprintf(w, "%s	%s	%s	%s	%s	%s	%s\n",
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
 			m.TB, m.Title, m.StartDate, m.EndDate, m.Location, part, docs)
 	}
 	w.Flush()
 
-	fmt.Fprintf(os.Stderr, "\n%d meeting(s) found for TBID %d (%s) via browser scrape.\n",
-		len(meetings), tbid, portal.CommitteeName(tbid))
+	fmt.Fprintf(os.Stderr, "\n%d meeting(s) found for %s (%d) via browser scrape.\n",
+		len(meetings), portal.CommitteeName(tbid), tbid)
 	return nil
 }
 
@@ -132,8 +155,8 @@ func printMeetings(meetings []portal.MeetingListItem, tbid int) {
 	}
 
 	w := tabwriter.NewWriter(os.Stdout, 0, 0, 3, ' ', 0)
-	fmt.Fprintf(w, "ID	Title	Date	Venue	Status\n")
-	fmt.Fprintf(w, "--	-----	----	-----	------\n")
+	fmt.Fprintf(w, "ID\tTitle\tDate\tVenue\tStatus\n")
+	fmt.Fprintf(w, "--\t-----\t----\t-----\t------\n")
 	for _, m := range meetings {
 		date := m.StartDate
 		if len(date) > 10 {
@@ -147,17 +170,17 @@ func printMeetings(meetings []portal.MeetingListItem, tbid int) {
 				status = "upcoming"
 			}
 		}
-		fmt.Fprintf(w, "%d	%s	%s	%s	%s\n", m.ID, m.Title, date, m.Venue, status)
+		fmt.Fprintf(w, "%d\t%s\t%s\t%s\t%s\n", m.ID, m.Title, date, m.Venue, status)
 	}
 	w.Flush()
 
-	fmt.Fprintf(os.Stderr, "\n%d meeting(s) found for TBID %d (%s).\n",
-		len(meetings), tbid, portal.CommitteeName(tbid))
+	fmt.Fprintf(os.Stderr, "\n%d meeting(s) found for %s (%d).\n",
+		len(meetings), portal.CommitteeName(tbid), tbid)
 }
 
 func init() {
-	meetingsListCmd.Flags().IntVarP(&meetingsTBID, "tbid", "t", 0, "Technical committee TBID (required)")
-	meetingsListCmd.MarkFlagRequired("tbid")
+	meetingsListCmd.Flags().StringVarP(&meetingsTC, "tc", "t", "", "Technical committee: TBID, short code, or comma-separated list (required)")
+	meetingsListCmd.MarkFlagRequired("tc")
 	meetingsListCmd.Flags().BoolVarP(&meetingsListAll, "all", "a", false, "Show past meetings too")
 	meetingsListCmd.Flags().BoolVarP(&meetingsUseBrowser, "browser", "b", false, "Use headless browser scraping instead of REST API")
 

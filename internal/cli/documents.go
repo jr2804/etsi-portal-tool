@@ -12,7 +12,7 @@ import (
 
 var (
 	docMeetingID int
-	docTBID      int
+	docTC        string
 	docSubTB     int
 	docUID       string
 	docOutput    string
@@ -42,10 +42,19 @@ var documentsListCmd = &cobra.Command{
 
 Examples:
 
-  etsi-portal-tool documents list --meeting-id 12345 --tbid 275
-  etsi-portal-tool documents list -m 12345 -t 275 --sub-tb 634
+  etsi-portal-tool documents list --meeting-id 12345 --tc 275
+  etsi-portal-tool documents list -m 12345 -t STQ --sub-tb 634
 `,
 	RunE: func(cmd *cobra.Command, args []string) error {
+		tbids, err := portal.ResolveTCs(docTC)
+		if err != nil {
+			return err
+		}
+		if len(tbids) != 1 {
+			return fmt.Errorf("documents list requires exactly one TC, got %d from %q", len(tbids), docTC)
+		}
+		docTBID := tbids[0]
+
 		pc, err := newPortalClient()
 		if err != nil {
 			return fmt.Errorf("creating portal client: %w", err)
@@ -147,9 +156,9 @@ func init() {
 	// documents list flags
 	documentsListCmd.Flags().IntVarP(&docMeetingID, "meeting-id", "m", 0, "Meeting ID (required)")
 	documentsListCmd.MarkFlagRequired("meeting-id")
-	documentsListCmd.Flags().IntVarP(&docTBID, "tbid", "t", 0, "Committee TBID (required)")
-	documentsListCmd.MarkFlagRequired("tbid")
-	documentsListCmd.Flags().IntVarP(&docSubTB, "sub-tb", "s", 0, "Sub-TB ID (defaults to TBID)")
+	documentsListCmd.Flags().StringVarP(&docTC, "tc", "t", "", "Committee: TBID, short code, or comma-separated (required)")
+	documentsListCmd.MarkFlagRequired("tc")
+	documentsListCmd.Flags().IntVarP(&docSubTB, "sub-tb", "s", 0, "Sub-TB ID (defaults to TC)")
 
 	// documents download flags
 	documentsDownloadCmd.Flags().StringVarP(&docOutput, "output", "o", "", "Output file path (default: auto)")

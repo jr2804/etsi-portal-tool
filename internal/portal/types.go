@@ -6,17 +6,8 @@
 package portal
 
 import (
-	"fmt"
 	"time"
 )
-
-// Committee represents an ETSI technical committee or sub-group.
-type Committee struct {
-	ID    int    `json:"id"`
-	Name  string `json:"name"`
-	Tbid  int    `json:"tbid"`
-	SubTB int    `json:"sub_tb,omitempty"`
-}
 
 // Meeting represents an ETSI meeting.
 type Meeting struct {
@@ -50,20 +41,5 @@ type GetMeetingsResponse struct {
 	Data []Meeting `json:"d"`
 }
 
-// Common committees (tbid values).
-const (
-	TbidSTQ = 275 // STQ — STQ
-)
-
-// Known committees by TBID.
-var KnownCommittees = map[int]string{
-	TbidSTQ: "STQ",
-}
-
-// CommitteeName returns the short name for a TBID, or "TB{tbid}" if unknown.
-func CommitteeName(tbid int) string {
-	if name, ok := KnownCommittees[tbid]; ok {
-		return name
-	}
-	return fmt.Sprintf("TB%d", tbid)
-}
+// Committee types and resolution logic live in committee.go.
+// (KnownCommittees, CommitteeName, ResolveTC, ResolveTCs)
