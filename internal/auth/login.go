@@ -207,10 +207,12 @@ func (c *Client) VerifySession() error {
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
 	bodyStr := strings.TrimSpace(string(body))
-	if bodyStr != "true" {
-		return fmt.Errorf("session not authenticated (IsLoggedIn returned %q)", bodyStr)
+
+	// Accept raw "true", "<boolean ...>true</boolean>", or {"d": true} JSON.
+	if bodyStr == "true" || strings.Contains(bodyStr, ">true<") || strings.Contains(bodyStr, `"d":true`) {
+		return nil
 	}
-	return nil
+	return fmt.Errorf("session not authenticated (IsLoggedIn returned %q)", bodyStr)
 }
 
 // SetUserAgent sets the User-Agent header only if non-empty.
