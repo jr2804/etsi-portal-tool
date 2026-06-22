@@ -38,3 +38,4 @@ Thumbs.db
 .dolt/
 *.db
 .beads-credential-key
+CLAUDE.md
