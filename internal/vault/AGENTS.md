@@ -1,0 +1,45 @@
+# DOX — internal/vault
+
+## Purpose
+
+Encrypted credential storage using **Argon2id** key derivation + **AES-256-GCM** authenticated encryption. Pure Go, no CGO. Stores service credentials (username/password) at `~/.etsi-portal-tool/vault.enc`.
+
+## Ownership
+
+| Responsibility | Owned by |
+|----------------|----------|
+| Vault lifecycle (init/open/read/write) | `Vault` type |
+| Credential CRUD (get/set/delete/list) | `Vault` methods |
+| Passphrase management (init, change) | `Vault.Init()`, `Vault.ChangePassphrase()` |
+| Passphrase sourcing (env var + interactive) | `envPassphrase()`, `PromptPassphrase()` |
+| Config directory discovery | `ConfigDir()` |
+
+## Local Contracts
+
+- **File format:** `[0:32] Argon2id salt | [32:44] AES-GCM nonce | [44:] ciphertext + 16-byte auth tag`
+- **Plaintext JSON:** `{"version":1,"entries":{"service":{"username":"u","password":"p"}}}`
+- **Argon2id params:** time=3, mem=64MB, threads=4, keylen=256 bits.
+- **Passphrase reads:** `ETSI_VAULT_PASSPHRASE` env var first (headless/agent mode), fall back to terminal prompt.
+- **`Vault.Set()` flushes immediately** after every write (sync to disk).
+- **`Vault.flushLocked()`** re-prompts for passphrase on every write. This is intentional (security over convenience trade-off).
+- **Permissions:** vault directory 0700, vault file 0600.
+- **Thread safety:** `Vault` uses `sync.Mutex` to protect all read/write operations.
+
+## Work Guidance
+
+- New encryption schemes (e.g. age, age-plugin) belong in a new file, not mixed into `vault.go`.
+- When adding a new credential source (e.g. 1Password CLI, system keyring), wire it through the `Option` / `WithPassphraseFunc` pattern.
+- Never log or print passphrases or plaintext passwords.
+
+## Verification
+
+- `go vet ./internal/vault/...` — no issues.
+- `Vault.Init()` creates a valid, readable vault file on disk.
+- `Vault.Set()` + `Vault.Get()` round-trips correctly.
+- `Vault.ChangePassphrase()` re-encrypts with new key without data loss.
+- Opening with wrong passphrase returns an error.
+- Opening non-existent file returns appropriate error (not a panic).
+
+## Child DOX Index
+
+No child AGENTS.md files — this package is a leaf node.
