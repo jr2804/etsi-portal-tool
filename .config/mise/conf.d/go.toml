@@ -1,0 +1,11 @@
+[tasks.build]
+description = "Compile all packages (go build ./...)"
+run = "go build ./..."
+
+[tasks.vet]
+description = "Run go vet on all packages (go vet ./...)"
+run = "go vet ./..."
+
+[tasks.test]
+description = "Run all Go tests (go test ./...)"
+run = "go test ./..."
