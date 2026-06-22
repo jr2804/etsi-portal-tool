@@ -36,32 +36,40 @@ Subcommands:
 var tcListCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List all known technical committees",
-	Long: `List all ETSI technical committees known to this tool.
+	Long: `List all ETSI technical committees.
 
-The registry is maintained manually — not all ETSI committees are listed.
-Any numeric TBID can still be used with --tc even if it doesn't appear here.
+By default the list is fetched live from the portal's TB selector
+(portal.etsi.org/tb.aspx), so it always reflects the current set of bodies.
+If the portal is unreachable, the built-in offline registry is used instead.
 
 Examples:
 
   etsi-portal-tool tc list
 `,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		committees := portal.AllCommittees()
+		committees, src := loadCommittees()
 
 		w := tabwriter.NewWriter(os.Stdout, 0, 0, 3, ' ', 0)
-		fmt.Fprintf(w, "TBID\tCode\tDescription\tParent\n")
-		fmt.Fprintf(w, "----\t----\t-----------\t------\n")
+		fmt.Fprintf(w, "TBID\tCode\tType\tDescription\tParent\n")
+		fmt.Fprintf(w, "----\t----\t----\t-----------\t------\n")
 		for _, c := range committees {
-			parent := ""
 			if c.Parent > 0 {
-				parent = portal.CommitteeName(c.Parent)
+				continue // show top-level bodies only in the list
 			}
-			fmt.Fprintf(w, "%d\t%s\t%s\t%s\n", c.TBID, c.Name, c.Desc, parent)
+			parent := ""
+			fmt.Fprintf(w, "%d\t%s\t%s\t%s\t%s\n", c.TBID, c.Name, c.Type, c.Desc, parent)
 		}
 		w.Flush()
 
-		fmt.Fprintf(os.Stderr, "\n%d committee(s) registered.\n", len(committees))
-		fmt.Fprintf(os.Stderr, "Note: any numeric TBID can be used with --tc even if not listed.\n")
+		topLevel := 0
+		for _, c := range committees {
+			if c.Parent == 0 {
+				topLevel++
+			}
+		}
+		fmt.Fprintf(os.Stderr, "\n%d committee(s) listed (%d total with sub-committees). Source: %s.\n",
+			topLevel, len(committees), src)
+		fmt.Fprintf(os.Stderr, "Any numeric TBID can be used with --tc even if not listed.\n")
 		return nil
 	},
 }
@@ -87,7 +95,8 @@ Examples:
 			return err
 		}
 
-		c, ok := portal.KnownCommittees[tbid]
+		// Prefer live hierarchy; fall back to the offline registry.
+		c, ok := committeeByTBID(tbid)
 		if !ok {
 			// Unknown numeric TBID — show minimal info.
 			fmt.Printf("TBID:   %d\n", tbid)
@@ -97,26 +106,27 @@ Examples:
 		}
 
 		// Committee details.
-		fmt.Printf("TBID:       %d\n", c.TBID)
-		fmt.Printf("Code:       %s\n", c.Name)
-		fmt.Printf("Description:%s\n", c.Desc)
+		fmt.Printf("TBID:        %d\n", c.TBID)
+		fmt.Printf("Code:        %s\n", c.Name)
+		fmt.Printf("Description: %s\n", c.Desc)
+		if c.Type != "" {
+			fmt.Printf("Type:        %s\n", c.Type)
+		}
 		if len(c.Aliases) > 0 {
-			fmt.Printf("Aliases:    %v\n", c.Aliases)
+			fmt.Printf("Aliases:     %v\n", c.Aliases)
 		}
 
 		// Parent.
 		if c.Parent > 0 {
-			if parent := portal.ParentCommittee(c.TBID); parent != nil {
-				fmt.Printf("Parent:     %s (%d)\n", parent.Name, parent.TBID)
-			}
+			fmt.Printf("Parent:      %s (%d)\n", portal.CommitteeName(c.Parent), c.Parent)
 		} else {
-			fmt.Printf("Parent:     — (top-level committee)\n")
+			fmt.Printf("Parent:      — (top-level committee)\n")
 		}
 
-		// Children.
-		subs := portal.SubCommittees(c.TBID)
+		// Children (from live SubTBs when available, else offline registry).
+		subs := childrenOf(c)
 		if len(subs) > 0 {
-			fmt.Printf("Children:   %d sub-committee(s)\n", len(subs))
+			fmt.Printf("Children:    %d sub-committee(s)\n", len(subs))
 			for _, sub := range subs {
 				aliases := ""
 				if len(sub.Aliases) > 0 {
@@ -125,11 +135,62 @@ Examples:
 				fmt.Printf("  → %s (%d)%s — %s\n", sub.Name, sub.TBID, aliases, sub.Desc)
 			}
 		} else {
-			fmt.Printf("Children:   none\n")
+			fmt.Printf("Children:    none\n")
 		}
 
 		return nil
 	},
+}
+
+// loadCommittees returns the committee list to display, preferring a live fetch
+// from the portal and falling back to the offline registry. The returned src
+// string describes where the data came from (for the footer).
+func loadCommittees() ([]portal.Committee, string) {
+	pc, err := newPortalClient()
+	if err == nil {
+		defer pc.Close()
+		if live, err := pc.FetchCommittees(); err == nil {
+			return live, "live (portal.etsi.org/tb.aspx)"
+		}
+	}
+	return portal.AllCommittees(), "offline registry (portal unreachable)"
+}
+
+// committeeIndex builds a TBID→Committee lookup from the live/fallback list.
+func committeeIndex() map[int]portal.Committee {
+	list, _ := loadCommittees()
+	idx := make(map[int]portal.Committee, len(list))
+	for _, c := range list {
+		idx[c.TBID] = c
+	}
+	return idx
+}
+
+func committeeByTBID(tbid int) (portal.Committee, bool) {
+	c, ok := committeeIndex()[tbid]
+	return c, ok
+}
+
+// childrenOf returns the sub-committees of c, preferring live SubTBs and
+// resolving their metadata from the current index.
+func childrenOf(c portal.Committee) []portal.Committee {
+	idx := committeeIndex()
+	var childTBIDs []int
+	if len(c.SubTBs) > 1 {
+		childTBIDs = c.SubTBs[1:] // SubTBs[0] is the body itself
+	}
+	if len(childTBIDs) == 0 {
+		return portal.SubCommittees(c.TBID) // offline fallback
+	}
+	var result []portal.Committee
+	for _, id := range childTBIDs {
+		if child, ok := idx[id]; ok {
+			result = append(result, child)
+		} else {
+			result = append(result, portal.Committee{TBID: id, Parent: c.TBID, Name: portal.CommitteeName(id)})
+		}
+	}
+	return result
 }
 
 func init() {

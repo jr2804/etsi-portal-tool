@@ -4,6 +4,7 @@ package cli
 import (
 	"fmt"
 	"os"
+	"strings"
 	"text/tabwriter"
 
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/portal"
@@ -45,8 +46,9 @@ The --tc flag accepts:
   - Short code:     STQ, stq, Stq (case-insensitive)
   - Comma-separated: 275,276  or  STQ,ERM
 
-Use --recursive (-r) to auto-include all sub-committees (e.g.
---tc STQ -r expands to STQ + STQ Mobile).
+Use --recursive (-r) to include each committee's sub-committees server-side
+(e.g. --tc STQ -r returns STQ + STQ Mobile). Use --all (-a) to also show past
+meetings; by default only upcoming/ongoing meetings are listed.
 
 Examples:
 
@@ -56,71 +58,70 @@ Examples:
   etsi-portal-tool meetings list --tc 275 --all
 `,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		tbids, err := portal.ResolveTCsWithChildren(meetingsTC, meetingsRecursive)
+		tbids, err := portal.ResolveTCs(meetingsTC)
 		if err != nil {
 			return err
 		}
-
-		for i, tbid := range tbids {
-			if i > 0 {
-				fmt.Println()
-			}
-			if err := listMeetingsAPI(tbid); err != nil {
-				return err
-			}
-		}
-		return nil
+		return listMeetingsAPI(tbids, meetingsRecursive, meetingsListAll)
 	},
 }
 
-func listMeetingsAPI(tbid int) error {
+func listMeetingsAPI(tbids []int, recursive, all bool) error {
 	pc, err := newPortalClient()
 	if err != nil {
 		return fmt.Errorf("creating portal client: %w", err)
 	}
 	defer pc.Close()
 
-	if err := ensureSession(pc); err != nil {
-		return err
-	}
-
-	meetings, err := pc.Meetings().ListMeetings(tbid)
+	// GetMeetings is a public (unauthenticated) endpoint, so no session is
+	// required to list meetings.
+	meetings, err := pc.Meetings().ListMeetings(tbids, portal.ListMeetingsOptions{
+		IncludeChildTbs: recursive,
+		IncludePast:     all,
+	})
 	if err != nil {
 		return fmt.Errorf("listing meetings: %w", err)
 	}
 
-	printMeetings(meetings, tbid)
+	printMeetings(meetings, tbids)
 	return nil
 }
 
-func printMeetings(meetings []portal.MeetingListItem, tbid int) {
+func committeeLabel(tbids []int) string {
+	names := make([]string, len(tbids))
+	for i, t := range tbids {
+		names[i] = portal.CommitteeName(t)
+	}
+	return strings.Join(names, ", ")
+}
+
+func printMeetings(meetings []portal.MeetingListItem, tbids []int) {
+	label := committeeLabel(tbids)
 	if len(meetings) == 0 {
-		fmt.Println("No meetings found.")
+		fmt.Printf("No meetings found for %s.\n", label)
 		return
 	}
 
 	w := tabwriter.NewWriter(os.Stdout, 0, 0, 3, ' ', 0)
-	fmt.Fprintf(w, "ID\tTitle\tDate\tVenue\tStatus\n")
-	fmt.Fprintf(w, "--\t-----\t----\t-----\t------\n")
+	fmt.Fprintf(w, "ID\tTitle\tDate\tLocation\tStatus\n")
+	fmt.Fprintf(w, "--\t-----\t----\t--------\t------\n")
 	for _, m := range meetings {
 		date := m.StartDate
 		if len(date) > 10 {
 			date = date[:10]
 		}
-		status := m.StatusDescription
+		status := m.MeetingPeriod
 		if status == "" {
-			if m.IsPastEvent {
-				status = "past"
-			} else {
-				status = "upcoming"
-			}
+			status = m.Status
 		}
-		fmt.Fprintf(w, "%d\t%s\t%s\t%s\t%s\n", m.ID, m.Title, date, m.Venue, status)
+		if status == "" {
+			status = "upcoming"
+		}
+		fmt.Fprintf(w, "%d\t%s\t%s\t%s\t%s\n", m.ID, m.Title, date, m.Location, status)
 	}
 	w.Flush()
 
-	fmt.Fprintf(os.Stderr, "\n%d meeting(s) found for %s (%d).\n",
-		len(meetings), portal.CommitteeName(tbid), tbid)
+	fmt.Fprintf(os.Stderr, "\n%d meeting(s) found for %s.\n", len(meetings), label)
 }
 
 func init() {
