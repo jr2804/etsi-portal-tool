@@ -17,6 +17,11 @@ secrets/
 *.out
 vendor/
 
+# Python (uv / PEP 723 scripts under scripts/)
+__pycache__/
+*.py[cod]
+.venv/
+
 # IDE
 .idea/
 .vscode/
