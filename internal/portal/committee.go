@@ -68,6 +68,49 @@ func SubCommittees(parentTBID int) []Committee {
 	return result
 }
 
+// ParentCommittee returns the parent committee of the given TBID,
+// or nil if the committee is top-level or unknown.
+func ParentCommittee(tbid int) *Committee {
+	c, ok := KnownCommittees[tbid]
+	if !ok || c.Parent == 0 {
+		return nil
+	}
+	parent, ok := KnownCommittees[c.Parent]
+	if !ok {
+		return nil
+	}
+	return &parent
+}
+
+// ResolveTCsWithChildren resolves a comma-separated TC list and optionally
+// expands each parent to include all its sub-committees.
+// Duplicate TBIDs are removed.
+func ResolveTCsWithChildren(spec string, recursive bool) ([]int, error) {
+	tbids, err := ResolveTCs(spec)
+	if err != nil {
+		return nil, err
+	}
+	if !recursive {
+		return tbids, nil
+	}
+
+	expanded := make([]int, 0)
+	seen := make(map[int]bool)
+	add := func(tbid int) {
+		if !seen[tbid] {
+			seen[tbid] = true
+			expanded = append(expanded, tbid)
+		}
+	}
+	for _, tbid := range tbids {
+		add(tbid)
+		for _, sub := range SubCommittees(tbid) {
+			add(sub.TBID)
+		}
+	}
+	return expanded, nil
+}
+
 // LookupCommitteeByName resolves a committee name or alias (case-insensitive)
 // to its TBID. Returns 0 if not found.
 //

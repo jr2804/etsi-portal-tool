@@ -13,9 +13,10 @@ import (
 )
 
 var (
-	meetingsTC        string
-	meetingsListAll   bool
+	meetingsTC         string
+	meetingsListAll    bool
 	meetingsUseBrowser bool
+	meetingsRecursive  bool
 )
 
 var meetingsCmd = &cobra.Command{
@@ -50,16 +51,19 @@ The --tc flag accepts:
   - Short code:     STQ, stq, Stq (case-insensitive)
   - Comma-separated: 275,276  or  STQ,ERM
 
+Use --recursive (-r) to auto-include all sub-committees (e.g.
+--tc STQ -r expands to STQ + STQ Mobile).
+
 Examples:
 
   etsi-portal-tool meetings list --tc 275
   etsi-portal-tool meetings list --tc STQ
   etsi-portal-tool meetings list --tc stq,erm
-  etsi-portal-tool meetings list --tc 275 --browser
+  etsi-portal-tool meetings list --tc STQ -r --browser
   etsi-portal-tool meetings list --tc 275 --all
 `,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		tbids, err := portal.ResolveTCs(meetingsTC)
+		tbids, err := portal.ResolveTCsWithChildren(meetingsTC, meetingsRecursive)
 		if err != nil {
 			return err
 		}
@@ -183,6 +187,7 @@ func init() {
 	meetingsListCmd.MarkFlagRequired("tc")
 	meetingsListCmd.Flags().BoolVarP(&meetingsListAll, "all", "a", false, "Show past meetings too")
 	meetingsListCmd.Flags().BoolVarP(&meetingsUseBrowser, "browser", "b", false, "Use headless browser scraping instead of REST API")
+	meetingsListCmd.Flags().BoolVarP(&meetingsRecursive, "recursive", "r", false, "Include all sub-committees (e.g. STQ -r → STQ + STQ Mobile)")
 
 	meetingsCmd.AddCommand(meetingsListCmd)
 	RootCmd.AddCommand(meetingsCmd)
