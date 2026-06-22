@@ -6,10 +6,11 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 
-	"github.com/jan-reimes/etsi-portal-tool/internal/auth"
-	"github.com/jan-reimes/etsi-portal-tool/internal/session"
-	"github.com/jan-reimes/etsi-portal-tool/internal/vault"
+	"forge.etsi.org/reimes/etsi-portal-tool/internal/auth"
+	"forge.etsi.org/reimes/etsi-portal-tool/internal/session"
+	"forge.etsi.org/reimes/etsi-portal-tool/internal/vault"
 	"github.com/spf13/cobra"
 )
 
@@ -40,7 +41,7 @@ Modes:
 
   4) Browser (--browser): launches Camoufox (anti-detect Firefox) to
      authenticate and extract all cookies including HttpOnly ones. Requires
-     camoufox-browser installed as a uv tool.
+     uv; the camoufox dependency is declared inline in the bridge script.
 
   The session is cached at ~/.etsi-portal-tool/session.json so subsequent
   commands don't need to re-authenticate.
@@ -200,14 +201,15 @@ func loginViaBrowser() (string, error) {
 			"(or store credentials in vault with 'vault set etsi <username>')")
 	}
 
-	scriptPath := "scripts/camoufox_login.py"
-	if _, err := os.Stat(scriptPath); err != nil {
-		// Try relative to executable or project root
-		scriptPath = "/mnt/d/UserData/hermes/etsi-portal-tool/scripts/camoufox_login.py"
+	scriptPath, err := resolveScript("scripts/camoufox_login.py")
+	if err != nil {
+		return "", fmt.Errorf("locating camoufox bridge script: %w", err)
 	}
 
-	cmd := exec.Command("uv", "run", "--with", "camoufox-browser",
-		"python3", scriptPath, u, p)
+	// `uv run <script>` reads PEP 723 inline dependencies from the script
+	// header, so the camoufox package version lives in one place (the script)
+	// and uv provides its own interpreter — no reliance on a system python3.
+	cmd := exec.Command("uv", "run", scriptPath, u, p)
 	cmd.Stderr = os.Stderr
 	output, err := cmd.Output()
 	if err != nil {
@@ -215,4 +217,31 @@ func loginViaBrowser() (string, error) {
 	}
 
 	return string(output), nil
+}
+
+// resolveScript locates a repo-relative path such as "scripts/foo.py" by
+// walking up from the current working directory and the executable's
+// directory. It returns the first existing match, or an error if none found.
+func resolveScript(rel string) (string, error) {
+	var roots []string
+	if cwd, err := os.Getwd(); err == nil {
+		roots = append(roots, cwd)
+	}
+	if exe, err := os.Executable(); err == nil {
+		roots = append(roots, filepath.Dir(exe))
+	}
+	for _, root := range roots {
+		for dir := root; ; {
+			cand := filepath.Join(dir, rel)
+			if _, err := os.Stat(cand); err == nil {
+				return cand, nil
+			}
+			parent := filepath.Dir(dir)
+			if parent == dir {
+				break
+			}
+			dir = parent
+		}
+	}
+	return "", fmt.Errorf("%s not found (run from the project root, or place scripts/ next to the binary)", rel)
 }

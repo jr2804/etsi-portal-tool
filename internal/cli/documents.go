@@ -7,7 +7,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/jan-reimes/etsi-portal-tool/internal/portal"
+	"forge.etsi.org/reimes/etsi-portal-tool/internal/portal"
 	"github.com/spf13/cobra"
 )
 

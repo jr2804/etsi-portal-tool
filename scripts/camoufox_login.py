@@ -1,4 +1,10 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.9"
+# dependencies = [
+#   "cloverlabs-camoufox",
+# ]
+# ///
 r"""Authenticate against ETSI portal via Camoufox and print a Cookie header.
 
 Usage: camoufox_login.py <username> <password>

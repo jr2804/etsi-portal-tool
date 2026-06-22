@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/jan-reimes/etsi-portal-tool/internal/portal"
-	"github.com/jan-reimes/etsi-portal-tool/internal/vault"
+	"forge.etsi.org/reimes/etsi-portal-tool/internal/portal"
+	"forge.etsi.org/reimes/etsi-portal-tool/internal/vault"
 )
 
 // newPortalClient creates a portal client, attempting to load a cached session.

@@ -1,16 +1,22 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.9"
+# dependencies = [
+#   "cloverlabs-camoufox",
+# ]
+# ///
 """Capture the exact GetMeetings request body using Camoufox route interception."""
 
 import asyncio
 import json
-import os
-import sys
-
-# Add camoufox to PATH
-os.environ["PATH"] = f"{os.environ.get('PATH', '')}:{os.path.expanduser('~/.local/share/mise/installs/camoufox/latest/bin')}"
+import tempfile
+from pathlib import Path
 
 from camoufox import Camoufox
-from camoufox import Camoufox
+
+_OUT = Path(tempfile.gettempdir())
+PAYLOAD_PATH = _OUT / "meetings_payload.json"
+REQUEST_BODY_PATH = _OUT / "meetings_request_body.bin"
 
 
 async def main():
@@ -54,15 +60,15 @@ async def main():
                 print(f"Response preview: {resp_body[:1000]}")
                 
                 # Save to file immediately
-                with open("/tmp/meetings_payload.json", "w") as f:
+                with open(PAYLOAD_PATH, "w") as f:
                     json.dump(captured, f, indent=2, default=str)
                 
                 # Also save just the body
                 if body:
-                    with open("/tmp/meetings_request_body.bin", "wb") as f:
+                    with open(REQUEST_BODY_PATH, "wb") as f:
                         f.write(body.encode() if isinstance(body, str) else body)
                 
-                print(f"\nSaved to /tmp/meetings_payload.json")
+                print(f"\nSaved to {PAYLOAD_PATH}")
                 
                 return response
             else:

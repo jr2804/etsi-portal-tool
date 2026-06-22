@@ -57,7 +57,7 @@ CLI + Web GUI for managing operations on the ETSI portal (`portal.etsi.org`) —
 | `internal/portal/` | portal package | High-level portal API (meetings, TDocs) |
 | `internal/scraper/` | scraper package | Headless Chrome (chromedp) DOM scraping |
 | `docs/` | project docs | Authentication guide etc. |
-| `scripts/` | utility scripts | Camoufox browser-automation login |
+| `scripts/` | utility scripts | Camoufox login bridge + ETSI SPA reverse-engineering probes |
 | `go.mod` / `go.sum` | module root | Go module definition |
 | `README.md` | project root | Project overview |
 
@@ -93,6 +93,7 @@ CLI + Web GUI for managing operations on the ETSI portal (`portal.etsi.org`) —
 | `internal/vault/AGENTS.md` | `internal/vault/` | Argon2id + AES-256-GCM encrypted credential vault |
 | `internal/portal/AGENTS.md` | `internal/portal/` | High-level portal REST API + HTML scraping (meetings, TDocs) |
 | `internal/scraper/AGENTS.md` | `internal/scraper/` | Headless Chrome (chromedp) DOM scraping |
+| `scripts/AGENTS.md` | `scripts/` | Python utility scripts: Camoufox login bridge + ETSI SPA reverse-engineering probes |
 
 ## User Preferences
 

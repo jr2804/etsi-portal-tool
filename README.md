@@ -137,8 +137,8 @@ See `bd list` for the full breakdown.
 
 ## Hosting
 
-The repo will live at **forge.etsi.org/rep** under the user's namespace, with
-mirrors permitted. Issue tracking is local-first via [beads](https://github.com/gastownhall/beads).
+The repo is hosted at **forge.etsi.org/reimes/etsi-portal-tool**, with mirrors
+permitted. Issue tracking is local-first via [beads](https://github.com/gastownhall/beads).
 
 ## License
 

@@ -1,0 +1,74 @@
+# DOX — scripts
+
+## Purpose
+
+Standalone Python utility scripts for the ETSI portal. Two roles:
+
+1. **Camoufox login bridge** — driven by the Go CLI's `--browser` login mode
+   to authenticate against `portal.etsi.org`, bypass per-IP login rate limits,
+   and extract all cookies (including `HttpOnly`) for import into the session.
+2. **Reverse-engineering probes** — one-off captures of the SPA's undocumented
+   request formats (e.g. the `GetMeetings` payload) used to inform the Go
+   portal client in `internal/portal/`.
+
+These scripts are **not** part of the Go binary and are **not** a Python
+package. They run via `uv` with PEP 723 inline dependencies (no project-level
+`pyproject.toml`, no `uv init`).
+
+## Ownership
+
+| Responsibility | Owned by |
+|----------------|----------|
+| Login bridge: drive Camoufox, POST to `LoginEOL.ashx`, verify via `IsLoggedIn`, print Cookie header to stdout | `camoufox_login.py` |
+| RE probe: capture `GetMeetings` request + response via route interception (non-headless, interactive) | `capture_meetings_payload.py` |
+| RE probe: capture exact `GetMeetings` request body + headers via route interception (headless) | `intercept_meetings.py` |
+| Go side that locates and invokes the bridge script | `internal/cli/login.go` → `loginViaBrowser()` / `resolveScript()` |
+
+## Local Contracts
+
+- **No Python project.** Each script declares its dependencies inline via a
+  PEP 723 `# /// script` header (`requires-python` + `dependencies`). Do **not**
+  add a root `pyproject.toml` or run `uv init` — that would duplicate the
+  dependency declaration and collide with the Go module name. Run with
+  `uv run scripts/<name>.py`.
+- **Camoufox package reconciliation** (a recurring source of confusion):
+  - **Install name** is `cloverlabs-camoufox` — the alpha fork with advanced
+    fingerprint spoofing, chosen for evading ETSI rate limits.
+  - **Import name** is `from camoufox...` — identical for *both* the official
+    `camoufox` package and the `cloverlabs-camoufox` fork.
+  - **`camoufox-browser` is unrelated** — a third-party CLI by a different
+    author that does **not** provide the `camoufox` module. Never use it.
+- **Go→Python bridge contract:** `camoufox_login.py` takes `<username>
+  <password>` as argv, prints diagnostics to **stderr**, and prints **only**
+  the `Cookie:` header string to **stdout** on success. `internal/cli/login.go`
+  runs `uv run <resolved-path> <u> <p>`.
+- **Cross-platform paths:** use `tempfile.gettempdir()`, never hardcoded
+  `/tmp/...` (breaks on Windows). All scripts already follow this.
+- **stdout discipline:** bridge/consumed scripts keep stdout machine-readable;
+  everything human-facing goes to stderr.
+- **Runtime dependency:** a Camoufox-compatible browser is fetched by the
+  `camoufox` package on first use. It is **not** needed to edit or syntax-check
+  the scripts.
+
+## Work Guidance
+
+- **New standalone script:** add a PEP 723 header (`requires-python` +
+  `dependencies`), keep stdout machine-clean if it will be consumed by Go.
+- **Switching camoufox package:** to move from the alpha fork to the official
+  stable build, change `cloverlabs-camoufox` → `camoufox` in every PEP 723
+  header. Imports stay `from camoufox...` unchanged.
+- These scripts are dev/diagnostic tooling, not shipped code. They may be
+  removed once their findings are encoded in the Go portal client.
+- Prefer Go (in `internal/portal/`) for any operation once the request format
+  is known; keep Python here only for discovery / browser-only flows.
+
+## Verification
+
+- `uv run scripts/<name>.py` runs (dependencies auto-install on first run).
+- `uv run python -m py_compile scripts/*.py` — syntax check without a browser.
+- Go build is unaffected by edits here: `go build ./...` (the bridge is
+  invoked at runtime via `exec`, never compiled in).
+
+## Child DOX Index
+
+No child AGENTS.md files — this directory is a leaf node.
