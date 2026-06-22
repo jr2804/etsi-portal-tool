@@ -64,11 +64,13 @@ func (s *Scraper) ListMeetings(ctx context.Context, tbid int, filterTB string) (
 		return nil, err
 	}
 
-	// Filter by TB name if requested.
+	// Filter by TB name if requested (normalised match — ignores
+	// spaces, dashes, and case differences between the registry and SPA).
 	if filterTB != "" {
+		want := normaliseTBName(filterTB)
 		var filtered []ScrapedMeeting
 		for _, m := range all {
-			if strings.EqualFold(m.TB, filterTB) {
+			if normaliseTBName(m.TB) == want {
 				filtered = append(filtered, m)
 			}
 		}
@@ -132,6 +134,16 @@ func parseMeetingHTML(html string) ([]ScrapedMeeting, error) {
 	})
 
 	return meetings, nil
+}
+
+// normaliseTBName strips spaces, dashes, underscores and uppercases.
+// Used for fuzzy matching TB names between the registry and SPA DOM.
+func normaliseTBName(s string) string {
+	s = strings.ToUpper(strings.TrimSpace(s))
+	s = strings.ReplaceAll(s, " ", "")
+	s = strings.ReplaceAll(s, "-", "")
+	s = strings.ReplaceAll(s, "_", "")
+	return s
 }
 
 // normaliseLines splits the text content into clean, non-empty lines,

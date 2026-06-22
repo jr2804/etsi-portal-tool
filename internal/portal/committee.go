@@ -2,27 +2,34 @@ package portal
 
 import (
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 )
 
-// Committee represents an ETSI technical committee or working group.
+// Committee represents an ETSI technical committee or sub-group.
 type Committee struct {
-	TBID int    `json:"tbid"`
-	Name string `json:"name"`
-	Desc string `json:"desc,omitempty"`
+	TBID    int      `json:"tbid"`
+	Name    string   `json:"name"`
+	Desc    string   `json:"desc,omitempty"`
+	Parent  int      `json:"parent_tbid,omitempty"` // 0 for top-level committees
+	Aliases []string `json:"aliases,omitempty"`     // additional short codes
 }
 
 // KnownCommittees is the registry of ETSI technical committees.
-// Keyed by TBID. Extend as new committees are discovered.
+// Keyed by TBID. Sub-committees have Parent set to their parent's TBID.
 //
 // Source: https://portal.etsi.org/TBSiteMap.aspx and portal scraping.
 var KnownCommittees = map[int]Committee{
+	// STQ
 	275: {TBID: 275, Name: "STQ", Desc: "Speech and multimedia Transmission Quality"},
+	634: {TBID: 634, Name: "STQMOBILE", Desc: "STQ Mobile", Parent: 275, Aliases: []string{"STQM"}},
+
+	// ERM
 	276: {TBID: 276, Name: "ERM", Desc: "EMC and Radio spectrum Matters"},
+
+	// AT
 	277: {TBID: 277, Name: "AT", Desc: "Access and Terminals"},
-	// Working groups and sub-groups are resolved dynamically;
-	// only top-level committees are listed here.
 }
 
 // CommitteeName returns the short name for a TBID, or "TB{tbid}" if unknown.
@@ -35,37 +42,65 @@ func CommitteeName(tbid int) string {
 
 // AllCommittees returns all known committees sorted by TBID.
 func AllCommittees() []Committee {
-	var result []Committee
+	result := make([]Committee, 0, len(KnownCommittees))
 	for _, c := range KnownCommittees {
 		result = append(result, c)
 	}
-	// Simple sort by TBID
-	for i := 0; i < len(result); i++ {
-		for j := i + 1; j < len(result); j++ {
-			if result[i].TBID > result[j].TBID {
-				result[i], result[j] = result[j], result[i]
-			}
+	sort.Slice(result, func(i, j int) bool {
+		// Sort by parent first (top-level committees first), then by TBID.
+		if result[i].Parent != result[j].Parent {
+			return result[i].Parent == 0
 		}
-	}
+		return result[i].TBID < result[j].TBID
+	})
 	return result
 }
 
-// LookupCommitteeByName resolves a committee name (case-insensitive)
+// SubCommittees returns the sub-committees of a given parent TBID.
+func SubCommittees(parentTBID int) []Committee {
+	var result []Committee
+	for _, c := range KnownCommittees {
+		if c.Parent == parentTBID {
+			result = append(result, c)
+		}
+	}
+	sort.Slice(result, func(i, j int) bool { return result[i].TBID < result[j].TBID })
+	return result
+}
+
+// LookupCommitteeByName resolves a committee name or alias (case-insensitive)
 // to its TBID. Returns 0 if not found.
+//
+// The lookup tries the Name field and any Aliases, with normalised matching:
+// "STQMOBILE", "STQ MOBILE", "STQ-Mobile", "stqm" all resolve to the same entry.
 func LookupCommitteeByName(name string) int {
-	upper := strings.ToUpper(strings.TrimSpace(name))
+	normalised := normaliseName(name)
 	for tbid, c := range KnownCommittees {
-		if strings.ToUpper(c.Name) == upper {
+		if normaliseName(c.Name) == normalised {
 			return tbid
+		}
+		for _, alias := range c.Aliases {
+			if normaliseName(alias) == normalised {
+				return tbid
+			}
 		}
 	}
 	return 0
 }
 
+// normaliseName strips spaces, dashes, underscores and lowercases.
+func normaliseName(s string) string {
+	s = strings.ToUpper(strings.TrimSpace(s))
+	s = strings.ReplaceAll(s, " ", "")
+	s = strings.ReplaceAll(s, "-", "")
+	s = strings.ReplaceAll(s, "_", "")
+	return s
+}
+
 // ResolveTC resolves a single TC specifier to a TBID.
 // Accepts:
 //   - Numeric TBID: "275"
-//   - Short code (case-insensitive): "STQ", "stq", "Stq"
+//   - Short code (case-insensitive, space/dash-insensitive): "STQ", "stq", "STQ-Mobile"
 //
 // Returns an error if the specifier cannot be resolved.
 func ResolveTC(spec string) (int, error) {
@@ -82,7 +117,7 @@ func ResolveTC(spec string) (int, error) {
 		return 0, fmt.Errorf("invalid TBID: %d", n)
 	}
 
-	// Try committee short code (case-insensitive).
+	// Try committee short code (case-insensitive, normalised).
 	if tbid := LookupCommitteeByName(spec); tbid > 0 {
 		return tbid, nil
 	}
@@ -94,13 +129,19 @@ func ResolveTC(spec string) (int, error) {
 // Each element may be a numeric TBID or a short code (case-insensitive).
 // Duplicate TBIDs are removed.
 //
+// When a parent committee is specified, its sub-committees are NOT automatically
+// included — the caller must explicitly list them (e.g. "STQ,STQMOBILE").
+// However, "STQ" and "stqmobile" can be specified independently.
+//
 // Examples:
 //
 //	"275"         → [275]
 //	"STQ"         → [275]
 //	"stq"         → [275]
-//	"275,276"     → [275, 276]
-//	"STQ,276"     → [275, 276]
+//	"STQMOBILE"   → [634]
+//	"stq mobile"  → [634]
+//	"275,634"     → [275, 634]
+//	"STQ,STQMOBILE" → [275, 634]
 func ResolveTCs(spec string) ([]int, error) {
 	spec = strings.TrimSpace(spec)
 	if spec == "" {
