@@ -1,2 +1,22 @@
 [tools]
 go = "latest"
+
+# helper tool for bypassing bot detection on websites during development
+"pipx:cloverlabs-camoufox" = "latest"
+
+# coding agent tools
+"pipx:graphifyy" = { version = "latest", extras = ["mcp"] }
+
+# Markdown formatter/linter
+"rumdl" = "latest"
+
+# beads + database
+"github:gastownhall/beads" = "latest"
+"github:dolthub/dolt" = "latest"
+
+# CLI tools rg and tree-cli -> use `rg --files | tree-cli --fromfile` to get a nice tree view of the project files
+ripgrep = "latest"
+"github:peteretelej/tree" = { version = "latest", rename_exe = "tree-cli" }
+
+[settings.pipx]
+uvx = true
