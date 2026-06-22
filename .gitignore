@@ -30,3 +30,8 @@ Thumbs.db
 # Beads — keep .beads/ tracked but ignore lock/cache
 .beads/*.db-shm
 .beads/*.db-wal
+
+# Beads / Dolt files (added by bd init)
+.dolt/
+*.db
+.beads-credential-key
