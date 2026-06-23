@@ -185,6 +185,24 @@ func (s *MeetingService) ListMeetings(tbids []int, opts ListMeetingsOptions) ([]
 	return all, nil
 }
 
+// GetMeeting retrieves a single meeting by ID for a given committee.
+// Uses the ListMeetings API and filters client-side.
+func (s *MeetingService) GetMeeting(tbid, meetingID int) (*MeetingListItem, error) {
+	meetings, err := s.ListMeetings([]int{tbid}, ListMeetingsOptions{
+		IncludePast: true,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("listing meetings to find ID %d: %w", meetingID, err)
+	}
+
+	for _, m := range meetings {
+		if m.ID == meetingID {
+			return &m, nil
+		}
+	}
+	return nil, fmt.Errorf("meeting %d not found for TBID %d", meetingID, tbid)
+}
+
 // GetPermissionsRequest is the JSON body for GetPermissions.
 type GetPermissionsRequest struct {
 	MeetingID int `json:"meetingId"`

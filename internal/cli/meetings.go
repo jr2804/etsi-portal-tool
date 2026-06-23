@@ -32,7 +32,7 @@ or a comma-separated list of either. Use 'tc list' to see known codes.
 Subcommands:
 
   list    List meetings for one or more committees
-  get     Show meeting details (not yet implemented)
+  get     Show meeting details
 `,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return cmd.Help()
@@ -143,6 +143,71 @@ func printMeetings(meetings []portal.MeetingListItem, tbids []int) {
 	fmt.Fprintf(os.Stderr, "\n%d meeting(s) found for %s.\n", len(meetings), label)
 }
 
+var meetingsGetCmd = &cobra.Command{
+	Use:   "get [meeting-id]",
+	Short: "Show meeting details",
+	Long: `Show full details for a single meeting.
+
+Requires the meeting ID (from 'meetings list') and the committee code.
+
+Examples:
+
+  etsi-portal-tool meetings get 82821 --tc STQ
+`,
+	Args: cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		meetingID := args[0]
+		if !isNumeric(meetingID) {
+			return fmt.Errorf("meeting ID must be numeric, got %q", meetingID)
+		}
+		tbids, err := portal.ResolveTCs(meetingsTC)
+		if err != nil {
+			return err
+		}
+		if len(tbids) != 1 {
+			return fmt.Errorf("meetings get requires exactly one TC, got %d from %q", len(tbids), meetingsTC)
+		}
+
+		pc, err := newPortalClient()
+		if err != nil {
+			return fmt.Errorf("creating portal client: %w", err)
+		}
+		defer pc.Close()
+
+		meeting, err := pc.Meetings().GetMeeting(tbids[0], mustAtoi(meetingID))
+		if err != nil {
+			return err
+		}
+
+		printMeetingDetail(meeting)
+		return nil
+	},
+}
+
+func printMeetingDetail(m *portal.MeetingListItem) {
+	fmt.Printf("ID:            %d\n", m.ID)
+	fmt.Printf("Committee:     %s (TBID %d)\n", m.TB, m.TBID)
+	fmt.Printf("Title:         %s\n", m.Title)
+	if m.ShortTitle != "" {
+		fmt.Printf("Short Title:   %s\n", m.ShortTitle)
+	}
+	fmt.Printf("Type:          %s\n", m.Type)
+	fmt.Printf("Period:        %s\n", m.MeetingPeriod)
+	fmt.Printf("Status:        %s\n", m.Status)
+	fmt.Printf("Location:      %s\n", m.Location)
+	if m.Country != "" {
+		fmt.Printf("Country:       %s\n", m.Country)
+	}
+	fmt.Printf("Start Date:    %s\n", m.StartDate)
+	fmt.Printf("End Date:      %s\n", m.EndDate)
+	fmt.Printf("Documents:     %d\n", m.DocCount)
+	if m.Registered {
+		fmt.Printf("Registered:    Yes\n")
+	}
+	url := fmt.Sprintf("https://portal.etsi.org/meetings/meeting?id=%d", m.ID)
+	fmt.Printf("Portal URL:    %s\n", url)
+}
+
 func init() {
 	meetingsListCmd.Flags().StringVarP(&meetingsTC, "tc", "t", "", "Technical committee: TBID, short code, or comma-separated list (required)")
 	meetingsListCmd.MarkFlagRequired("tc")
@@ -153,5 +218,18 @@ func init() {
 	meetingsListCmd.Flags().IntVarP(&meetingsLimit, "limit", "l", 0, "Max meetings to show (default: unlimited)")
 
 	meetingsCmd.AddCommand(meetingsListCmd)
+	meetingsCmd.AddCommand(meetingsGetCmd)
+	meetingsGetCmd.Flags().StringVarP(&meetingsTC, "tc", "t", "", "Technical committee: TBID or short code (required)")
+	meetingsGetCmd.MarkFlagRequired("tc")
 	RootCmd.AddCommand(meetingsCmd)
+}
+
+// mustAtoi converts a string to int, panicking on failure.
+// Use only when the input has been validated (e.g. by isNumeric).
+func mustAtoi(s string) int {
+	var n int
+	for _, c := range s {
+		n = n*10 + int(c-'0')
+	}
+	return n
 }
