@@ -1,0 +1,59 @@
+{{ define "content" -}}
+<nav aria-label="breadcrumb">
+    <ul>
+        <li><a href="/meetings">Meetings</a></li>
+        <li>{{ .Meeting.TB }} #{{ .Meeting.ID }}</li>
+    </ul>
+</nav>
+
+<hgroup>
+    <h2>{{ .Meeting.Title }}</h2>
+    <p>
+        <strong>{{ .Meeting.TB }}</strong> · {{ .Meeting.StartDate }} → {{ .Meeting.EndDate }}
+        {{ if .Meeting.Location }}· {{ .Meeting.Location }}{{ if .Meeting.Country }}, {{ .Meeting.Country }}{{ end }}{{ end }}
+    </p>
+</hgroup>
+
+<dl class="meeting-meta">
+    <dt>Status</dt><dd>{{ .Meeting.Status }}{{ if .Meeting.MeetingPeriod }} ({{ .Meeting.MeetingPeriod }}){{ end }}</dd>
+    <dt>Type</dt><dd>{{ .Meeting.Type }}</dd>
+    <dt>TDoc count</dt><dd>{{ .Meeting.DocCount }}</dd>
+    <dt>Registered</dt><dd>{{ if .Meeting.Registered }}✓ yes{{ else }}— no{{ end }}</dd>
+</dl>
+
+<section>
+    <h3>Technical Documents ({{ len .TDocs }})</h3>
+    {{ if .TDocsError -}}
+    <article class="warning">
+        Could not load TDoc list: {{ .TDocsError }}
+    </article>
+    {{- else if .TDocs -}}
+    <figure>
+        <table role="grid">
+            <thead>
+                <tr>
+                    <th scope="col">UID</th>
+                    <th scope="col">Title</th>
+                    <th scope="col">Source</th>
+                    <th scope="col" class="num">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{ range .TDocs -}}
+                <tr>
+                    <td><code><small>{{ .UID }}</small></code></td>
+                    <td>{{ .Title }}</td>
+                    <td><small>{{ .Source }}</small></td>
+                    <td class="num">
+                        <a href="/download/{{ .UID }}" class="secondary outline" role="button">Download</a>
+                    </td>
+                </tr>
+                {{- end }}
+            </tbody>
+        </table>
+    </figure>
+    {{- else -}}
+    <article>No TDocs visible for this meeting (or none have been uploaded yet).</article>
+    {{- end }}
+</section>
+{{- end }}

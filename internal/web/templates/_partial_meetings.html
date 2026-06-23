@@ -1,0 +1,32 @@
+{{ define "meetings_table" -}}
+<div id="meetings-list">
+{{ if .Meetings -}}
+<figure>
+    <table role="grid">
+        <thead>
+            <tr>
+                <th scope="col">Date</th>
+                <th scope="col">Committee</th>
+                <th scope="col">Title</th>
+                <th scope="col">Location</th>
+                <th scope="col" class="num">TDocs</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{ range .Meetings -}}
+            <tr>
+                <td><small>{{ .StartDate }}</small></td>
+                <td><strong>{{ .TB }}</strong></td>
+                <td><a href="/meetings/{{ .ID }}?tbid={{ .TBID }}">{{ .Title }}</a></td>
+                <td><small>{{ .Location }}{{ if .Country }}, {{ .Country }}{{ end }}</small></td>
+                <td class="num">{{ .DocCount }}</td>
+            </tr>
+            {{- end }}
+        </tbody>
+    </table>
+</figure>
+{{- else -}}
+<article>No meetings found for the selected filters.</article>
+{{- end }}
+</div>
+{{- end }}

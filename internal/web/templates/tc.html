@@ -1,0 +1,38 @@
+{{ define "content" -}}
+<hgroup>
+    <h2>Technical Committees</h2>
+    <p>{{ len .Committees }} committees · click a row to view recent meetings.</p>
+</hgroup>
+
+<input
+    type="search"
+    placeholder="Filter by code or description…"
+    aria-label="Filter committees"
+    hx-get="/tc/partials/list"
+    hx-trigger="input changed delay:200ms, search"
+    hx-target="#tc-table"
+    hx-swap="outerHTML"
+    name="q"
+    value="{{ .Query }}">
+
+<figure>
+    <table id="tc-table" role="grid">
+        <thead>
+            <tr>
+                <th scope="col">Code</th>
+                <th scope="col">Description</th>
+                <th scope="col">Type</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{ range .Committees -}}
+            <tr>
+                <td><a href="/meetings?tc={{ .Name }}&recursive=true" title="View meetings for {{ .Name }}"><strong>{{ .Name }}</strong></a></td>
+                <td>{{ .Desc }}</td>
+                <td><small>{{ .Type }}</small></td>
+            </tr>
+            {{- end }}
+        </tbody>
+    </table>
+</figure>
+{{- end }}

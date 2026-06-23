@@ -1,0 +1,15 @@
+{{ define "content" -}}
+<hgroup>
+    <h2>{{ .Code }}</h2>
+    <p>{{ .Message }}</p>
+</hgroup>
+
+{{ if .Detail -}}
+<article>
+    <header>Details</header>
+    <pre><code>{{ .Detail }}</code></pre>
+</article>
+{{- end }}
+
+<a href="/" role="button">← Back to home</a>
+{{- end }}

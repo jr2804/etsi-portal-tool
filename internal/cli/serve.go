@@ -1,0 +1,174 @@
+// Package cli — serve command (M4 web GUI).
+package cli
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"forge.etsi.org/reimes/etsi-portal-tool/internal/portal"
+	"forge.etsi.org/reimes/etsi-portal-tool/internal/vault"
+	"forge.etsi.org/reimes/etsi-portal-tool/internal/web"
+
+	"github.com/spf13/cobra"
+)
+
+var (
+	serveAddr        string
+	serveAllowPublic bool
+	serveNoAutoLogin bool
+)
+
+var serveCmd = &cobra.Command{
+	Use:   "serve",
+	Short: "Run the local web GUI (M4)",
+	Long: `Start the M4 web GUI on the loopback interface.
+
+The server wraps the existing CLI's portal client behind an HTTP UI built with
+Chi + html/template + HTMX, served as an installable PWA. Defaults bind to
+127.0.0.1:8080.
+
+Authentication flow:
+
+  1. The server reuses any cached session at ~/.etsi-portal-tool/session.json
+     and verifies it via IsLoggedIn. If valid, the web UI is pre-authenticated.
+
+  2. Otherwise, the /login form prompts for a vault service name (default
+     "etsi") and authenticates via the encrypted vault. ETSI_VAULT_PASSPHRASE
+     must be set in the environment (the server does not prompt interactively
+     for the master passphrase once running, only at startup).
+
+Security:
+
+  --bind-public is required to bind to anything other than loopback. Do NOT
+  expose this server to the LAN/internet without TLS termination and a real
+  authentication layer in front of it.`,
+	RunE: func(cmd *cobra.Command, args []string) error {
+		logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
+
+		// Build the portal client (reuses cached session if present).
+		pc, err := portal.NewClient()
+		if err != nil {
+			return fmt.Errorf("creating portal client: %w", err)
+		}
+
+		// Build the web server.
+		srv, err := web.New(pc, web.Options{
+			Addr:        serveAddr,
+			AllowPublic: serveAllowPublic,
+			Logger:      logger,
+		})
+		if err != nil {
+			return err
+		}
+
+		// Wire the vault-backed login callback (used by POST /login).
+		srv.SetLoginFunc(buildWebLoginFunc(pc))
+
+		// Optionally promote a pre-existing portal session to web-authenticated.
+		if !serveNoAutoLogin {
+			if username, ok := tryPreAuth(pc); ok {
+				srv.SetPreAuthenticated(username)
+				logger.Info("reusing cached portal session", "user", username)
+			} else {
+				logger.Info("no valid cached session — /login required")
+			}
+		}
+
+		// Graceful shutdown on SIGINT / SIGTERM.
+		ctx, cancel := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
+		defer cancel()
+
+		errCh := make(chan error, 1)
+		go func() { errCh <- srv.ListenAndServe() }()
+
+		fmt.Fprintf(cmd.OutOrStdout(),
+			"\n  etsi-portal-tool web GUI running:  http://%s\n  Ctrl+C to stop.\n\n",
+			serveAddr)
+
+		select {
+		case <-ctx.Done():
+			logger.Info("shutdown signal received")
+			// (No graceful shutdown wired into web.Server yet; the listener
+			// will exit when the process does. Acceptable for M4.0 — file an
+			// issue if needed.)
+			return nil
+		case err := <-errCh:
+			if errors.Is(err, http.ErrServerClosed) {
+				return nil
+			}
+			return err
+		}
+	},
+}
+
+// buildWebLoginFunc returns the callback the web package uses for POST /login.
+// It opens the vault (passphrase from ETSI_VAULT_PASSPHRASE), reads the chosen
+// service entry, and authenticates the underlying portal client. Returns the
+// authenticated username on success.
+func buildWebLoginFunc(pc *portal.Client) web.LoginFunc {
+	return func(service string) (string, error) {
+		if service == "" {
+			service = "etsi"
+		}
+		configDir, err := vault.ConfigDir()
+		if err != nil {
+			return "", fmt.Errorf("finding config dir: %w", err)
+		}
+		v, err := vault.Open(configDir)
+		if err != nil {
+			return "", fmt.Errorf("opening vault: %w", err)
+		}
+		if err := v.Open(); err != nil {
+			return "", fmt.Errorf("unlocking vault (set ETSI_VAULT_PASSPHRASE): %w", err)
+		}
+		entry, err := v.Get(service)
+		if err != nil {
+			return "", fmt.Errorf("no credentials for service %q: %w", service, err)
+		}
+		if err := pc.Login(entry.Username, entry.Password); err != nil {
+			return "", fmt.Errorf("portal login: %w", err)
+		}
+		if err := pc.SaveSession(); err != nil {
+			// Non-fatal — login succeeded, just couldn't cache.
+			slog.Warn("could not cache session after web login", "err", err)
+		}
+		return entry.Username, nil
+	}
+}
+
+// tryPreAuth verifies the cached session against IsLoggedIn. Returns the
+// username (when extractable) and true if the session is alive.
+func tryPreAuth(pc *portal.Client) (string, bool) {
+	// Use a short-lived context so a hanging portal doesn't stall startup.
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_ = ctx // VerifySession doesn't take ctx today; placeholder for future API.
+
+	if ok, err := pc.Meetings().IsLoggedIn(); err != nil || !ok {
+		return "", false
+	}
+	// Username extraction is best-effort. The auth client tracks Username
+	// when login is performed in-process; if we restored a cached cookie jar
+	// without re-logging, this may be empty.
+	if u := pc.AuthClient().Username; u != "" {
+		return u, true
+	}
+	return "etsi (cached session)", true
+}
+
+func init() {
+	serveCmd.Flags().StringVar(&serveAddr, "addr", "127.0.0.1:8080",
+		"Bind address. Must be loopback unless --bind-public is set.")
+	serveCmd.Flags().BoolVar(&serveAllowPublic, "bind-public", false,
+		"Allow binding to a non-loopback address. DANGEROUS: there is no built-in auth for LAN/internet exposure.")
+	serveCmd.Flags().BoolVar(&serveNoAutoLogin, "no-auto-login", false,
+		"Skip the boot-time session reuse — always show /login first.")
+	RootCmd.AddCommand(serveCmd)
+}

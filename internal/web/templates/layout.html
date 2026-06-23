@@ -1,0 +1,80 @@
+{{ define "layout" -}}
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#003B71">
+    <title>{{ .Title }} — ETSI Portal Tool</title>
+
+    <link rel="icon" type="image/png" href="/static/icons/favicon.png">
+    <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="ETSI Tool">
+
+    <link rel="stylesheet" href="/static/vendor/pico.min.css">
+    <link rel="stylesheet" href="/static/app.css">
+    <script src="/static/vendor/htmx.min.js" defer></script>
+    <script src="/static/app.js" defer></script>
+</head>
+<body>
+    <header class="container">
+        <nav>
+            <ul>
+                <li><strong><a href="/" class="brand">ETSI Portal</a></strong></li>
+            </ul>
+            <ul class="nav-links">
+                <li><a href="/tc">Committees</a></li>
+                <li><a href="/meetings">Meetings</a></li>
+                {{ if .User -}}
+                <li>
+                    <details role="list" dir="rtl">
+                        <summary aria-haspopup="listbox">{{ .User }}</summary>
+                        <ul role="listbox">
+                            <li><a href="/about">About</a></li>
+                            <li>
+                                <form method="post" action="/logout" style="margin:0">
+                                    {{ .CSRFField }}
+                                    <button type="submit" class="contrast outline" style="width:100%;margin:0">Logout</button>
+                                </form>
+                            </li>
+                        </ul>
+                    </details>
+                </li>
+                {{- end }}
+            </ul>
+        </nav>
+    </header>
+
+    <main class="container">
+        {{ if .Flash -}}
+        <article class="{{ .FlashKind }}">{{ .Flash }}</article>
+        {{- end }}
+        {{ template "content" . }}
+    </main>
+
+    <nav class="bottom-nav" aria-label="Primary mobile navigation">
+        <a href="/tc" {{ if eq .Active "tc" }}aria-current="page"{{ end }}>
+            <span aria-hidden="true">📋</span><span>TC</span>
+        </a>
+        <a href="/meetings" {{ if eq .Active "meetings" }}aria-current="page"{{ end }}>
+            <span aria-hidden="true">📅</span><span>Meetings</span>
+        </a>
+        <a href="/about" {{ if eq .Active "about" }}aria-current="page"{{ end }}>
+            <span aria-hidden="true">ℹ️</span><span>About</span>
+        </a>
+    </nav>
+
+    <footer class="container">
+        <small>
+            <a href="https://forge.etsi.org/rep/reimes/etsi-portal-tool" target="_blank" rel="noopener">etsi-portal-tool</a>
+            · local web GUI · bound to {{ .BindAddr }}
+        </small>
+    </footer>
+</body>
+</html>
+{{- end }}

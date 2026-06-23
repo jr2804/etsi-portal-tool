@@ -1,0 +1,129 @@
+# internal/web — Local web GUI (M4)
+
+Local HTTP server that wraps `internal/portal` behind a browser UI. Designed
+for single-user, loopback-only use; doubles as an installable PWA so Android
+and iOS browsers can add it to the home screen.
+
+## Purpose
+
+Provide a delegate-friendly UI for the M2 read paths (committees, meetings,
+TDocs, download) and — when M3 is complete — the M3 write paths (registration,
+TDoc reservation, upload, revision). Mobile (Android/iOS) coverage is intended
+to be served via the PWA install path on this same server; a native Android
+app is tracked separately in beads.
+
+## Architecture
+
+```
+cmd/etsi-portal-tool
+  └─ internal/cli/serve.go        ─┐ opens vault, builds portal.Client,
+                                   │ injects LoginFunc, starts the server
+  └─ internal/web/
+       ├─ server.go               ─┤ chi.Router + middleware + Options
+       ├─ handlers.go             ─┤ HTTP handlers + view-models
+       ├─ templates.go            ─┤ html/template loader
+       ├─ templates/*.html        ─┤ layout + page templates + _partial_*
+       └─ static/                 ─┘ vendored libs + PWA assets
+            ├─ vendor/pico.min.css
+            ├─ vendor/htmx.min.js
+            ├─ icons/*.png
+            ├─ manifest.webmanifest
+            ├─ sw.js               (PWA service worker)
+            ├─ app.css             (mobile bottom-nav + small overrides)
+            └─ app.js              (registers sw.js)
+```
+
+## Local Contracts
+
+- **Templating: stdlib `html/template`.** README originally specified `templ`;
+  switched to stdlib for M4.0 to avoid the codegen tool dependency. The
+  handler API is identical, so migrating later is mechanical. Layout +
+  per-page templates are co-parsed; partials live in `_partial_*.html` and
+  are rendered without a layout for HTMX swaps.
+- **Router: `go-chi/chi/v5`.** All routes registered in `Server.Handler()`.
+- **Sessions: `github.com/alexedwards/scs/v2`** with the default in-memory
+  store (sufficient for single-user, single-process). Cookie name
+  `etsi_web_session`, `HttpOnly`, `SameSite=Strict`. `Secure=false` because
+  the server defaults to plain HTTP on loopback; flip to `true` when TLS
+  is added.
+- **CSRF: `gorilla/csrf`.** 32-byte key generated per process (sessions do
+  not survive restart — acceptable for a local tool). All forms must include
+  `{{ .CSRFField }}` (template field name fixed by `baseData`).
+- **Embedded assets: `//go:embed`.** Templates and `static/**` ship inside
+  the binary; the single-static-binary contract of the root project is
+  preserved.
+- **No third-party CDNs at runtime.** PicoCSS and HTMX are vendored under
+  `static/vendor/`. CSP `default-src 'self'` enforces this.
+- **No vault knowledge in this package.** The CLI layer opens the vault and
+  injects a `web.LoginFunc` via `Server.SetLoginFunc()`. This keeps `web`
+  free of crypto / passphrase prompts and makes it trivially mockable in
+  tests.
+
+## Bind-address policy
+
+`Server.New()` rejects any non-loopback `Options.Addr` unless
+`Options.AllowPublic` is `true`. The CLI surfaces this as `serve --bind-public`
+and includes a stern warning in `--help`. There is **no built-in
+authentication for non-loopback exposure** — pair with a real reverse proxy
+(nginx, Caddy) and an external auth layer if you really need LAN/internet
+access.
+
+## PWA
+
+The manifest declares `display: standalone` plus 192/512 maskable icons; the
+service worker runs **cache-first for `/static/**`** and
+**network-first with cache fallback for HTML navigations**. POST routes,
+`/login`, `/logout`, and `/download/*` are explicitly **network-only** so
+write operations and binary downloads never read stale data. The `/offline`
+page is precached and rendered when the network is unreachable.
+
+To regenerate the PWA icons (Windows-only):
+
+```powershell
+pwsh -File scripts/gen_pwa_icons.ps1
+```
+
+The script is idempotent and overwrites existing PNGs.
+
+## Adding a route
+
+1. Add a handler method on `*Server` in `handlers.go`, plus its view-model
+   struct (embed `baseData`).
+2. Register the route in `Server.Handler()` under the appropriate group
+   (`requireAuth` for anything that touches the portal).
+3. Add the page template under `templates/` defining
+   `{{ define "content" }}…{{ end }}`. For HTMX partials, create
+   `_partial_<name>.html` defining a single block.
+4. Verify with `mise run build && mise run vet && mise run test`.
+
+## Adding a vendored library
+
+1. Download to `static/vendor/<name>.min.{css,js}`.
+2. Reference from `templates/layout.html` (or page).
+3. Add to the `APP_SHELL` list in `static/sw.js` so it is precached.
+4. Pin the version in this file's changelog.
+
+## Vendored versions
+
+| Library  | Version | Source                                                          |
+|----------|---------|-----------------------------------------------------------------|
+| PicoCSS  | 2.0.6   | https://cdn.jsdelivr.net/npm/@picocss/pico@2.0.6/css/pico.min.css |
+| HTMX     | 2.0.4   | https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js                |
+
+## Ownership
+
+| File / area                       | Owner                | Notes |
+|-----------------------------------|----------------------|-------|
+| `server.go`                       | web package          | router, middleware, security headers |
+| `handlers.go`                     | web package          | all HTTP handlers + view-models |
+| `templates.go` + `templates/*`    | web package          | layout/page/partial templates |
+| `static/`                         | web package          | vendored libs + PWA assets |
+| `internal/cli/serve.go`           | cli package          | wires vault, portal client, web server |
+| `scripts/gen_pwa_icons.ps1`       | scripts (delegated)  | one-shot icon generator (Windows) |
+
+## Pending work (tracked in beads)
+
+- `etsi-w6x` (M4.3) — vault management UI
+- `etsi-apu` (M4.4) — write ops UI (registration, TDoc reservation, upload, revision)
+- `etsi-rpr` (M4.5) — PWA polish: install prompt UX, deeper offline support, Lighthouse ≥ 90 audit pass
+- `etsi-90y` (M6 backlog) — native Android app (Kotlin) consuming the M4 server's HTTP API, or Bubblewrap/TWA wrap of the PWA into an `.aab` for Play Store distribution

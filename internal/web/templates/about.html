@@ -1,0 +1,25 @@
+{{ define "content" -}}
+<hgroup>
+    <h2>About</h2>
+    <p>etsi-portal-tool · local web GUI</p>
+</hgroup>
+
+<dl>
+    <dt>Version</dt><dd>{{ .Version }}</dd>
+    <dt>Bind address</dt><dd><code>{{ .BindAddr }}</code></dd>
+    <dt>Authenticated as</dt><dd>{{ if .User }}<strong>{{ .User }}</strong>{{ else }}<em>not signed in</em>{{ end }}</dd>
+    <dt>Portal</dt><dd><a href="https://portal.etsi.org" target="_blank" rel="noopener">portal.etsi.org</a></dd>
+    <dt>Source</dt><dd><a href="https://forge.etsi.org/rep/reimes/etsi-portal-tool" target="_blank" rel="noopener">forge.etsi.org/rep/reimes/etsi-portal-tool</a></dd>
+</dl>
+
+<details>
+    <summary>Install as app (PWA)</summary>
+    <ul>
+        <li><strong>Android (Chrome / Edge):</strong> tap the menu → <em>Install app</em> / <em>Add to Home screen</em>.</li>
+        <li><strong>iOS (Safari):</strong> tap the share button → <em>Add to Home Screen</em>.</li>
+        <li><strong>Desktop (Chrome / Edge):</strong> click the install icon in the address bar.</li>
+    </ul>
+    <p><small>The PWA caches the shell, committee list, and most recent meeting list for offline viewing.
+    Downloads and write operations require connectivity.</small></p>
+</details>
+{{- end }}

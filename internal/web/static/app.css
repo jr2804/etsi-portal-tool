@@ -1,0 +1,62 @@
+/* etsi-portal-tool web GUI — custom CSS on top of PicoCSS v2.
+   Keeps the surface area small: bottom-nav for mobile, dense tables, helpers. */
+
+:root {
+    --etsi-blue: #003B71;
+    --etsi-blue-dark: #002a52;
+}
+
+header nav .brand { color: var(--etsi-blue); text-decoration: none; }
+header nav ul.nav-links { gap: 0.75rem; }
+
+/* Numeric / right-aligned cells. */
+table .num { text-align: right; white-space: nowrap; }
+
+/* Compact meeting metadata pair list. */
+dl.meeting-meta { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; margin-block: 1rem; }
+dl.meeting-meta dt { font-weight: 600; color: var(--pico-muted-color); }
+
+/* Flash messages reuse <article> sizing but tint by kind. */
+article.success { border-left: 4px solid #00876a; }
+article.warning { border-left: 4px solid #c47f00; }
+article.error   { border-left: 4px solid #b00020; }
+
+/* Mobile bottom navigation: hidden on desktop, fixed on small screens. */
+.bottom-nav { display: none; }
+
+@media (max-width: 768px) {
+    /* Reserve room above the fixed bottom nav. */
+    body { padding-bottom: calc(4rem + env(safe-area-inset-bottom, 0)); }
+    /* Hide the inline header nav-links — bottom nav takes over on phones. */
+    header nav ul.nav-links li:not(:last-child) { display: none; }
+
+    .bottom-nav {
+        display: flex;
+        position: fixed;
+        bottom: 0; left: 0; right: 0;
+        background: var(--pico-card-background-color, #fff);
+        border-top: 1px solid var(--pico-muted-border-color, #ddd);
+        padding: 0.5rem;
+        padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0));
+        justify-content: space-around;
+        z-index: 100;
+    }
+    .bottom-nav a {
+        display: flex; flex-direction: column; align-items: center;
+        gap: 0.15rem;
+        text-decoration: none;
+        font-size: 0.75rem;
+        color: var(--pico-muted-color);
+        padding: 0.25rem 0.5rem;
+        border-radius: 0.5rem;
+        min-width: 4rem;
+    }
+    .bottom-nav a[aria-current="page"] { color: var(--etsi-blue); background: rgba(0, 59, 113, 0.08); }
+    .bottom-nav a span:first-child { font-size: 1.25rem; line-height: 1; }
+}
+
+/* Dark theme tweak: keep brand colour readable. */
+@media (prefers-color-scheme: dark) {
+    header nav .brand { color: #6fb1ff; }
+    .bottom-nav a[aria-current="page"] { color: #6fb1ff; background: rgba(111, 177, 255, 0.12); }
+}

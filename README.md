@@ -17,7 +17,7 @@ committee. Built in Go: one static binary, no runtime dependencies.
 | Documents | `list` (with type/search/pagination), `get`, `download`, `url` | ✅ Done |
 | Committees | `tc list`, `tc get`, `tc resolve` | ✅ Done |
 | Write ops | reservation, upload, registration | 🚧 M3 |
-| Web GUI | Chi + templ + HTMX, PWA | 🚧 M4 |
+| Web GUI | Chi + html/template + HTMX, PWA | 🚧 M4 (MVP shipped: `serve`) |
 | Publishing | releases, docs, CI | ✅ M5 |
 
 ## Quick start
@@ -144,7 +144,27 @@ etsi-portal-tool documents download "STQ(26)082030" -m 82821 -t stq
   documents   List, inspect, and download technical documents (TDocs)
   tc          List and inspect ETSI technical committees
   contrib     Dump contribution/TDoc page HTML for debugging
+  serve       Run the local web GUI (M4) — PWA-installable on Android/iOS
 ```
+
+### Web GUI (M4 MVP)
+
+Run the local web UI on loopback:
+
+```bash
+export ETSI_VAULT_PASSPHRASE="your-master-passphrase"   # so login can read the vault
+etsi-portal-tool serve                                  # http://127.0.0.1:8080
+```
+
+Open the URL in any modern browser. On Android Chrome or Edge, use the
+*Install app* / *Add to Home Screen* menu to install as a PWA. On iOS Safari,
+use the share menu → *Add to Home Screen*. The installed app gets its own
+launcher icon and runs in standalone mode.
+
+> **Security:** `serve` binds to `127.0.0.1:8080` by default. To bind a
+> public interface pass `--bind-public`, but be aware there is no built-in
+> authentication for LAN/internet exposure — put a reverse proxy with proper
+> auth in front of it.
 
 ## Project layout
 
@@ -152,12 +172,12 @@ etsi-portal-tool documents download "STQ(26)082030" -m 82821 -t stq
 etsi-portal-tool/
 ├── cmd/etsi-portal-tool/       # main entry point
 ├── internal/
-│   ├── auth/                   # EOL login, cookie import, session verify
+│   ├── auth/             html/template + HTMX, PWA for Android/iOS | 🚧 MVP shipped (`serve` command, read-only views, install-ready PWA)fy
 │   ├── cli/                    # Cobra commands
 │   ├── portal/                 # meeting/document scraping (plain HTTP)
 │   ├── session/                # persistent cookie storage
 │   ├── vault/                  # Argon2id + AES-256-GCM credential vault
-│   └── web/                    # Chi + templ + HTMX server (WIP)
+│   └── web/                     # Chi + html/template + HTMX server (M4 MVP)
 ├── scripts/                    # Camoufox login bridge, RE probes
 ├── .beads/                     # beads issue tracker DB
 ├── go.mod / go.sum

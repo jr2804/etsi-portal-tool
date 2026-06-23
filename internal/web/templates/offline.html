@@ -1,0 +1,14 @@
+{{ define "content" -}}
+<hgroup>
+    <h2>You're offline</h2>
+    <p>This page is being served from the local cache because the server can't be reached.</p>
+</hgroup>
+
+<article>
+    <p>You can still browse cached committee and meeting lists from the navigation above.
+    Document downloads and any write operations require connectivity.</p>
+    <footer>
+        <button onclick="location.reload()">Retry</button>
+    </footer>
+</article>
+{{- end }}

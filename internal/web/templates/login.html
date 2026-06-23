@@ -1,0 +1,25 @@
+{{ define "content" -}}
+<hgroup>
+    <h2>Sign in</h2>
+    <p>Authenticate against <code>portal.etsi.org</code> using a vault service.</p>
+</hgroup>
+
+<form method="post" action="/login">
+    {{ .CSRFField }}
+    <label for="service">
+        Vault service
+        <input type="text" id="service" name="service" value="{{ .Service }}" required autocomplete="off">
+        <small>The service entry to read from <code>~/.etsi-portal-tool/vault.enc</code>. Default: <code>etsi</code>.</small>
+    </label>
+    <button type="submit">Sign in</button>
+</form>
+
+<details>
+    <summary>Already authenticated via CLI?</summary>
+    <p>
+        If you previously ran <code>etsi-portal-tool login</code>, a session cookie is
+        cached at <code>~/.etsi-portal-tool/session.json</code> and reused automatically.
+        Use the form above only if the cached session is expired or rejected.
+    </p>
+</details>
+{{- end }}
