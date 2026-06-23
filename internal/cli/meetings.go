@@ -12,9 +12,12 @@ import (
 )
 
 var (
-	meetingsTC        string
-	meetingsListAll   bool
-	meetingsRecursive bool
+	meetingsTC          string
+	meetingsListAll     bool
+	meetingsRecursive   bool
+	meetingsStartDate   string
+	meetingsEndDate     string
+	meetingsLimit       int
 )
 
 var meetingsCmd = &cobra.Command{
@@ -50,12 +53,25 @@ Use --recursive (-r) to include each committee's sub-committees server-side
 (e.g. --tc STQ -r returns STQ + STQ Mobile). Use --all (-a) to also show past
 meetings; by default only upcoming/ongoing meetings are listed.
 
+Date filtering (combinable):
+  -s, --start-date YYYY-MM-DD    Earliest start date (default: today)
+  -e, --end-date   YYYY-MM-DD    Latest end date (default: unlimited)
+  -l, --limit      N             Max meetings to show (default: unlimited)
+
+When --start-date is provided it overrides the default date window, so you
+can see past meetings without --all (e.g. --start-date 2025-01-01 shows
+meetings from Jan 2025 onward). To narrow to a specific range combine
+--start-date with --end-date.
+
 Examples:
 
   etsi-portal-tool meetings list --tc 275
   etsi-portal-tool meetings list --tc STQ
   etsi-portal-tool meetings list --tc stq,erm
   etsi-portal-tool meetings list --tc 275 --all
+  etsi-portal-tool meetings list --tc STQ -s 2026-01-01
+  etsi-portal-tool meetings list --tc STQ -s 2026-06-01 -e 2026-12-31
+  etsi-portal-tool meetings list --tc STQ -s 2026-06-01 -l 5
 `,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		tbids, err := portal.ResolveTCs(meetingsTC)
@@ -78,6 +94,9 @@ func listMeetingsAPI(tbids []int, recursive, all bool) error {
 	meetings, err := pc.Meetings().ListMeetings(tbids, portal.ListMeetingsOptions{
 		IncludeChildTbs: recursive,
 		IncludePast:     all,
+		StartDate:       meetingsStartDate,
+		EndDate:         meetingsEndDate,
+		Limit:           meetingsLimit,
 	})
 	if err != nil {
 		return fmt.Errorf("listing meetings: %w", err)
@@ -129,6 +148,9 @@ func init() {
 	meetingsListCmd.MarkFlagRequired("tc")
 	meetingsListCmd.Flags().BoolVarP(&meetingsListAll, "all", "a", false, "Show past meetings too")
 	meetingsListCmd.Flags().BoolVarP(&meetingsRecursive, "recursive", "r", false, "Include all sub-committees (e.g. STQ -r → STQ + STQ Mobile)")
+	meetingsListCmd.Flags().StringVarP(&meetingsStartDate, "start-date", "s", "", "Earliest start date (YYYY-MM-DD, default: today)")
+	meetingsListCmd.Flags().StringVarP(&meetingsEndDate, "end-date", "e", "", "Latest end date (YYYY-MM-DD, default: unlimited)")
+	meetingsListCmd.Flags().IntVarP(&meetingsLimit, "limit", "l", 0, "Max meetings to show (default: unlimited)")
 
 	meetingsCmd.AddCommand(meetingsListCmd)
 	RootCmd.AddCommand(meetingsCmd)

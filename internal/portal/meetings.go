@@ -47,6 +47,15 @@ type ListMeetingsOptions struct {
 	// ResultsPerPage is the page size; 0 defaults to 100. Paging is handled
 	// automatically until a partial page is returned.
 	ResultsPerPage int
+	// StartDate limits results to meetings starting on or after this date.
+	// Format: "2006-01-02". Empty means use the default (today for upcoming,
+	// 2000-01-01 when IncludePast is true).
+	StartDate string
+	// EndDate limits results to meetings ending on or before this date.
+	// Format: "2006-01-02". Empty means far future (2100-01-01).
+	EndDate string
+	// Limit caps the number of returned meetings. 0 means no limit.
+	Limit int
 }
 
 // getMeetingsInput is the JSON body for GetMeetings. The outer wrapper key is
@@ -93,26 +102,57 @@ func (s *MeetingService) ListMeetings(tbids []int, opts ListMeetingsOptions) ([]
 	// means to a delegate.)
 	const farFuture = "2100-01-01 00:00:00"
 	now := time.Now()
-	var startDate *string
-	if opts.IncludePast {
-		past := "2000-01-01 00:00:00"
-		startDate = &past
+	var startDate string
+	if opts.StartDate != "" {
+		// User explicitly provided a start date.
+		t, err := time.Parse("2006-01-02", opts.StartDate)
+		if err == nil {
+			startDate = t.Format("2006-01-02 15:04:05")
+		} else {
+			// Fallback: try parsing as full datetime.
+			startDate = opts.StartDate
+		}
+	} else if opts.IncludePast {
+		startDate = "2000-01-01 00:00:00"
 	} else {
 		start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()).Format("2006-01-02 15:04:05")
-		startDate = &start
+		startDate = start
 	}
-	endDate := farFuture
+
+	var endDate string
+	if opts.EndDate != "" {
+		t, err := time.Parse("2006-01-02", opts.EndDate)
+		if err == nil {
+			endDate = t.Format("2006-01-02 15:04:05")
+		} else {
+			endDate = opts.EndDate
+		}
+	} else {
+		endDate = farFuture
+	}
 
 	reqURL := s.client.authURL(meetingsAPIPath + "/GetMeetings")
 	var all []MeetingListItem
 	for page := 0; page < maxMeetingsPages; page++ {
+		// If limit is set, adjust page size to avoid over-fetching.
+		currentPageSize := pageSize
+		if opts.Limit > 0 {
+			remaining := opts.Limit - len(all)
+			if remaining <= 0 {
+				break
+			}
+			if remaining < currentPageSize {
+				currentPageSize = remaining
+			}
+		}
+
 		payload := getMeetingsRequest{
 			GetMeetingsInput: getMeetingsInput{
 				StartRow:             page * pageSize,
-				ResultsPerPage:       pageSize,
+				ResultsPerPage:       currentPageSize,
 				SortBy:               "Date",
 				SortAscending:        false,
-				StartDate:            startDate,
+				StartDate:            &startDate,
 				EndDate:              &endDate,
 				Tbs:                  tbids,
 				IncludeChildTbs:      opts.IncludeChildTbs,
@@ -131,8 +171,15 @@ func (s *MeetingService) ListMeetings(tbids []int, opts ListMeetingsOptions) ([]
 			return nil, fmt.Errorf("parsing meetings response: %w (body: %s)", err, truncate(string(body), 200))
 		}
 		all = append(all, pageItems...)
-		if len(pageItems) < pageSize {
+
+		if len(pageItems) < currentPageSize {
 			break // partial page → done
+		}
+
+		// If we hit the limit, stop paginating.
+		if opts.Limit > 0 && len(all) >= opts.Limit {
+			all = all[:opts.Limit]
+			break
 		}
 	}
 	return all, nil
