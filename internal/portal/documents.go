@@ -17,6 +17,10 @@ import (
 // This is a pure string search — it does NOT parse or interpret the UID format
 // in any way. Different committees and sub-committees have their own numbering
 // conventions, so the UID is treated as an opaque string throughout.
+//
+// The search covers all meetings (past and future) for each top-level committee.
+// It stops as soon as the UID is found, so in practice it only searches until
+// the matching meeting is reached.
 func (s *DocumentService) ResolveUID(uid string) (*ScrapedTDoc, error) {
 	// Search all top-level committees (which include sub-committees via IncludeChildTbs).
 	for tbid, c := range KnownCommittees {
@@ -26,8 +30,8 @@ func (s *DocumentService) ResolveUID(uid string) (*ScrapedTDoc, error) {
 
 		meetings, err := s.client.Meetings().ListMeetings([]int{tbid}, ListMeetingsOptions{
 			IncludePast:     true,
-			StartDate:       "2024-01-01",
 			IncludeChildTbs: true,
+			// No StartDate/EndDate — search all meetings regardless of age.
 		})
 		if err != nil {
 			continue
