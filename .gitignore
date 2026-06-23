@@ -46,3 +46,4 @@ Thumbs.db
 *.db
 .beads-credential-key
 CLAUDE.md
+/.claude
