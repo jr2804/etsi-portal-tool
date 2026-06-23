@@ -17,7 +17,9 @@ mise.local.toml
 # Go
 *.test
 *.out
-vendor/
+# Top-level vendor only — anchored so embedded asset dirs like
+# internal/web/static/vendor/ remain tracked.
+/vendor/
 
 # Python (uv / PEP 723 scripts under scripts/)
 __pycache__/

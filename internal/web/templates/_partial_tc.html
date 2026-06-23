@@ -1,0 +1,20 @@
+{{ define "tc_table" -}}
+<table id="tc-table" role="grid">
+    <thead>
+        <tr>
+            <th scope="col">Code</th>
+            <th scope="col">Description</th>
+            <th scope="col">Type</th>
+        </tr>
+    </thead>
+    <tbody>
+        {{ range .Committees -}}
+        <tr>
+            <td><a href="/meetings?tc={{ .Name }}&recursive=true"><strong>{{ .Name }}</strong></a></td>
+            <td>{{ .Desc }}</td>
+            <td><small>{{ .Type }}</small></td>
+        </tr>
+        {{- end }}
+    </tbody>
+</table>
+{{- end }}

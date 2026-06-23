@@ -1,0 +1,79 @@
+{{ define "content" -}}
+<hgroup>
+    <h2>Meetings</h2>
+    <p>
+        {{ if .TCName -}}
+        <strong>{{ .TCName }}</strong>{{ if .Recursive }} (incl. sub-committees){{ end }} ·
+        {{- end }}
+        {{ len .Meetings }} result{{ if ne (len .Meetings) 1 }}s{{ end }}
+    </p>
+</hgroup>
+
+<form method="get" action="/meetings" hx-get="/meetings/partials/list" hx-target="#meetings-list" hx-swap="outerHTML" hx-trigger="change, submit">
+    <div class="grid">
+        <label>
+            Committee
+            <select name="tc">
+                <option value="">— Any —</option>
+                {{ range .AllCommittees -}}
+                <option value="{{ .Name }}" {{ if eq .Name $.TCName }}selected{{ end }}>{{ .Name }} — {{ .Desc }}</option>
+                {{- end }}
+            </select>
+        </label>
+        <label>
+            From
+            <input type="date" name="start" value="{{ .StartDate }}">
+        </label>
+        <label>
+            To
+            <input type="date" name="end" value="{{ .EndDate }}">
+        </label>
+    </div>
+    <fieldset>
+        <label>
+            <input type="checkbox" name="recursive" value="true" {{ if .Recursive }}checked{{ end }}>
+            Include sub-committees
+        </label>
+        <label>
+            <input type="checkbox" name="past" value="true" {{ if .IncludePast }}checked{{ end }}>
+            Include past meetings
+        </label>
+    </fieldset>
+    <button type="submit">Search</button>
+</form>
+
+{{ template "meetings_table" . }}
+{{- end }}
+
+{{ define "meetings_table" -}}
+<div id="meetings-list">
+{{ if .Meetings -}}
+<figure>
+    <table role="grid">
+        <thead>
+            <tr>
+                <th scope="col">Date</th>
+                <th scope="col">Committee</th>
+                <th scope="col">Title</th>
+                <th scope="col">Location</th>
+                <th scope="col" class="num">TDocs</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{ range .Meetings -}}
+            <tr>
+                <td><small>{{ .StartDate }}</small></td>
+                <td><strong>{{ .TB }}</strong></td>
+                <td><a href="/meetings/{{ .ID }}?tbid={{ .TBID }}">{{ .Title }}</a></td>
+                <td><small>{{ .Location }}{{ if .Country }}, {{ .Country }}{{ end }}</small></td>
+                <td class="num">{{ .DocCount }}</td>
+            </tr>
+            {{- end }}
+        </tbody>
+    </table>
+</figure>
+{{- else -}}
+<article>No meetings found for the selected filters.</article>
+{{- end }}
+</div>
+{{- end }}
