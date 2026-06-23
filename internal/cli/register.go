@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"text/tabwriter"
 
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/portal"
 	"github.com/spf13/cobra"
 )
 
@@ -27,9 +26,8 @@ Uses the Meetings.svc REST API for registration operations:
   - signup — register for a meeting (GoToWebinar integration)
   - cancel — deregister from a meeting
   - person — show your person data
-
-NOTE: Registration availability depends on the meeting and your delegate
-status. Not all meetings allow self-registration via this tool.
+  - whoami — check session auth status
+  - roles — list available meeting roles
 `,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return cmd.Help()
@@ -109,8 +107,8 @@ This accepts the GoToWebinar invitation for the meeting. If successful,
 it returns your personal online meeting URL.
 
 NOTE: Only works for meetings where AllowedToRegister is true (registration
-period open). Many meetings have registration managed by the committee,
-in which case this will return an appropriate error.
+period open) and that use GoToWebinar. Many meetings use GoToMeeting
+instead, for which this endpoint returns an appropriate error.
 
 Examples:
 
@@ -133,15 +131,15 @@ Examples:
 			return err
 		}
 
-		url, err := pc.Meetings().RegisterForMeeting(meetingID)
+		registered, err := pc.Meetings().RegisterForMeeting(meetingID)
 		if err != nil {
 			return fmt.Errorf("registration failed: %w", err)
 		}
 
-		fmt.Printf("✓ Successfully registered for meeting %d\n", meetingID)
-		if url != "" {
-			fmt.Printf("Personal meeting URL: %s\n", url)
-			_ = portal.OpenInBrowser(url)
+		if registered {
+			fmt.Printf("✓ Successfully registered for meeting %d\n", meetingID)
+		} else {
+			fmt.Printf("⚠ Registration returned false for meeting %d\n", meetingID)
 		}
 		return nil
 	},
@@ -265,7 +263,63 @@ Examples:
 	},
 }
 
+var meetingRolesCmd = &cobra.Command{
+	Use:   "roles [meeting-id]",
+	Short: "List available roles for a meeting",
+	Long: `List the available roles (Delegate, Chair, Vice Chair, Secretary, etc.)
+for a meeting.
+
+Examples:
+
+  etsi-portal-tool register roles 82821
+  etsi-portal-tool register roles 82821 --json
+`,
+	Args: cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		meetingID, err := strconv.Atoi(args[0])
+		if err != nil {
+			return fmt.Errorf("meeting ID must be a number, got %q", args[0])
+		}
+
+		pc, err := newPortalClient()
+		if err != nil {
+			return fmt.Errorf("creating portal client: %w", err)
+		}
+		defer pc.Close()
+
+		if err := ensureSession(pc); err != nil {
+			return err
+		}
+
+		roles, err := pc.Meetings().GetRoles(meetingID)
+		if err != nil {
+			return fmt.Errorf("getting roles: %w", err)
+		}
+
+		if useJSON {
+			return printJSON(roles)
+		}
+
+		if len(roles) == 0 {
+			fmt.Println("No roles found for this meeting.")
+			return nil
+		}
+		w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
+		fmt.Fprintf(w, "Role\tKey\tCode\n")
+		fmt.Fprintf(w, "----\t---\t----\n")
+		for _, r := range roles {
+			fmt.Fprintf(w, "%s\t%d\t%s\n", r.Name, r.Key, r.Code)
+		}
+		w.Flush()
+		return nil
+	},
+}
+
 func init() {
+	// register roles
+	meetingRolesCmd.Flags().BoolVarP(&useJSON, "json", "j", false, "Output JSON")
+	meetingRegCmd.AddCommand(meetingRolesCmd)
+
 	// register status
 	meetingRegStatusCmd.Flags().BoolVarP(&useJSON, "json", "j", false, "Output JSON")
 	meetingRegCmd.AddCommand(meetingRegStatusCmd)

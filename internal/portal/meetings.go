@@ -290,23 +290,60 @@ func (s *MeetingService) GetRegistration(meetingID int) (*RegistrationInfo, erro
 	return &resp.Meeting, nil
 }
 
-// RegisterForMeeting attempts to register for a meeting via GoToWebinar integration.
-// Returns a personal online meeting URL if the webinar has one.
-func (s *MeetingService) RegisterForMeeting(meetingID int) (string, error) {
-	url := s.client.authURL(meetingsAPIPath + "/RegisterUserToGTW")
-	payload := map[string]int{"meetingId": meetingID}
+// RegisterForMeeting registers the current user for a meeting.
+// Uses the Register REST endpoint with the user's organisation and role.
+// Returns the registration response (list of registration results).
+func (s *MeetingService) RegisterForMeeting(meetingID int) (bool, error) {
+	url := s.client.authURL(meetingsAPIPath + "/Register")
+
+	// First get the person data to find the organisation ID.
+	person, err := s.GetPersonData()
+	if err != nil {
+		return false, fmt.Errorf("get person data for registration: %w", err)
+	}
+
+	payload := map[string]interface{}{
+		"registerInput": map[string]interface{}{
+			"MeetingRegisterInputs": []map[string]interface{}{
+				{
+					"MeetingId":                    meetingID,
+					"PresenceStatus":               1,
+					"RepresentingOrganisationId":   person.OrgaID,
+					"MembershipType":               nil,
+					"OrgcCodeSelected":             nil,
+					"Role":                        nil,
+					"PresenceType":                2,
+					"PaymentAccess":               nil,
+					"NbDaysPayment":               nil,
+					"AccessibilityRequirementsList": []interface{}{},
+					"OtherAccessibilityRequirement": "",
+					"HasAccessibilityNeeds":        false,
+				},
+			},
+			"PersonId": person.PersonID,
+		},
+	}
 
 	body, err := s.client.doPostJSON(url, payload)
 	if err != nil {
-		return "", fmt.Errorf("register for meeting %d: %w", meetingID, err)
+		return false, fmt.Errorf("register for meeting %d: %w", meetingID, err)
 	}
 
-	// Response is a string (the personal meeting URL), wrapped.
-	var raw string
-	if err := json.Unmarshal(body, &raw); err != nil {
-		return "", fmt.Errorf("parsing registration response: %w", err)
+	// Response is an array of registration results.
+	var results []struct {
+		MeetingID int  `json:"MeetingId"`
+		Registered bool `json:"Registered"`
 	}
-	return raw, nil
+	if err := json.Unmarshal(body, &results); err != nil {
+		return false, fmt.Errorf("parsing registration response: %w", err)
+	}
+
+	for _, r := range results {
+		if r.MeetingID == meetingID {
+			return r.Registered, nil
+		}
+	}
+	return false, fmt.Errorf("meeting %d not found in registration response", meetingID)
 }
 
 // UnregisterFromMeeting deregisters from a meeting.
@@ -366,4 +403,29 @@ func (s *MeetingService) IsLoggedIn() (bool, error) {
 		return false, nil // session not active — not an error in IsLoggedIn semantics
 	}
 	return true, nil
+}
+
+// Role represents a meeting role (Delegate, Chair, Vice Chair, Secretary, etc.).
+type Role struct {
+	Code     string `json:"Code"`
+	Key      int    `json:"Key"`
+	Name     string `json:"Name"`
+	Selected bool   `json:"Selected"`
+}
+
+// GetRoles retrieves available roles for a meeting.
+func (s *MeetingService) GetRoles(meetingID int) ([]Role, error) {
+	url := s.client.authURL(meetingsAPIPath + "/GetRoles")
+	payload := map[string]int{"meetingId": meetingID}
+
+	body, err := s.client.doPostJSON(url, payload)
+	if err != nil {
+		return nil, fmt.Errorf("get roles for meeting %d: %w", meetingID, err)
+	}
+
+	var roles []Role
+	if err := json.Unmarshal(body, &roles); err != nil {
+		return nil, fmt.Errorf("parsing roles response: %w", err)
+	}
+	return roles, nil
 }
