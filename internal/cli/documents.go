@@ -118,49 +118,73 @@ var documentsGetCmd = &cobra.Command{
 	Short: "Show details for a single TDoc",
 	Long: `Show full metadata for a technical document.
 
-Looks up the TDoc by its display UID (e.g. STQ(26)082029) within
-the specified meeting, then shows all available fields including
-the numeric download ID.
-
-Requires --meeting-id and --tc to identify which meeting's contribution
-list to search.
+Looks up the TDoc by its display UID (e.g. STQ(26)082029) or numeric ID.
+No --meeting-id or --tc flags needed — the UID alone is sufficient.
 
 Examples:
 
-  etsi-portal-tool documents get STQ(26)082029 -m 82821 -t stq
+  etsi-portal-tool documents get STQ(26)082029
+  etsi-portal-tool documents get 339450
 `,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		uid := args[0]
 
-		tbids, err := portal.ResolveTCs(docTC)
-		if err != nil {
-			return err
-		}
-		if len(tbids) != 1 {
-			return fmt.Errorf("documents get requires exactly one TC")
-		}
-		tbid := tbids[0]
-
-		tdocs, err := scrapeTDocs(tbid, docMeetingID)
-		if err != nil {
-			return err
-		}
-
-		// Find the document by UID (case-insensitive).
-		var found *portal.ScrapedTDoc
-		for i := range tdocs {
-			if strings.EqualFold(tdocs[i].UID, uid) {
-				found = &tdocs[i]
-				break
+		// If numeric, show directly from the contribution page.
+		if isNumeric(uid) {
+			pc, err := newPortalClient()
+			if err != nil {
+				return fmt.Errorf("creating portal client: %w", err)
 			}
+			defer pc.Close()
+
+			if err := ensureSession(pc); err != nil {
+				return err
+			}
+
+			// Use tdoc show for numeric IDs
+			editURL := fmt.Sprintf("https://portal.etsi.org/ngppapp/ContributionCreation.aspx?primarykeys=%s", uid)
+			form, err := pc.Forms().FetchForm(editURL)
+			if err != nil {
+				return fmt.Errorf("fetching TDoc %s: %w", uid, err)
+			}
+
+			pterm.DefaultSection.Println(fmt.Sprintf("TDoc %s", uid))
+			rows := [][]string{
+				{"UID", form.RawFields["hidUID"]},
+				{"Numeric ID", uid},
+				{"Title", form.RawFields["hidTitle"]},
+				{"Status", form.RawFields["hidStatusValue"]},
+				{"Source", form.RawFields["hidSource"]},
+				{"Type", form.RawFields["hidddlType"]},
+				{"Meeting", form.RawFields["hidNewMeetingDetails"]},
+			}
+			pterm.DefaultTable.WithBoxed().WithData(append([][]string{{"Field", "Value"}}, rows...)).Render()
+			return nil
 		}
-		if found == nil {
-			return fmt.Errorf("TDoc %q not found in meeting %s", uid, docMeetingID)
+
+		// Resolve display UID by searching all committees' meetings.
+		pc, err := newPortalClient()
+		if err != nil {
+			return fmt.Errorf("creating portal client: %w", err)
 		}
+		defer pc.Close()
+
+		if err := ensureSession(pc); err != nil {
+			return err
+		}
+
+		spinner := pterm.DefaultSpinner.WithRemoveWhenDone(false)
+		spinner, _ = spinner.Start(fmt.Sprintf("Resolving %s...", uid))
+
+		found, err := pc.Documents().ResolveUID(uid)
+		if err != nil {
+			spinner.Fail(fmt.Sprintf("Could not resolve %s", uid))
+			return fmt.Errorf("resolving %s: %w", uid, err)
+		}
+		spinner.Success(fmt.Sprintf("Found %s in %s", uid, found.Meeting))
 
 		pterm.DefaultSection.Println(fmt.Sprintf("TDoc %s", found.UID))
-
 		rows := [][]string{
 			{"UID", found.UID},
 			{"Numeric ID", found.NumericID},
@@ -188,55 +212,43 @@ var documentsDownloadCmd = &cobra.Command{
 	Long: `Download a technical document.
 
 The UID can be the display UID (e.g. STQ(26)082029) or the numeric ID
-(e.g. 339450). When using a display UID, provide --meeting-id and --tc
-so the tool can look up the numeric ID.
-
-When using a numeric ID directly, no meeting context is needed.
+(e.g. 339450). No --meeting-id or --tc flags needed — the UID alone
+is sufficient; the tool searches all committees' meetings to find it.
 
 Examples:
 
   etsi-portal-tool documents download 339450
-  etsi-portal-tool documents download STQ(26)082029 -m 82821 -t stq
+  etsi-portal-tool documents download STQ(26)082029
   etsi-portal-tool download 339450 --output report.pdf
 `,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		uidArg := args[0]
 
-		// Resolve display UID to numeric ID if needed.
+		// If numeric, use directly.
 		numericID := uidArg
 		if !isNumeric(uidArg) {
-			if docMeetingID == "" || docTC == "" {
-				return fmt.Errorf("display UID %q requires --meeting-id and --tc to resolve; or use the numeric ID directly", uidArg)
-			}
-			tbids, err := portal.ResolveTCs(docTC)
+			// Resolve display UID by searching all committees' meetings.
+			pc, err := newPortalClient()
 			if err != nil {
-				return err
+				return fmt.Errorf("creating portal client: %w", err)
 			}
-			if len(tbids) != 1 {
-				return fmt.Errorf("documents download requires exactly one TC")
-			}
+			defer pc.Close()
 
-			tdocs, err := scrapeTDocs(tbids[0], docMeetingID)
-			if err != nil {
+			if err := ensureSession(pc); err != nil {
 				return err
 			}
 
-			var found *portal.ScrapedTDoc
-			for i := range tdocs {
-				if strings.EqualFold(tdocs[i].UID, uidArg) {
-					found = &tdocs[i]
-					break
-				}
+			spinner := pterm.DefaultSpinner.WithRemoveWhenDone(false)
+			spinner, _ = spinner.Start(fmt.Sprintf("Resolving %s...", uidArg))
+
+			doc, err := pc.Documents().ResolveUID(uidArg)
+			if err != nil {
+				spinner.Fail(fmt.Sprintf("Could not resolve %s", uidArg))
+				return fmt.Errorf("resolving %s: %w", uidArg, err)
 			}
-			if found == nil {
-				return fmt.Errorf("TDoc %q not found in meeting %s", uidArg, docMeetingID)
-			}
-			if found.NumericID == "" {
-				return fmt.Errorf("TDoc %q has no numeric ID — cannot download", uidArg)
-			}
-			numericID = found.NumericID
-			pterm.Info.Printfln("Resolved %s → numeric ID %s", uidArg, numericID)
+			spinner.Success(fmt.Sprintf("Found %s in %s", uidArg, doc.Meeting))
+			numericID = doc.NumericID
 		}
 
 		pc, err := newPortalClient()
@@ -273,13 +285,13 @@ var documentsURLCmd = &cobra.Command{
 	Short: "Print the download URL for a TDoc",
 	Long: `Print the portal download URL for a TDoc.
 
-Accepts a numeric ID directly. For display UIDs (e.g. STQ(26)082029),
-provide --meeting-id and --tc to resolve.
+Accepts a numeric ID or display UID (e.g. STQ(26)082029).
+No --meeting-id or --tc flags needed.
 
 Examples:
 
   etsi-portal-tool documents url 339450
-  etsi-portal-tool documents url STQ(26)082029 -m 82821 -t stq
+  etsi-portal-tool documents url STQ(26)082029
 `,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -291,25 +303,24 @@ Examples:
 			return nil
 		}
 
-		// Resolve display UID.
-		if docMeetingID == "" || docTC == "" {
-			return fmt.Errorf("display UID %q requires --meeting-id and --tc; or use the numeric ID", uidArg)
-		}
-		tbids, err := portal.ResolveTCs(docTC)
+		// Resolve display UID by searching all committees' meetings.
+		pc, err := newPortalClient()
 		if err != nil {
+			return fmt.Errorf("creating portal client: %w", err)
+		}
+		defer pc.Close()
+
+		if err := ensureSession(pc); err != nil {
 			return err
 		}
-		tdocs, err := scrapeTDocs(tbids[0], docMeetingID)
+
+		doc, err := pc.Documents().ResolveUID(uidArg)
 		if err != nil {
-			return err
+			return fmt.Errorf("resolving %s: %w", uidArg, err)
 		}
-		for _, d := range tdocs {
-			if strings.EqualFold(d.UID, uidArg) {
-				fmt.Printf("%s\n", portal.ContributionViewerURL(d.NumericID))
-				return nil
-			}
-		}
-		return fmt.Errorf("TDoc %q not found in meeting %s", uidArg, docMeetingID)
+
+		fmt.Printf("%s\n", portal.ContributionViewerURL(doc.NumericID))
+		return nil
 	},
 }
 
@@ -360,20 +371,13 @@ func init() {
 	documentsListCmd.Flags().IntVar(&docTail, "tail", 0, "Show only the last N documents")
 	documentsListCmd.Flags().IntVar(&docNbr, "nbr", 0, "Show every Nth document (e.g. --nbr 10 for one per 10)")
 
-	// documents get flags
-	documentsGetCmd.Flags().StringVarP(&docMeetingID, "meeting-id", "m", "", "Meeting ID (required)")
-	documentsGetCmd.MarkFlagRequired("meeting-id")
-	documentsGetCmd.Flags().StringVarP(&docTC, "tc", "t", "", "Committee (required)")
-	documentsGetCmd.MarkFlagRequired("tc")
+	// documents get flags — no longer needed, UID is self-resolving
+	// (kept for backward compatibility but unused)
 
-	// documents download flags (meeting-id and tc optional for numeric IDs)
-	documentsDownloadCmd.Flags().StringVarP(&docMeetingID, "meeting-id", "m", "", "Meeting ID (needed for display UIDs)")
-	documentsDownloadCmd.Flags().StringVarP(&docTC, "tc", "t", "", "Committee (needed for display UIDs)")
+	// documents download flags
 	documentsDownloadCmd.Flags().StringVarP(&docOutput, "output", "o", "", "Output file path (default: auto)")
 
-	// documents url flags
-	documentsURLCmd.Flags().StringVarP(&docMeetingID, "meeting-id", "m", "", "Meeting ID (needed for display UIDs)")
-	documentsURLCmd.Flags().StringVarP(&docTC, "tc", "t", "", "Committee (needed for display UIDs)")
+	// documents url flags — no longer needed, UID is self-resolving
 
 	documentsCmd.AddCommand(documentsListCmd)
 	documentsCmd.AddCommand(documentsGetCmd)

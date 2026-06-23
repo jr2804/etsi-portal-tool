@@ -11,6 +11,45 @@ import (
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/auth"
 )
 
+// ResolveUID resolves a display UID (e.g. "STQ(26)082029") to a ScrapedTDoc
+// by searching all committees' meetings. No --meeting-id or --tc flags needed.
+//
+// This is a pure string search — it does NOT parse or interpret the UID format
+// in any way. Different committees and sub-committees have their own numbering
+// conventions, so the UID is treated as an opaque string throughout.
+func (s *DocumentService) ResolveUID(uid string) (*ScrapedTDoc, error) {
+	// Search all top-level committees (which include sub-committees via IncludeChildTbs).
+	for tbid, c := range KnownCommittees {
+		if c.Parent > 0 {
+			continue
+		}
+
+		meetings, err := s.client.Meetings().ListMeetings([]int{tbid}, ListMeetingsOptions{
+			IncludePast:     true,
+			StartDate:       "2024-01-01",
+			IncludeChildTbs: true,
+		})
+		if err != nil {
+			continue
+		}
+
+		for _, m := range meetings {
+			docs, err := s.ListTDocsHTTP(tbid, fmt.Sprintf("%d", m.ID))
+			if err != nil {
+				continue
+			}
+			for _, doc := range docs {
+				if strings.EqualFold(doc.UID, uid) {
+					doc.Meeting = m.Title
+					return &doc, nil
+				}
+			}
+		}
+	}
+
+	return nil, fmt.Errorf("UID %q not found in any meeting (searched all committees)", uid)
+}
+
 // DocumentService provides access to ETSI meeting documents via HTML scraping.
 type DocumentService struct {
 	client *Client
