@@ -12,46 +12,89 @@ import (
 )
 
 // ResolveUID resolves a display UID (e.g. "STQ(26)082029") to a ScrapedTDoc
-// by searching all committees' meetings. No --meeting-id or --tc flags needed.
+// by searching the contribution portlet. No --meeting-id or --tc flags needed.
+//
+// It searches each top-level committee's contribution portlet with the UID
+// as search text. The portlet returns results in a single HTTP request per
+// committee (not per meeting), so this is fast even for old documents.
 //
 // This is a pure string search — it does NOT parse or interpret the UID format
 // in any way. Different committees and sub-committees have their own numbering
 // conventions, so the UID is treated as an opaque string throughout.
-//
-// The search covers all meetings (past and future) for each top-level committee.
-// It stops as soon as the UID is found, so in practice it only searches until
-// the matching meeting is reached.
 func (s *DocumentService) ResolveUID(uid string) (*ScrapedTDoc, error) {
-	// Search all top-level committees (which include sub-committees via IncludeChildTbs).
+	// Search all top-level committees via the contribution portlet search.
 	for tbid, c := range KnownCommittees {
 		if c.Parent > 0 {
 			continue
 		}
 
-		meetings, err := s.client.Meetings().ListMeetings([]int{tbid}, ListMeetingsOptions{
-			IncludePast:     true,
-			IncludeChildTbs: true,
-			// No StartDate/EndDate — search all meetings regardless of age.
-		})
+		doc, err := s.searchPortletByUID(tbid, uid)
 		if err != nil {
 			continue
 		}
-
-		for _, m := range meetings {
-			docs, err := s.ListTDocsHTTP(tbid, fmt.Sprintf("%d", m.ID))
-			if err != nil {
-				continue
-			}
-			for _, doc := range docs {
-				if strings.EqualFold(doc.UID, uid) {
-					doc.Meeting = m.Title
-					return &doc, nil
-				}
-			}
+		if doc != nil {
+			return doc, nil
 		}
 	}
 
-	return nil, fmt.Errorf("UID %q not found in any meeting (searched all committees)", uid)
+	return nil, fmt.Errorf("UID %q not found in any committee (searched all)", uid)
+}
+
+// searchPortletByUID searches a single committee's contribution portlet for a UID.
+// Returns the document if found, nil if not found, error if the request failed.
+func (s *DocumentService) searchPortletByUID(tbid int, uid string) (*ScrapedTDoc, error) {
+	baseURL := s.client.authURL("")
+	searchURL := fmt.Sprintf("%s/ngppapp/ContributionPortlet.aspx?tbid=%d&searchText=%s",
+		baseURL, tbid, url.QueryEscape(uid))
+
+	html, err := s.fetchPage(searchURL)
+	if err != nil {
+		return nil, err
+	}
+
+	// Parse the HTML to find the document row.
+	doc, err := goquery.NewDocumentFromReader(strings.NewReader(string(html)))
+	if err != nil {
+		return nil, fmt.Errorf("parsing HTML: %w", err)
+	}
+
+	var result *ScrapedTDoc
+	doc.Find("tr.oddrow, tr.evenrow").Each(func(_ int, row *goquery.Selection) {
+		if result != nil {
+			return
+		}
+		td := ScrapedTDoc{}
+
+		// UID from the colUID cell.
+		row.Find("td.colUID").Each(func(_ int, s *goquery.Selection) {
+			td.UID = strings.TrimSpace(s.Text())
+		})
+		if td.UID == "" || !strings.EqualFold(td.UID, uid) {
+			return
+		}
+
+		// Numeric ID from viewContribution(N) onclick handler.
+		row.Find("img, a, span").Each(func(_ int, s *goquery.Selection) {
+			if td.NumericID != "" {
+				return
+			}
+			onclick, _ := s.Attr("onclick")
+			if m := contributionIDRe.FindStringSubmatch(onclick); len(m) > 1 {
+				td.NumericID = m[1]
+			}
+		})
+
+		// Type, Title, Status, For, Meeting — by CSS class.
+		row.Find("td.colTYPE").Each(func(_ int, s *goquery.Selection) { td.Type = strings.TrimSpace(s.Text()) })
+		row.Find("td.colTITLE").Each(func(_ int, s *goquery.Selection) { td.Title = cleanTitle(s.Text()) })
+		row.Find("td.colSTATUS").Each(func(_ int, s *goquery.Selection) { td.Status = strings.TrimSpace(s.Text()) })
+		row.Find("td.colFOR").Each(func(_ int, s *goquery.Selection) { td.For = strings.TrimSpace(s.Text()) })
+		row.Find("td.colMTG").Each(func(_ int, s *goquery.Selection) { td.Meeting = strings.TrimSpace(s.Text()) })
+
+		result = &td
+	})
+
+	return result, nil
 }
 
 // DocumentService provides access to ETSI meeting documents via HTML scraping.
