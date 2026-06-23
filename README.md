@@ -4,36 +4,52 @@ A cross-platform CLI + Web GUI for managing operations on the ETSI portal
 (`portal.etsi.org`) — designed for ETSI delegates across **any** technical
 committee. Built in Go: one static binary, no runtime dependencies.
 
-> **Status:** early development. Authentication, scaffold, and roadmap are in
-> place; document/meeting endpoints and write operations are in progress.
+![Go](https://img.shields.io/badge/Go-1.26-blue)
+[![forge.etsi.org](https://img.shields.io/badge/hosted-forge.etsi.org-blueviolet)](https://forge.etsi.org/rep/reimes/etsi-portal-tool)
+![License](https://img.shields.io/badge/license-MIT-green)
 
-## Why
+## Features
 
-The ETSI portal is a 25-year-old ASP.NET WebForms application with deep
-information density but poor ergonomics for delegates who routinely:
+| Area | Commands | Status |
+|------|----------|--------|
+| Auth | `login`, `diagnose`, `vault` | ✅ Done |
+| Meetings | `list` (with date filters, limit, recursive), `get` | ✅ Done |
+| Documents | `list` (with type/search/pagination), `get`, `download`, `url` | ✅ Done |
+| Committees | `tc list`, `tc get`, `tc resolve` | ✅ Done |
+| Write ops | reservation, upload, registration | 🚧 M3 |
+| Web GUI | Chi + templ + HTMX, PWA | 🚧 M4 |
+| Publishing | releases, docs, CI | ✅ M5 |
 
-- list/filter meetings of a given technical committee
-- download TDocs, drafts, contributions
-- reserve TDoc numbers, upload contributions, register for meetings
+## Quick start
 
-This tool wraps those operations as a clean Go CLI (for scripting and agent
-delegation) plus a local web GUI (installable as a PWA on Android/iOS).
+### Option 1: Download a pre-built binary
 
-## Architecture
+Grab the latest release for your platform from the
+[releases page](https://forge.etsi.org/rep/reimes/etsi-portal-tool/releases):
 
-| Layer            | Choice                                                               |
-| ---------------- | -------------------------------------------------------------------- |
-| Language         | **Go** — cross-compile to `windows/linux/darwin × amd64/arm64`       |
-| CLI framework    | [Cobra](https://github.com/spf13/cobra)                              |
-| Web router       | [Chi](https://github.com/go-chi/chi)                                 |
-| HTML templates   | [templ](https://github.com/a-h/templ)                                |
-| Interactivity    | HTMX (no SPA framework)                                              |
-| Mobile           | PWA — `manifest.json` + service worker, embedded via Go `embed`      |
-| HTML scraping    | [goquery](https://github.com/PuerkitoBio/goquery) — plain HTTP, no browser needed |
-| Credential vault | Argon2id + AES-256-GCM, pure-Go (`golang.org/x/crypto`), no CGO      |
-| Storage          | `~/.etsi-portal-tool/` — encrypted vault + SQLite metadata cache     |
-| Issue tracking   | [beads](https://github.com/gastownhall/beads) — embedded Dolt DB     |
-| License          | MIT                                                                  |
+```bash
+# Linux x86-64
+curl -LO https://forge.etsi.org/rep/reimes/etsi-portal-tool/-/releases/v0.1.0/etsi-portal-tool-linux-amd64
+chmod +x etsi-portal-tool-linux-amd64
+./etsi-portal-tool-linux-amd64 --help
+
+# macOS ARM (Apple Silicon)
+curl -LO https://forge.etsi.org/rep/reimes/etsi-portal-tool/-/releases/v0.1.0/etsi-portal-tool-darwin-arm64
+chmod +x etsi-portal-tool-darwin-arm64
+
+# Windows x86-64
+curl -LO https://forge.etsi.org/rep/reimes/etsi-portal-tool/-/releases/v0.1.0/etsi-portal-tool-windows-amd64.exe
+```
+
+### Option 2: Build from source
+
+Requires Go 1.26+.
+
+```bash
+git clone https://forge.etsi.org/rep/reimes/etsi-portal-tool.git
+cd etsi-portal-tool
+go build -o bin/etsi-portal-tool ./cmd/etsi-portal-tool/
+```
 
 ## Authentication (EOL)
 
@@ -90,20 +106,44 @@ import it:
 etsi-portal-tool login --cookies "GItbid=275; ASPSESSIONIDxxx=...; .ASPXAUTH=..."
 ```
 
-## Quick start
+## Usage
+
+### Quickly
 
 ```bash
-# Build (requires Go 1.26+)
-go build -o bin/etsi-portal-tool ./cmd/etsi-portal-tool/
+# Authenticate
+etsi-portal-tool login --vault
 
-# Authenticate (env-var mode — replace with vault later)
-export ETSI_USERNAME=your-username
-export ETSI_PASSWORD=your-password
-./bin/etsi-portal-tool login --verify
+# List committees
+etsi-portal-tool tc list
 
-# Browse the issue tracker
-bd ready          # show ready-to-work issues
-bd list           # all issues
+# List meetings for STQ (recursive includes sub-committees)
+etsi-portal-tool meetings list --tc STQ -r
+etsi-portal-tool meetings list --tc STQ -s 2026-06-01 -e 2026-12-31 -l 5
+
+# Show meeting details
+etsi-portal-tool meetings get 82821 --tc STQ
+
+# List documents for a meeting
+etsi-portal-tool documents list -m 82821 -t stq --type Draft
+etsi-portal-tool documents list -m 82821 -t stq --head 5
+etsi-portal-tool documents list -m 82821 -t stq --nbr 10
+
+# Download a document
+etsi-portal-tool documents download 339463
+etsi-portal-tool documents download "STQ(26)082030" -m 82821 -t stq
+```
+
+### Subcommands overview
+
+```
+  login       Authenticate against the ETSI portal
+  diagnose    Full login + session diagnostic report
+  vault       Manage the encrypted credential vault
+  meetings    List and manage ETSI meetings
+  documents   List, inspect, and download technical documents (TDocs)
+  tc          List and inspect ETSI technical committees
+  contrib     Dump contribution/TDoc page HTML for debugging
 ```
 
 ## Project layout
@@ -115,31 +155,44 @@ etsi-portal-tool/
 │   ├── auth/                   # EOL login, cookie import, session verify
 │   ├── cli/                    # Cobra commands
 │   ├── portal/                 # meeting/document scraping (plain HTTP)
+│   ├── session/                # persistent cookie storage
+│   ├── vault/                  # Argon2id + AES-256-GCM credential vault
 │   └── web/                    # Chi + templ + HTMX server (WIP)
-├── .beads/                     # beads issue tracker DB (Dolt)
-├── .env.example                # template for ETSI_USERNAME/ETSI_PASSWORD
+├── scripts/                    # Camoufox login bridge, RE probes
+├── .beads/                     # beads issue tracker DB
 ├── go.mod / go.sum
 └── bin/                        # build output (gitignored)
 ```
 
 ## Roadmap
 
-| Milestone | Scope                                                                                      |
-| --------- | ------------------------------------------------------------------------------------------ |
-| **M0**    | Project scaffold + auth PoC (in progress; LoginEOL.ashx wired up)                          |
-| **M1**    | Argon2id+AES-256-GCM credential vault (`vault init/add/get/list/rm`)                       |
-| **M2**    | Read operations: meeting list/detail, TDoc list/metadata/download                          |
-| **M3**    | Write operations: meeting registration, TDoc reservation, upload, revision                 |
-| **M4**    | Web GUI: Chi + templ + HTMX, PWA for Android/iOS                                           |
-| **M5**    | Publish to forge.etsi.org, release binaries (win/linux/darwin × amd64/arm64)               |
+| Milestone | Scope | Status |
+|-----------|-------|--------|
+| **M0** | Project scaffold + auth PoC | ✅ Closed |
+| **M1** | Encrypted credential vault (init/set/get/list/rm/passwd, Argon2id+AES-256-GCM) | ✅ Closed |
+| **M2** | Read operations: meeting list/detail, TDoc list/metadata/download | ✅ Closed |
+| **M3** | Write operations: meeting registration, TDoc reservation, upload, revision | 🚧 Up next |
+| **M4** | Web GUI: Chi + templ + HTMX, PWA for Android/iOS | 📋 Planned |
+| **M5** | Publish to forge.etsi.org, release binaries, documentation | ✅ Closed |
 
 See `bd list` for the full breakdown.
 
+## Issue tracking
+
+Local-first via [beads](https://github.com/gastownhall/beads) — an embedded
+Dolt-based tracker. No external issue tracker needed:
+
+```bash
+bd list           # all issues
+bd ready          # show ready-to-work issues
+bd show <id>      # issue details
+```
+
 ## Hosting
 
-The repo is hosted at **forge.etsi.org/reimes/etsi-portal-tool**, with mirrors
-permitted. Issue tracking is local-first via [beads](https://github.com/gastownhall/beads).
+The repo is hosted at **[forge.etsi.org/rep/reimes/etsi-portal-tool](https://forge.etsi.org/rep/reimes/etsi-portal-tool)**,
+mirrors permitted. Issue tracking is local-first via beads.
 
 ## License
 
-MIT — see `LICENSE` (to be added).
+MIT — see `LICENSE`.

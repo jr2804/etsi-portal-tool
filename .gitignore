@@ -3,6 +3,7 @@
 etsi-portal-tool.exe
 /bin/
 /dist/
+/release/
 
 # Secrets / local config
 .env
