@@ -3,10 +3,12 @@ package portal
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 
 	"github.com/PuerkitoBio/goquery"
+	"forge.etsi.org/reimes/etsi-portal-tool/internal/auth"
 )
 
 // DocumentService provides access to ETSI meeting documents via HTML scraping.
@@ -75,8 +77,7 @@ func (s *DocumentService) ListTDocs(tbid, subTB, meetingID int) ([]TDocInfo, err
 		}
 
 		if info.UID != "" {
-			info.DownloadURL = fmt.Sprintf("%s/TDocOutput/TDoc.aspx?uid=%s",
-				s.client.authURL(""), info.UID)
+			info.DownloadURL = ContributionViewerURL(info.UID)
 			docs = append(docs, info)
 		}
 	})
@@ -84,33 +85,77 @@ func (s *DocumentService) ListTDocs(tbid, subTB, meetingID int) ([]TDocInfo, err
 	return docs, nil
 }
 
-// DownloadTDoc downloads a TDoc by UID and returns the raw file content and filename.
-func (s *DocumentService) DownloadTDoc(uid string) ([]byte, string, error) {
-	url := fmt.Sprintf("%s/TDocOutput/TDoc.aspx?uid=%s",
-		s.client.authURL(""), uid)
+// ContributionViewerURL returns the portal page URL for viewing a contribution.
+// This is an authenticated page that shows metadata and the actual docbox download link.
+func ContributionViewerURL(numericID string) string {
+	return fmt.Sprintf("https://portal.etsi.org/ngppapp/ContributionCreation.aspx?primarykeys=%s", numericID)
+}
 
-	req, err := s.client.newGetRequest(url)
+// ResolveDocboxURL loads the contribution viewer page and extracts the
+// actual document file URL on docbox.etsi.org.
+// Requires an authenticated session (the page redirects to login otherwise).
+func (s *DocumentService) ResolveDocboxURL(numericID string) (string, error) {
+	pageURL := ContributionViewerURL(numericID)
+	html, err := s.fetchPage(pageURL)
 	if err != nil {
-		return nil, "", fmt.Errorf("creating download request for TDoc %s: %w", uid, err)
+		return "", fmt.Errorf("loading contribution page for TDoc %s: %w", numericID, err)
+	}
+
+	doc, err := goquery.NewDocumentFromReader(strings.NewReader(string(html)))
+	if err != nil {
+		return "", fmt.Errorf("parsing contribution page HTML: %w", err)
+	}
+
+	href, exists := doc.Find("#Tabs_TabGeneral_hlinkFile").Attr("href")
+	if !exists || href == "" {
+		return "", fmt.Errorf("no download link found on contribution page for TDoc %s", numericID)
+	}
+
+	return href, nil
+}
+
+// DownloadTDoc resolves the docbox URL from the contribution page and
+// downloads the actual document file. Portal session cookies are forwarded
+// to docbox.etsi.org so the request is authenticated.
+func (s *DocumentService) DownloadTDoc(uid string) ([]byte, string, error) {
+	// Step 1: resolve the docbox URL from the contribution viewer page.
+	docboxURL, err := s.ResolveDocboxURL(uid)
+	if err != nil {
+		return nil, "", err
+	}
+
+	// Step 2: download the file from docbox.etsi.org.
+	req, err := http.NewRequest(http.MethodGet, docboxURL, nil)
+	if err != nil {
+		return nil, "", fmt.Errorf("creating download request for %s: %w", uid, err)
 	}
 
 	s.client.SetUserAgent(req)
 	req.Header.Set("Accept", "application/pdf,application/*,*/*")
+	req.Header.Set("Referer", ContributionViewerURL(uid))
+
+	// Forward portal session cookies to docbox.etsi.org.
+	// Go's cookie jar only serves cookies matching the request domain, so we
+	// manually inject the portal cookies so docbox receives the auth tokens.
+	portalU, _ := url.Parse(auth.PortalBase)
+	for _, c := range s.client.auth.HTTP.Jar.Cookies(portalU) {
+		req.AddCookie(c)
+	}
 
 	resp, err := s.client.auth.HTTP.Do(req)
 	if err != nil {
-		return nil, "", fmt.Errorf("downloading TDoc %s: %w", uid, err)
+		return nil, "", fmt.Errorf("downloading TDoc %s from docbox: %w", uid, err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, "", fmt.Errorf("downloading TDoc %s: HTTP %d", uid, resp.StatusCode)
+		return nil, "", fmt.Errorf("downloading TDoc %s from docbox: HTTP %d", uid, resp.StatusCode)
 	}
 
 	filename := extractFilename(resp, uid)
 	body, err := readResponse(resp)
 	if err != nil {
-		return nil, "", fmt.Errorf("reading TDoc %s: %w", uid, err)
+		return nil, "", fmt.Errorf("reading TDoc %s response: %w", uid, err)
 	}
 
 	return body, filename, nil
@@ -126,6 +171,9 @@ func extractFilename(resp *http.Response, uid string) string {
 		}
 	}
 	// Try Content-Type header for extension hint.
+	// Order matters: check "doc" before "xml" because
+	// application/vnd.openxmlformats-officedocument.wordprocessingml.document
+	// contains "xml" (openxmlformats) before "doc" (document).
 	ct := resp.Header.Get("Content-Type")
 	ext := ".dat"
 	switch {
@@ -133,17 +181,20 @@ func extractFilename(resp *http.Response, uid string) string {
 		ext = ".pdf"
 	case strings.Contains(ct, "zip"):
 		ext = ".zip"
-	case strings.Contains(ct, "xml"):
-		ext = ".xml"
 	case strings.Contains(ct, "doc"):
 		ext = ".doc"
+	case strings.Contains(ct, "xml"):
+		ext = ".xml"
 	}
 	return fmt.Sprintf("tdoc_%s%s", uid, ext)
 }
 
-// DownloadURL returns the download URL for a TDoc by UID.
+// DownloadURL returns the contribution viewer page URL for a TDoc.
+// This is the authenticated portal page where the actual docbox download link
+// is shown. Use DownloadTDoc to fetch the file programmatically.
+// Deprecated: use ContributionViewerURL instead.
 func DownloadURL(uid string) string {
-	return fmt.Sprintf("https://portal.etsi.org/TDocOutput/TDoc.aspx?uid=%s", uid)
+	return ContributionViewerURL(uid)
 }
 
 // DumpContributionHTML fetches the raw HTML of the contribution portlet

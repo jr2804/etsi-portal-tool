@@ -12,11 +12,14 @@ import (
 )
 
 var (
-	docMeetingID  string
-	docTC         string
-	docOutput     string
-	docFilterType string
-	docFilterText string
+	docMeetingID    string
+	docTC           string
+	docOutput       string
+	docFilterType   string
+	docFilterText   string
+	docHead         int
+	docTail         int
+	docNbr          int
 )
 
 var documentsCmd = &cobra.Command{
@@ -92,6 +95,9 @@ Examples:
 			return nil
 		}
 
+		// Apply custom pagination: --head, --tail, --nbr.
+		tdocs = applyPagination(tdocs)
+
 		w := tabwriter.NewWriter(os.Stdout, 0, 0, 3, ' ', 0)
 		fmt.Fprintf(w, "UID\tType\tStatus\tTitle\tDL-ID\n")
 		fmt.Fprintf(w, "---\t----\t------\t-----\t-----\n")
@@ -165,8 +171,8 @@ Examples:
 			fmt.Printf("Meeting:    %s\n", found.Meeting)
 		}
 		if found.NumericID != "" {
-			fmt.Printf("Download:   %s/TDocOutput/TDoc.aspx?uid=%s\n",
-				portal.BaseURL, found.NumericID)
+			fmt.Printf("Download:   %s\n",
+				portal.ContributionViewerURL(found.NumericID))
 		}
 		return nil
 	},
@@ -277,7 +283,7 @@ Examples:
 
 		// If numeric, use directly.
 		if isNumeric(uidArg) {
-			fmt.Printf("%s/TDocOutput/TDoc.aspx?uid=%s\n", portal.BaseURL, uidArg)
+			fmt.Printf("%s\n", portal.ContributionViewerURL(uidArg))
 			return nil
 		}
 
@@ -295,7 +301,7 @@ Examples:
 		}
 		for _, d := range tdocs {
 			if strings.EqualFold(d.UID, uidArg) {
-				fmt.Printf("%s/TDocOutput/TDoc.aspx?uid=%s\n", portal.BaseURL, d.NumericID)
+				fmt.Printf("%s\n", portal.ContributionViewerURL(d.NumericID))
 				return nil
 			}
 		}
@@ -346,6 +352,9 @@ func init() {
 	documentsListCmd.MarkFlagRequired("tc")
 	documentsListCmd.Flags().StringVar(&docFilterType, "type", "", "Filter by document type (Agenda, Draft, Report, etc.)")
 	documentsListCmd.Flags().StringVar(&docFilterText, "search", "", "Filter by title/UID text")
+	documentsListCmd.Flags().IntVar(&docHead, "head", 0, "Show only the first N documents")
+	documentsListCmd.Flags().IntVar(&docTail, "tail", 0, "Show only the last N documents")
+	documentsListCmd.Flags().IntVar(&docNbr, "nbr", 0, "Show every Nth document (e.g. --nbr 10 for one per 10)")
 
 	// documents get flags
 	documentsGetCmd.Flags().StringVarP(&docMeetingID, "meeting-id", "m", "", "Meeting ID (required)")
@@ -376,4 +385,36 @@ func truncateString(s string, n int) string {
 		return s
 	}
 	return string(runes[:n]) + "…"
+}
+
+// applyPagination applies --head/--tail/--nbr pagination to a slice.
+// Only one flag is honoured at a time, with priority: head > tail > nbr.
+func applyPagination(docs []portal.ScrapedTDoc) []portal.ScrapedTDoc {
+	n := len(docs)
+	if n == 0 {
+		return docs
+	}
+	switch {
+	case docHead > 0:
+		if docHead > n {
+			docHead = n
+		}
+		return docs[:docHead]
+	case docTail > 0:
+		if docTail > n {
+			docTail = n
+		}
+		return docs[n-docTail:]
+	case docNbr > 0:
+		if docNbr > n {
+			docNbr = n
+		}
+		// Show every Nth item.
+		var result []portal.ScrapedTDoc
+		for i := 0; i < n; i += docNbr {
+			result = append(result, docs[i])
+		}
+		return result
+	}
+	return docs
 }
