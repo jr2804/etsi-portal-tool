@@ -3,10 +3,9 @@ package cli
 
 import (
 	"fmt"
-	"os"
-	"text/tabwriter"
 
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/portal"
+	"github.com/pterm/pterm"
 	"github.com/spf13/cobra"
 )
 
@@ -49,17 +48,18 @@ Examples:
 	RunE: func(cmd *cobra.Command, args []string) error {
 		committees, src := loadCommittees()
 
-		w := tabwriter.NewWriter(os.Stdout, 0, 0, 3, ' ', 0)
-		fmt.Fprintf(w, "TBID\tCode\tType\tDescription\tParent\n")
-		fmt.Fprintf(w, "----\t----\t----\t-----------\t------\n")
+		headers := []string{"TBID", "Code", "Type", "Description", "Parent"}
+		rows := make([][]string, 0)
 		for _, c := range committees {
 			if c.Parent > 0 {
 				continue // show top-level bodies only in the list
 			}
 			parent := ""
-			fmt.Fprintf(w, "%d\t%s\t%s\t%s\t%s\n", c.TBID, c.Name, c.Type, c.Desc, parent)
+			rows = append(rows, []string{
+				fmt.Sprintf("%d", c.TBID), c.Name, string(c.Type), c.Desc, parent,
+			})
 		}
-		w.Flush()
+		pterm.DefaultTable.WithHasHeader().WithBoxed().WithData(append([][]string{headers}, rows...)).Render()
 
 		topLevel := 0
 		for _, c := range committees {
@@ -67,9 +67,8 @@ Examples:
 				topLevel++
 			}
 		}
-		fmt.Fprintf(os.Stderr, "\n%d committee(s) listed (%d total with sub-committees). Source: %s.\n",
-			topLevel, len(committees), src)
-		fmt.Fprintf(os.Stderr, "Any numeric TBID can be used with --tc even if not listed.\n")
+		pterm.Info.Printfln("%d committee(s) listed (%d total with sub-committees). Source: %s.", topLevel, len(committees), src)
+		pterm.Info.Println("Any numeric TBID can be used with --tc even if not listed.")
 		return nil
 	},
 }
@@ -99,43 +98,62 @@ Examples:
 		c, ok := committeeByTBID(tbid)
 		if !ok {
 			// Unknown numeric TBID — show minimal info.
-			fmt.Printf("TBID:   %d\n", tbid)
-			fmt.Printf("Code:   %s\n", portal.CommitteeName(tbid))
-			fmt.Printf("Status: Not in registry (numeric TBID works, but no metadata available)\n")
+			pterm.DefaultSection.Println(fmt.Sprintf("Committee %d", tbid))
+			rows := [][]string{
+				{"TBID", fmt.Sprintf("%d", tbid)},
+				{"Code", portal.CommitteeName(tbid)},
+				{"Status", "Not in registry (numeric TBID works, but no metadata available)"},
+			}
+			pterm.DefaultTable.WithBoxed().WithData(append([][]string{{"Field", "Value"}}, rows...)).Render()
 			return nil
 		}
 
 		// Committee details.
-		fmt.Printf("TBID:        %d\n", c.TBID)
-		fmt.Printf("Code:        %s\n", c.Name)
-		fmt.Printf("Description: %s\n", c.Desc)
+		pterm.DefaultSection.Println(fmt.Sprintf("Committee %s (%d)", c.Name, c.TBID))
+		rows := [][]string{
+			{"TBID", fmt.Sprintf("%d", c.TBID)},
+			{"Code", c.Name},
+			{"Description", c.Desc},
+		}
 		if c.Type != "" {
-			fmt.Printf("Type:        %s\n", c.Type)
+			rows = append(rows, []string{"Type", string(c.Type)})
 		}
 		if len(c.Aliases) > 0 {
-			fmt.Printf("Aliases:     %v\n", c.Aliases)
+			aliasStr := ""
+			for i, a := range c.Aliases {
+				if i > 0 {
+					aliasStr += ", "
+				}
+				aliasStr += a
+			}
+			rows = append(rows, []string{"Aliases", aliasStr})
 		}
 
 		// Parent.
 		if c.Parent > 0 {
-			fmt.Printf("Parent:      %s (%d)\n", portal.CommitteeName(c.Parent), c.Parent)
+			rows = append(rows, []string{"Parent", fmt.Sprintf("%s (%d)", portal.CommitteeName(c.Parent), c.Parent)})
 		} else {
-			fmt.Printf("Parent:      — (top-level committee)\n")
+			rows = append(rows, []string{"Parent", "— (top-level committee)"})
 		}
+		pterm.DefaultTable.WithBoxed().WithData(append([][]string{{"Field", "Value"}}, rows...)).Render()
 
 		// Children (from live SubTBs when available, else offline registry).
 		subs := childrenOf(c)
 		if len(subs) > 0 {
-			fmt.Printf("Children:    %d sub-committee(s)\n", len(subs))
+			pterm.DefaultSection.Println(fmt.Sprintf("Sub-committees (%d)", len(subs)))
+			childRows := make([][]string, 0, len(subs))
 			for _, sub := range subs {
 				aliases := ""
 				if len(sub.Aliases) > 0 {
-					aliases = fmt.Sprintf(" (aliases: %v)", sub.Aliases)
+					aliases = fmt.Sprintf("%v", sub.Aliases)
 				}
-				fmt.Printf("  → %s (%d)%s — %s\n", sub.Name, sub.TBID, aliases, sub.Desc)
+				childRows = append(childRows, []string{
+					fmt.Sprintf("%d", sub.TBID), sub.Name, sub.Desc, aliases,
+				})
 			}
+			pterm.DefaultTable.WithHasHeader().WithBoxed().WithData(append([][]string{{"TBID", "Code", "Description", "Aliases"}}, childRows...)).Render()
 		} else {
-			fmt.Printf("Children:    none\n")
+			pterm.Info.Println("No sub-committees.")
 		}
 
 		return nil
@@ -168,7 +186,20 @@ func committeeIndex() map[int]portal.Committee {
 
 func committeeByTBID(tbid int) (portal.Committee, bool) {
 	c, ok := committeeIndex()[tbid]
-	return c, ok
+	if !ok {
+		return c, false
+	}
+	// Merge with offline registry to fill in parent/alias info the live
+	// portal may not encode (e.g. sub-committees like STQ Mobile).
+	if off, ok := portal.KnownCommittees[tbid]; ok {
+		if c.Parent == 0 && off.Parent != 0 {
+			c.Parent = off.Parent
+		}
+		if len(c.Aliases) == 0 && len(off.Aliases) > 0 {
+			c.Aliases = off.Aliases
+		}
+	}
+	return c, true
 }
 
 // childrenOf returns the sub-committees of c, preferring live SubTBs and

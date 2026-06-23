@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"os"
 	"strings"
-	"text/tabwriter"
 
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/portal"
+	"github.com/pterm/pterm"
 	"github.com/spf13/cobra"
 )
 
@@ -91,23 +91,23 @@ Examples:
 		}
 
 		if len(tdocs) == 0 {
-			fmt.Println("No documents found.")
+			pterm.Warning.Println("No documents found.")
 			return nil
 		}
 
 		// Apply custom pagination: --head, --tail, --nbr.
 		tdocs = applyPagination(tdocs)
 
-		w := tabwriter.NewWriter(os.Stdout, 0, 0, 3, ' ', 0)
-		fmt.Fprintf(w, "UID\tType\tStatus\tTitle\tDL-ID\n")
-		fmt.Fprintf(w, "---\t----\t------\t-----\t-----\n")
+		headers := []string{"UID", "Type", "Status", "Title", "DL-ID"}
+		rows := make([][]string, 0, len(tdocs))
 		for _, doc := range tdocs {
-			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n",
-				doc.UID, doc.Type, doc.Status, truncateString(doc.Title, 60), doc.NumericID)
+			rows = append(rows, []string{
+				doc.UID, doc.Type, doc.Status, truncateString(doc.Title, 60), doc.NumericID,
+			})
 		}
-		w.Flush()
+		pterm.DefaultTable.WithHasHeader().WithBoxed().WithData(append([][]string{headers}, rows...)).Render()
 
-		fmt.Fprintf(os.Stderr, "\n%d document(s) found for meeting %s (%s).\n",
+		pterm.Info.Printfln("%d document(s) found for meeting %s (%s).",
 			len(tdocs), docMeetingID, portal.CommitteeName(tbid))
 		return nil
 	},
@@ -159,21 +159,25 @@ Examples:
 			return fmt.Errorf("TDoc %q not found in meeting %s", uid, docMeetingID)
 		}
 
-		fmt.Printf("UID:        %s\n", found.UID)
-		fmt.Printf("Numeric ID: %s\n", found.NumericID)
-		fmt.Printf("Type:       %s\n", found.Type)
-		fmt.Printf("Title:      %s\n", found.Title)
-		fmt.Printf("Status:     %s\n", found.Status)
+		pterm.DefaultSection.Println(fmt.Sprintf("TDoc %s", found.UID))
+
+		rows := [][]string{
+			{"UID", found.UID},
+			{"Numeric ID", found.NumericID},
+			{"Type", found.Type},
+			{"Title", found.Title},
+			{"Status", found.Status},
+		}
 		if found.For != "" {
-			fmt.Printf("For:        %s\n", found.For)
+			rows = append(rows, []string{"For", found.For})
 		}
 		if found.Meeting != "" {
-			fmt.Printf("Meeting:    %s\n", found.Meeting)
+			rows = append(rows, []string{"Meeting", found.Meeting})
 		}
 		if found.NumericID != "" {
-			fmt.Printf("Download:   %s\n",
-				portal.ContributionViewerURL(found.NumericID))
+			rows = append(rows, []string{"Download", portal.ContributionViewerURL(found.NumericID)})
 		}
+		pterm.DefaultTable.WithBoxed().WithData(append([][]string{{"Field", "Value"}}, rows...)).Render()
 		return nil
 	},
 }
@@ -232,7 +236,7 @@ Examples:
 				return fmt.Errorf("TDoc %q has no numeric ID — cannot download", uidArg)
 			}
 			numericID = found.NumericID
-			fmt.Fprintf(os.Stderr, "Resolved %s → numeric ID %s\n", uidArg, numericID)
+			pterm.Info.Printfln("Resolved %s → numeric ID %s", uidArg, numericID)
 		}
 
 		pc, err := newPortalClient()
@@ -259,7 +263,7 @@ Examples:
 			return fmt.Errorf("writing %s: %w", outPath, err)
 		}
 
-		fmt.Fprintf(os.Stderr, "Downloaded TDoc %s → %s (%d bytes)\n", uidArg, outPath, len(data))
+		pterm.Success.Printfln("Downloaded TDoc %s → %s (%d bytes)", uidArg, outPath, len(data))
 		return nil
 	},
 }

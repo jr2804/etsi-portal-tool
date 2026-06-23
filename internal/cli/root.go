@@ -2,6 +2,10 @@
 package cli
 
 import (
+	"os"
+
+	"github.com/mattn/go-isatty"
+	"github.com/pterm/pterm"
 	"github.com/spf13/cobra"
 )
 
@@ -12,7 +16,13 @@ var RootCmd = &cobra.Command{
 	Long: `A CLI + Web GUI for managing ETSI portal operations across all technical committees.
 
 Single-binary, cross-platform tool for ETSI members.`,
-	// Persistent flags available to all subcommands.
+	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
+		// Disable pterm styling when output is piped.
+		if !isatty.IsTerminal(os.Stdout.Fd()) && !isatty.IsCygwinTerminal(os.Stdout.Fd()) {
+			pterm.DisableStyling()
+		}
+		return nil
+	},
 }
 
 func init() {

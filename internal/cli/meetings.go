@@ -3,11 +3,10 @@ package cli
 
 import (
 	"fmt"
-	"os"
 	"strings"
-	"text/tabwriter"
 
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/portal"
+	"github.com/pterm/pterm"
 	"github.com/spf13/cobra"
 )
 
@@ -117,13 +116,12 @@ func committeeLabel(tbids []int) string {
 func printMeetings(meetings []portal.MeetingListItem, tbids []int) {
 	label := committeeLabel(tbids)
 	if len(meetings) == 0 {
-		fmt.Printf("No meetings found for %s.\n", label)
+		pterm.Warning.Printfln("No meetings found for %s.", label)
 		return
 	}
 
-	w := tabwriter.NewWriter(os.Stdout, 0, 0, 3, ' ', 0)
-	fmt.Fprintf(w, "ID\tTitle\tDate\tLocation\tStatus\n")
-	fmt.Fprintf(w, "--\t-----\t----\t--------\t------\n")
+	headers := []string{"ID", "Title", "Date", "Location", "Status"}
+	rows := make([][]string, 0, len(meetings))
 	for _, m := range meetings {
 		date := m.StartDate
 		if len(date) > 10 {
@@ -136,11 +134,17 @@ func printMeetings(meetings []portal.MeetingListItem, tbids []int) {
 		if status == "" {
 			status = "upcoming"
 		}
-		fmt.Fprintf(w, "%d\t%s\t%s\t%s\t%s\n", m.ID, m.Title, date, m.Location, status)
+		rows = append(rows, []string{
+			fmt.Sprintf("%d", m.ID),
+			m.Title,
+			date,
+			m.Location,
+			status,
+		})
 	}
-	w.Flush()
+	pterm.DefaultTable.WithHasHeader().WithBoxed().WithData(append([][]string{headers}, rows...)).Render()
 
-	fmt.Fprintf(os.Stderr, "\n%d meeting(s) found for %s.\n", len(meetings), label)
+	pterm.Info.Printfln("%d meeting(s) found for %s.", len(meetings), label)
 }
 
 var meetingsGetCmd = &cobra.Command{
@@ -185,27 +189,33 @@ Examples:
 }
 
 func printMeetingDetail(m *portal.MeetingListItem) {
-	fmt.Printf("ID:            %d\n", m.ID)
-	fmt.Printf("Committee:     %s (TBID %d)\n", m.TB, m.TBID)
-	fmt.Printf("Title:         %s\n", m.Title)
+	pterm.DefaultSection.Println("Meeting Details")
+
+	rows := [][]string{
+		{"ID", fmt.Sprintf("%d", m.ID)},
+		{"Committee", fmt.Sprintf("%s (TBID %d)", m.TB, m.TBID)},
+		{"Title", m.Title},
+	}
 	if m.ShortTitle != "" {
-		fmt.Printf("Short Title:   %s\n", m.ShortTitle)
+		rows = append(rows, []string{"Short Title", m.ShortTitle})
 	}
-	fmt.Printf("Type:          %s\n", m.Type)
-	fmt.Printf("Period:        %s\n", m.MeetingPeriod)
-	fmt.Printf("Status:        %s\n", m.Status)
-	fmt.Printf("Location:      %s\n", m.Location)
+	rows = append(rows, []string{"Type", m.Type})
+	rows = append(rows, []string{"Period", m.MeetingPeriod})
+	rows = append(rows, []string{"Status", m.Status})
+	rows = append(rows, []string{"Location", m.Location})
 	if m.Country != "" {
-		fmt.Printf("Country:       %s\n", m.Country)
+		rows = append(rows, []string{"Country", m.Country})
 	}
-	fmt.Printf("Start Date:    %s\n", m.StartDate)
-	fmt.Printf("End Date:      %s\n", m.EndDate)
-	fmt.Printf("Documents:     %d\n", m.DocCount)
+	rows = append(rows, []string{"Start Date", m.StartDate})
+	rows = append(rows, []string{"End Date", m.EndDate})
+	rows = append(rows, []string{"Documents", fmt.Sprintf("%d", m.DocCount)})
 	if m.Registered {
-		fmt.Printf("Registered:    Yes\n")
+		rows = append(rows, []string{"Registered", "Yes"})
 	}
 	url := fmt.Sprintf("https://portal.etsi.org/meetings/meeting?id=%d", m.ID)
-	fmt.Printf("Portal URL:    %s\n", url)
+	rows = append(rows, []string{"Portal URL", url})
+
+	pterm.DefaultTable.WithBoxed().WithData(append([][]string{{"Field", "Value"}}, rows...)).Render()
 }
 
 func init() {

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/portal"
+	"github.com/pterm/pterm"
 	"github.com/spf13/cobra"
 )
 
@@ -116,9 +117,9 @@ Examples:
 			return fmt.Errorf("creating TDoc: %w", err)
 		}
 
-		fmt.Printf("✓ TDoc created\n")
-		fmt.Printf("  Contribution ID: %d\n", contribID)
-		fmt.Printf("  UID:             %s\n", uid)
+		pterm.Success.Printfln("TDoc created")
+		pterm.Info.Printfln("  Contribution ID: %d", contribID)
+		pterm.Info.Printfln("  UID:             %s", uid)
 		return nil
 	},
 }
@@ -179,7 +180,7 @@ Examples:
 			return fmt.Errorf("editing TDoc %d: %w", contribID, err)
 		}
 
-		fmt.Printf("✓ TDoc %d updated\n", contribID)
+		pterm.Success.Printfln("TDoc %d updated", contribID)
 		changed := []string{}
 		if title != "" {
 			changed = append(changed, "title")
@@ -196,7 +197,7 @@ Examples:
 		if status != "" {
 			changed = append(changed, "status")
 		}
-		fmt.Printf("  Changed: %s\n", strings.Join(changed, ", "))
+		pterm.Info.Printfln("Changed: %s", strings.Join(changed, ", "))
 		return nil
 	},
 }
@@ -251,7 +252,7 @@ Examples:
 			return fmt.Errorf("uploading file to TDoc %d: %w", contribID, err)
 		}
 
-		fmt.Printf("✓ File %q uploaded to TDoc %d\n", filename, contribID)
+		pterm.Success.Printfln("File %q uploaded to TDoc %d", filename, contribID)
 		return nil
 	},
 }
@@ -298,42 +299,45 @@ Examples:
 			return printJSON(form.RawFields)
 		}
 
+		pterm.DefaultSection.Println(fmt.Sprintf("TDoc %d", contribID))
+
 		// Display key metadata fields
-		fields := map[string]string{
-			"Contribution ID":   "hidContributionId",
-			"UID":               "hidUID",
-			"Title":             "hidTitle",
-			"Long Name":         "hidLongName",
-			"Abstract":          "hidAbstract",
-			"Source":            "hidSource",
-			"Source Type":       "hidSourceType",
-			"Status":            "hidStatusValue",
-			"Type":              "hidddlType",
-			"Committee":         "hndCommunityName",
-			"Meeting":           "hidNewMeetingDetails",
-			"Main Contact":      "hidddlMainContact",
-			"Contribution For":  "hidContributionFor",
-			"Action":            "hidAction",
-			"Edit Mode":         "hidIsanEditMode",
+		fieldLabels := []struct{ label, field string }{
+			{"Contribution ID", "hidContributionId"},
+			{"UID", "hidUID"},
+			{"Title", "hidTitle"},
+			{"Long Name", "hidLongName"},
+			{"Abstract", "hidAbstract"},
+			{"Source", "hidSource"},
+			{"Source Type", "hidSourceType"},
+			{"Status", "hidStatusValue"},
+			{"Type", "hidddlType"},
+			{"Committee", "hndCommunityName"},
+			{"Meeting", "hidNewMeetingDetails"},
+			{"Main Contact", "hidddlMainContact"},
+			{"Contribution For", "hidContributionFor"},
+			{"Action", "hidAction"},
+			{"Edit Mode", "hidIsanEditMode"},
 		}
 
-		fmt.Printf("TDoc %d\n", contribID)
-		fmt.Println(strings.Repeat("-", 50))
-		for label, field := range fields {
-			if v, ok := form.RawFields[field]; ok && v != "" && v != "0" {
-				fmt.Printf("%-20s %s\n", label+":", v)
+		rows := make([][]string, 0)
+		for _, fl := range fieldLabels {
+			if v, ok := form.RawFields[fl.field]; ok && v != "" && v != "0" {
+				rows = append(rows, []string{fl.label, v})
 			}
 		}
+		pterm.DefaultTable.WithBoxed().WithData(append([][]string{{"Field", "Value"}}, rows...)).Render()
 
 		// Show all hidden fields if --all flag
 		if all, _ := cmd.Flags().GetBool("all"); all {
-			fmt.Println()
-			fmt.Println("All fields:")
+			pterm.DefaultSection.Println("All Hidden Fields")
+			allRows := make([][]string, 0)
 			for k, v := range form.RawFields {
 				if v != "" {
-					fmt.Printf("  %-50s = %s\n", k, v)
+					allRows = append(allRows, []string{k, v})
 				}
 			}
+			pterm.DefaultTable.WithBoxed().WithData(append([][]string{{"Field", "Value"}}, allRows...)).Render()
 		}
 
 		return nil

@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/pterm/pterm"
 )
 
 // MeetingDownloader handles bulk download of meeting documents.
@@ -54,24 +56,27 @@ type DownloadResult struct {
 }
 
 // DownloadMeetingTDocs downloads all TDocs for a given meeting.
-// It first scrapes the TDoc list, then downloads each document.
+// It first scrapes the TDoc list, then downloads each document with a progress bar.
 func (d *MeetingDownloader) DownloadMeetingTDocs(tbid int, meetingID string, opts *DownloadOptions) ([]DownloadResult, error) {
 	if opts == nil {
 		opts = &DownloadOptions{}
 	}
 
 	// 1. Scrape the TDoc list for this meeting.
+	spinner := pterm.DefaultSpinner.WithRemoveWhenDone(false)
+	spinner, _ = spinner.Start(fmt.Sprintf("Scraping TDoc list for meeting %s (TBID %d)...", meetingID, tbid))
+
 	tdocs, err := d.client.Documents().ListTDocsHTTP(tbid, meetingID)
 	if err != nil {
+		spinner.Fail(fmt.Sprintf("Failed to list TDocs: %v", err))
 		return nil, fmt.Errorf("listing TDocs for meeting %s: %w", meetingID, err)
 	}
 
 	if len(tdocs) == 0 {
-		fmt.Println("No TDocs found for this meeting.")
+		spinner.Warning("No TDocs found for this meeting.")
 		return nil, nil
 	}
-
-	fmt.Printf("Found %d TDocs for meeting %s (TBID %d).\n", len(tdocs), meetingID, tbid)
+	spinner.Success(fmt.Sprintf("Found %d TDocs for meeting %s (TBID %d)", len(tdocs), meetingID, tbid))
 
 	// 2. Apply type filter.
 	if opts.FilterType != "" {
@@ -82,13 +87,13 @@ func (d *MeetingDownloader) DownloadMeetingTDocs(tbid int, meetingID string, opt
 			}
 		}
 		tdocs = filtered
-		fmt.Printf("Filtered to %d TDocs of type %q.\n", len(tdocs), opts.FilterType)
+		pterm.Info.Printfln("Filtered to %d TDocs of type %q.", len(tdocs), opts.FilterType)
 	}
 
 	// 3. Apply max docs limit.
 	if opts.MaxDocs > 0 && len(tdocs) > opts.MaxDocs {
 		tdocs = tdocs[:opts.MaxDocs]
-		fmt.Printf("Limited to %d TDocs.\n", len(tdocs))
+		pterm.Info.Printfln("Limited to %d TDocs.", len(tdocs))
 	}
 
 	// 4. Determine output directory.
@@ -101,22 +106,44 @@ func (d *MeetingDownloader) DownloadMeetingTDocs(tbid int, meetingID string, opt
 		return nil, fmt.Errorf("creating output directory %s: %w", outDir, err)
 	}
 
-	// 5. Download each document.
+	// 5. Download each document with a progress bar.
 	results := make([]DownloadResult, 0, len(tdocs))
+
+	// Count downloadable docs first.
+	downloadable := 0
+	for _, tdoc := range tdocs {
+		if tdoc.NumericID != "" {
+			downloadable++
+		}
+	}
+
+	pb, _ := pterm.DefaultProgressbar.
+		WithTotal(downloadable).
+		WithTitle("Downloading documents").
+		WithRemoveWhenDone(false).
+		Start()
+
 	for i, tdoc := range tdocs {
 		if tdoc.NumericID == "" {
-			fmt.Printf("  [%d/%d] %s — no numeric ID, skipping\n", i+1, len(tdocs), tdoc.UID)
+			pterm.Warning.Printfln("  [%d/%d] %s — no numeric ID, skipping", i+1, len(tdocs), tdoc.UID)
 			continue
 		}
 
-		fmt.Printf("  [%d/%d] Downloading %s (%s)... ", i+1, len(tdocs), tdoc.UID, tdoc.Title[:min(len(tdoc.Title), 40)])
+		// Update progress bar title with current document.
+		title := tdoc.Title
+		if len(title) > 50 {
+			title = title[:50] + "..."
+		}
+		pb.UpdateTitle(fmt.Sprintf("%s — %s", tdoc.UID, title))
+
 		data, filename, err := d.client.Documents().DownloadTDoc(tdoc.NumericID)
 		if err != nil {
-			fmt.Printf("FAILED: %v\n", err)
+			pterm.Warning.Printfln("  [%d/%d] %s: FAILED — %v", i+1, len(tdocs), tdoc.UID, err)
 			results = append(results, DownloadResult{
 				UID: tdoc.UID, NumericID: tdoc.NumericID, Title: tdoc.Title,
 				Error: err.Error(),
 			})
+			pb.Increment()
 			continue
 		}
 
@@ -126,21 +153,22 @@ func (d *MeetingDownloader) DownloadMeetingTDocs(tbid int, meetingID string, opt
 		// Avoid overwriting unless told otherwise.
 		if !opts.Overwrite {
 			if _, err := os.Stat(outPath); err == nil {
-				fmt.Printf("exists, skipping\n")
 				results = append(results, DownloadResult{
 					UID: tdoc.UID, NumericID: tdoc.NumericID, Title: tdoc.Title,
 					FilePath: outPath, FileSize: int64(len(data)), IsZIP: isZIPFile(filename),
 				})
+				pb.Increment()
 				continue
 			}
 		}
 
 		if err := os.WriteFile(outPath, data, 0644); err != nil {
-			fmt.Printf("WRITE ERROR: %v\n", err)
+			pterm.Warning.Printfln("  [%d/%d] %s: WRITE ERROR — %v", i+1, len(tdocs), tdoc.UID, err)
 			results = append(results, DownloadResult{
 				UID: tdoc.UID, NumericID: tdoc.NumericID, Title: tdoc.Title,
 				Error: err.Error(),
 			})
+			pb.Increment()
 			continue
 		}
 
@@ -148,23 +176,24 @@ func (d *MeetingDownloader) DownloadMeetingTDocs(tbid int, meetingID string, opt
 			UID: tdoc.UID, NumericID: tdoc.NumericID, Title: tdoc.Title,
 			FilePath: outPath, FileSize: int64(len(data)), IsZIP: isZIPFile(filename),
 		}
-		fmt.Printf("%d bytes\n", len(data))
 
 		// Extract ZIP files if requested.
 		if opts.ExtractZIP && isZIPFile(filename) {
-			fmt.Printf("         Extracting %s... ", filename)
 			extractDir := filepath.Join(outDir, strings.TrimSuffix(filename, ".zip"))
 			if err := ExtractZIP(outPath, extractDir); err != nil {
-				fmt.Printf("EXTRACT ERROR: %v\n", err)
+				pterm.Warning.Printfln("  %s: EXTRACT ERROR — %v", filename, err)
 				result.Error = fmt.Sprintf("extract: %v", err)
 			} else {
 				result.Extracted = extractDir
-				fmt.Printf("→ %s\n", extractDir)
 			}
 		}
 
 		results = append(results, result)
+		pb.Increment()
 	}
+
+	// Stop progress bar.
+	pb.Stop()
 
 	// Summary
 	success := 0
@@ -180,13 +209,14 @@ func (d *MeetingDownloader) DownloadMeetingTDocs(tbid int, meetingID string, opt
 			extracted++
 		}
 	}
-	fmt.Printf("\nSummary: %d downloaded, %d failed, %d ZIPs extracted\n", success, failed, extracted)
-	fmt.Printf("Output: %s\n", outDir)
+
+	pterm.Success.Printfln("Downloaded %d documents, %d failed, %d ZIPs extracted", success, failed, extracted)
+	pterm.Info.Printfln("Output: %s", outDir)
 
 	// Open the output directory if requested.
 	if opts.OpenAfter {
 		if err := OpenDir(outDir); err != nil {
-			fmt.Printf("Warning: could not open directory: %v\n", err)
+			pterm.Warning.Printfln("Could not open directory: %v", err)
 		}
 	}
 

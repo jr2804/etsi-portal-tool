@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/portal"
+	"github.com/pterm/pterm"
 	"github.com/spf13/cobra"
 )
 
@@ -102,7 +103,7 @@ Examples:
 		}
 
 		if len(results) == 0 {
-			fmt.Println("No documents downloaded.")
+			Warning("No documents downloaded.")
 			return nil
 		}
 		return nil
@@ -130,7 +131,7 @@ Examples:
 		if err := portal.ExtractZIP(zipPath, destDir); err != nil {
 			return fmt.Errorf("extracting %s: %w", zipPath, err)
 		}
-		fmt.Printf("Extracted %s → %s\n", zipPath, destDir)
+		pterm.Success.Printfln("Extracted %s → %s", zipPath, destDir)
 		return nil
 	},
 }
@@ -162,11 +163,11 @@ Examples:
 			if err := portal.OpenDir(path); err != nil {
 				return fmt.Errorf("opening directory: %w", err)
 			}
-			fmt.Printf("Opened folder: %s\n", path)
+			pterm.Success.Printfln("Opened folder: %s", path)
 		} else {
 			// Open file with system default.
 			absPath, _ := filepathAbs(path)
-			fmt.Printf("Opening: %s\n", absPath)
+			pterm.Info.Printfln("Opening: %s", absPath)
 			portal.OpenInBrowser("file:///" + strings.ReplaceAll(absPath, `\`, `/`))
 		}
 		return nil
@@ -195,9 +196,10 @@ Examples:
 			return fmt.Errorf("reading directory %s: %w", dir, err)
 		}
 
-		fmt.Printf("Contents of %s:\n", dir)
-		fmt.Printf("%-50s %10s  %s\n", "Name", "Size", "Type")
-		fmt.Println(strings.Repeat("-", 75))
+		pterm.DefaultSection.Println(fmt.Sprintf("Contents of %s", dir))
+
+		headers := []string{"Name", "Size", "Type"}
+		rows := make([][]string, 0, len(entries))
 		for _, e := range entries {
 			info, err := e.Info()
 			if err != nil {
@@ -219,8 +221,9 @@ Examples:
 			} else if strings.HasSuffix(strings.ToLower(e.Name()), ".pdf") {
 				fType = "pdf"
 			}
-			fmt.Printf("%-50s %10s  %s\n", e.Name(), size, fType)
+			rows = append(rows, []string{e.Name(), size, fType})
 		}
+		pterm.DefaultTable.WithHasHeader().WithBoxed().WithData(append([][]string{headers}, rows...)).Render()
 		return nil
 	},
 }

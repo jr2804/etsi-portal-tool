@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"text/tabwriter"
 
+	"github.com/pterm/pterm"
 	"github.com/spf13/cobra"
 )
 
@@ -73,26 +74,30 @@ Examples:
 			return printJSON(reg)
 		}
 
-		fmt.Printf("Meeting:           %s (ID %d)\n", reg.Title, reg.MeetingID)
-		fmt.Printf("Committee:         %s (TBID %d)\n", reg.TB, reg.TBID)
-		fmt.Printf("Period:            %s — %s (%s)\n",
-			reg.StartDate[:10], reg.EndDate[:10], reg.MeetingPeriod)
-		fmt.Printf("Location:          %s, %s\n", reg.Location, reg.Country)
-		fmt.Println()
-		fmt.Printf("Registered:        %v\n", reg.Registered)
-		fmt.Printf("Presence:          %d (type %d)\n",
-			derefInt(reg.PresenceStatus), derefInt(reg.UserPresenceType))
-		fmt.Printf("Allow register:    %v\n", reg.AllowedToRegister)
-		fmt.Printf("Allow deregister:  %v\n", reg.AllowedToDeregister)
-		fmt.Printf("Record presence:   %v\n", reg.RecordOwnPresenceAllowed)
-		fmt.Printf("Online provider:   %s\n", reg.OnlineMeetingProvider)
-		fmt.Println()
-		fmt.Printf("Attendees:         %d online, %d f2f\n", reg.AttendeesOnline, reg.Attendeesf2f)
-		fmt.Printf("Documents:         %d\n", reg.DocCount)
-		fmt.Printf("Check-in:          %s\n", reg.CheckInDate)
-		if reg.PersonalOnlineMeetingURL != "" {
-			fmt.Printf("Personal URL:      %s\n", reg.PersonalOnlineMeetingURL)
+		pterm.DefaultSection.Println("Registration Status")
+
+		rows := [][]string{
+			{"Meeting", fmt.Sprintf("%s (ID %d)", reg.Title, reg.MeetingID)},
+			{"Committee", fmt.Sprintf("%s (TBID %d)", reg.TB, reg.TBID)},
+			{"Period", fmt.Sprintf("%s — %s (%s)", reg.StartDate[:10], reg.EndDate[:10], reg.MeetingPeriod)},
+			{"Location", fmt.Sprintf("%s, %s", reg.Location, reg.Country)},
+			{"", ""},
+			{"Registered", fmt.Sprintf("%v", reg.Registered)},
+			{"Presence", fmt.Sprintf("%d (type %d)", derefInt(reg.PresenceStatus), derefInt(reg.UserPresenceType))},
+			{"Allow register", fmt.Sprintf("%v", reg.AllowedToRegister)},
+			{"Allow deregister", fmt.Sprintf("%v", reg.AllowedToDeregister)},
+			{"Record presence", fmt.Sprintf("%v", reg.RecordOwnPresenceAllowed)},
+			{"Online provider", reg.OnlineMeetingProvider},
+			{"", ""},
+			{"Attendees", fmt.Sprintf("%d online, %d f2f", reg.AttendeesOnline, reg.Attendeesf2f)},
+			{"Documents", fmt.Sprintf("%d", reg.DocCount)},
+			{"Check-in", reg.CheckInDate},
 		}
+		if reg.PersonalOnlineMeetingURL != "" {
+			rows = append(rows, []string{"Personal URL", reg.PersonalOnlineMeetingURL})
+		}
+
+		pterm.DefaultTable.WithBoxed().WithData(append([][]string{{"Field", "Value"}}, rows...)).Render()
 
 		return nil
 	},
@@ -137,9 +142,9 @@ Examples:
 		}
 
 		if registered {
-			fmt.Printf("✓ Successfully registered for meeting %d\n", meetingID)
+			pterm.Success.Printfln("Successfully registered for meeting %d", meetingID)
 		} else {
-			fmt.Printf("⚠ Registration returned false for meeting %d\n", meetingID)
+			pterm.Warning.Printfln("Registration returned false for meeting %d", meetingID)
 		}
 		return nil
 	},
@@ -178,7 +183,7 @@ Examples:
 			return fmt.Errorf("deregistration failed: %w", err)
 		}
 
-		fmt.Printf("✓ Successfully deregistered from meeting %d\n", meetingID)
+		pterm.Success.Printfln("Successfully deregistered from meeting %d", meetingID)
 		return nil
 	},
 }
@@ -255,9 +260,9 @@ Examples:
 		}
 
 		if loggedIn {
-			fmt.Println("✓ Authenticated")
+			pterm.Success.Println("Authenticated")
 		} else {
-			fmt.Println("✗ Not authenticated")
+			pterm.Error.Println("Not authenticated")
 		}
 		return nil
 	},
