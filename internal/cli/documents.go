@@ -24,7 +24,7 @@ var (
 
 var documentsCmd = &cobra.Command{
 	Use:     "documents",
-	Aliases: []string{"document", "doc", "tdoc"},
+	Aliases: []string{"document", "doc"},
 	Short:   "List, inspect, and download technical documents (TDocs)",
 	Long: `List, inspect, and download technical documents (TDocs).
 The 'list' subcommand scrapes the contribution portlet via plain HTTP
