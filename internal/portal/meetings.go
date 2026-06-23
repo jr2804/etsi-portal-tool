@@ -236,3 +236,134 @@ func (s *MeetingService) GetPermissions(meetingID int) ([]PermissionInfo, error)
 	}
 	return resp.Data, nil
 }
+
+// RegistrationInfo contains the full meeting registration state.
+type RegistrationInfo struct {
+	MeetingID            int    `json:"Id"`
+	Title                string `json:"Title"`
+	ShortTitle           string `json:"ShortTitle"`
+	TB                   string `json:"TB"`
+	TBID                 int    `json:"TBId"`
+	Type                 string `json:"Type"`
+	MeetingPeriod        string `json:"MeetingPeriod"`
+	Location             string `json:"Location"`
+	Country              string `json:"Country"`
+	StartDate            string `json:"StartDate"`
+	EndDate              string `json:"EndDate"`
+	AllowedToRegister    bool   `json:"AllowedToRegister"`
+	AllowedToDeregister  bool   `json:"AllowedToDeregister"`
+	Registered           bool   `json:"Registered"`
+	PresenceStatus       *int   `json:"PresenceStatus"`
+	UserPresenceType     *int   `json:"UserPresenceType"`
+	RecordOwnPresenceAllowed bool `json:"RecordOwnPresenceAllowed"`
+	OnlineMeetingURL     string `json:"OnlineMeetingURL"`
+	PersonalOnlineMeetingURL string `json:"PersonalOnlineMeetingURL,omitempty"`
+	OnlineMeetingProvider string `json:"OnlineMeetingProvider"`
+	RegistrationStartDate string `json:"RegistrationStartDate"`
+	ContributionAllowed  bool   `json:"ContributionAllowed"`
+	DocCount             int    `json:"DocCount"`
+	AttendeesOnline      int    `json:"AttendeesOnline"`
+	Attendeesf2f         int    `json:"Attendeesf2f"`
+	CheckInDate          string `json:"CheckInDate"`
+	Status               string `json:"Status"`
+}
+
+// getRegistrationResponse wraps the GetRegistration endpoint response.
+type getRegistrationResponse struct {
+	Meeting RegistrationInfo `json:"Meeting"`
+}
+
+// GetRegistration retrieves the full registration info for a meeting.
+func (s *MeetingService) GetRegistration(meetingID int) (*RegistrationInfo, error) {
+	url := s.client.authURL(meetingsAPIPath + "/GetRegistration")
+	payload := map[string]int{"meetingId": meetingID}
+
+	body, err := s.client.doPostJSON(url, payload)
+	if err != nil {
+		return nil, fmt.Errorf("get registration for meeting %d: %w", meetingID, err)
+	}
+
+	var resp getRegistrationResponse
+	if err := json.Unmarshal(body, &resp); err != nil {
+		return nil, fmt.Errorf("parsing registration response: %w", err)
+	}
+	return &resp.Meeting, nil
+}
+
+// RegisterForMeeting attempts to register for a meeting via GoToWebinar integration.
+// Returns a personal online meeting URL if the webinar has one.
+func (s *MeetingService) RegisterForMeeting(meetingID int) (string, error) {
+	url := s.client.authURL(meetingsAPIPath + "/RegisterUserToGTW")
+	payload := map[string]int{"meetingId": meetingID}
+
+	body, err := s.client.doPostJSON(url, payload)
+	if err != nil {
+		return "", fmt.Errorf("register for meeting %d: %w", meetingID, err)
+	}
+
+	// Response is a string (the personal meeting URL), wrapped.
+	var raw string
+	if err := json.Unmarshal(body, &raw); err != nil {
+		return "", fmt.Errorf("parsing registration response: %w", err)
+	}
+	return raw, nil
+}
+
+// UnregisterFromMeeting deregisters from a meeting.
+// meetingUserPresenceIDs lists which presence records to deregister.
+// For simple deregistration, pass an empty slice.
+func (s *MeetingService) UnregisterFromMeeting(meetingID int, presenceIDs []int) error {
+	ids := ""
+	for i, id := range presenceIDs {
+		if i > 0 {
+			ids += ","
+		}
+		ids += fmt.Sprintf("%d", id)
+	}
+
+	url := fmt.Sprintf("%s?MtgId=%d&token=&meetingUserPresenceIds=%s",
+		s.client.authURL(meetingsAPIPath+"/Deregister"), meetingID, ids)
+	_, err := s.client.doGet(url)
+	if err != nil {
+		return fmt.Errorf("deregister from meeting %d: %w", meetingID, err)
+	}
+	return nil
+}
+
+// GetPersonData returns the logged-in user's person data.
+type PersonData struct {
+	PersonID  int    `json:"PersonID"`
+	Email     string `json:"Email"`
+	Firstname string `json:"Firstname"`
+	Lastname  string `json:"Lastname"`
+	Title     string `json:"Title"`
+	OrgaName  string `json:"OrgaName"`
+	OrgaID    int    `json:"OrgaId"`
+	Username  string `json:"Username"`
+}
+
+// GetPersonData retrieves the current user's person data.
+func (s *MeetingService) GetPersonData() (*PersonData, error) {
+	url := s.client.authURL(meetingsAPIPath + "/GetPersonData")
+
+	body, err := s.client.doPostJSON(url, map[string]interface{}{})
+	if err != nil {
+		return nil, fmt.Errorf("get person data: %w", err)
+	}
+
+	var data PersonData
+	if err := json.Unmarshal(body, &data); err != nil {
+		return nil, fmt.Errorf("parsing person data: %w", err)
+	}
+	return &data, nil
+}
+
+// IsLoggedIn checks whether the current session is authenticated.
+// Delegates to auth.Client.VerifySession for reliable checking.
+func (s *MeetingService) IsLoggedIn() (bool, error) {
+	err := s.client.VerifySession()
+	if err != nil {
+		return false, nil // session not active — not an error in IsLoggedIn semantics
+	}
+	return true, nil
+}

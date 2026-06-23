@@ -1,0 +1,306 @@
+// Package cli — meeting registration and participation commands.
+package cli
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"strconv"
+	"text/tabwriter"
+
+	"forge.etsi.org/reimes/etsi-portal-tool/internal/portal"
+	"github.com/spf13/cobra"
+)
+
+// useJSON enables JSON output for applicable commands.
+var useJSON bool
+
+// meetingRegCmd is the parent for registration subcommands.
+var meetingRegCmd = &cobra.Command{
+	Use:   "register",
+	Short: "Meeting registration and participation management",
+	Long: `Manage meeting registration, deregistration, and presence recording.
+
+Uses the Meetings.svc REST API for registration operations:
+
+  - status — check your registration status for a meeting
+  - signup — register for a meeting (GoToWebinar integration)
+  - cancel — deregister from a meeting
+  - person — show your person data
+
+NOTE: Registration availability depends on the meeting and your delegate
+status. Not all meetings allow self-registration via this tool.
+`,
+	RunE: func(cmd *cobra.Command, args []string) error {
+		return cmd.Help()
+	},
+}
+
+var meetingRegStatusCmd = &cobra.Command{
+	Use:   "status [meeting-id]",
+	Short: "Show your registration status for a meeting",
+	Long: `Show detailed registration status for a meeting.
+
+Displays whether you're registered, allowed to register/deregister,
+presence status, and meeting details.
+
+Examples:
+
+  etsi-portal-tool register status 82821
+  etsi-portal-tool register status 82821 --json
+`,
+	Args: cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		meetingID, err := strconv.Atoi(args[0])
+		if err != nil {
+			return fmt.Errorf("meeting ID must be a number, got %q", args[0])
+		}
+
+		pc, err := newPortalClient()
+		if err != nil {
+			return fmt.Errorf("creating portal client: %w", err)
+		}
+		defer pc.Close()
+
+		if err := ensureSession(pc); err != nil {
+			return err
+		}
+
+		reg, err := pc.Meetings().GetRegistration(meetingID)
+		if err != nil {
+			return fmt.Errorf("getting registration: %w", err)
+		}
+
+		if useJSON {
+			return printJSON(reg)
+		}
+
+		fmt.Printf("Meeting:           %s (ID %d)\n", reg.Title, reg.MeetingID)
+		fmt.Printf("Committee:         %s (TBID %d)\n", reg.TB, reg.TBID)
+		fmt.Printf("Period:            %s — %s (%s)\n",
+			reg.StartDate[:10], reg.EndDate[:10], reg.MeetingPeriod)
+		fmt.Printf("Location:          %s, %s\n", reg.Location, reg.Country)
+		fmt.Println()
+		fmt.Printf("Registered:        %v\n", reg.Registered)
+		fmt.Printf("Presence:          %d (type %d)\n",
+			derefInt(reg.PresenceStatus), derefInt(reg.UserPresenceType))
+		fmt.Printf("Allow register:    %v\n", reg.AllowedToRegister)
+		fmt.Printf("Allow deregister:  %v\n", reg.AllowedToDeregister)
+		fmt.Printf("Record presence:   %v\n", reg.RecordOwnPresenceAllowed)
+		fmt.Printf("Online provider:   %s\n", reg.OnlineMeetingProvider)
+		fmt.Println()
+		fmt.Printf("Attendees:         %d online, %d f2f\n", reg.AttendeesOnline, reg.Attendeesf2f)
+		fmt.Printf("Documents:         %d\n", reg.DocCount)
+		fmt.Printf("Check-in:          %s\n", reg.CheckInDate)
+		if reg.PersonalOnlineMeetingURL != "" {
+			fmt.Printf("Personal URL:      %s\n", reg.PersonalOnlineMeetingURL)
+		}
+
+		return nil
+	},
+}
+
+var meetingSignupCmd = &cobra.Command{
+	Use:   "signup [meeting-id]",
+	Short: "Register for a meeting (GoToWebinar)",
+	Long: `Register for a meeting's GoToWebinar/online component.
+
+This accepts the GoToWebinar invitation for the meeting. If successful,
+it returns your personal online meeting URL.
+
+NOTE: Only works for meetings where AllowedToRegister is true (registration
+period open). Many meetings have registration managed by the committee,
+in which case this will return an appropriate error.
+
+Examples:
+
+  etsi-portal-tool register signup 82821
+`,
+	Args: cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		meetingID, err := strconv.Atoi(args[0])
+		if err != nil {
+			return fmt.Errorf("meeting ID must be a number, got %q", args[0])
+		}
+
+		pc, err := newPortalClient()
+		if err != nil {
+			return fmt.Errorf("creating portal client: %w", err)
+		}
+		defer pc.Close()
+
+		if err := ensureSession(pc); err != nil {
+			return err
+		}
+
+		url, err := pc.Meetings().RegisterForMeeting(meetingID)
+		if err != nil {
+			return fmt.Errorf("registration failed: %w", err)
+		}
+
+		fmt.Printf("✓ Successfully registered for meeting %d\n", meetingID)
+		if url != "" {
+			fmt.Printf("Personal meeting URL: %s\n", url)
+			_ = portal.OpenInBrowser(url)
+		}
+		return nil
+	},
+}
+
+var meetingCancelCmd = &cobra.Command{
+	Use:   "cancel [meeting-id]",
+	Short: "Deregister from a meeting",
+	Long: `Cancel your registration for a meeting.
+
+Deregisters from the meeting. Note: this only works for meetings where
+AllowedToDeregister is true.
+
+Examples:
+
+  etsi-portal-tool register cancel 82821
+`,
+	Args: cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		meetingID, err := strconv.Atoi(args[0])
+		if err != nil {
+			return fmt.Errorf("meeting ID must be a number, got %q", args[0])
+		}
+
+		pc, err := newPortalClient()
+		if err != nil {
+			return fmt.Errorf("creating portal client: %w", err)
+		}
+		defer pc.Close()
+
+		if err := ensureSession(pc); err != nil {
+			return err
+		}
+
+		if err := pc.Meetings().UnregisterFromMeeting(meetingID, nil); err != nil {
+			return fmt.Errorf("deregistration failed: %w", err)
+		}
+
+		fmt.Printf("✓ Successfully deregistered from meeting %d\n", meetingID)
+		return nil
+	},
+}
+
+var meetingPersonCmd = &cobra.Command{
+	Use:   "person",
+	Short: "Show your person data from the portal",
+	Long: `Display your ETSI portal person profile (name, organisation, email).
+
+Examples:
+
+  etsi-portal-tool register person
+  etsi-portal-tool register person --json
+`,
+	Args: cobra.NoArgs,
+	RunE: func(cmd *cobra.Command, args []string) error {
+		pc, err := newPortalClient()
+		if err != nil {
+			return fmt.Errorf("creating portal client: %w", err)
+		}
+		defer pc.Close()
+
+		if err := ensureSession(pc); err != nil {
+			return err
+		}
+
+		data, err := pc.Meetings().GetPersonData()
+		if err != nil {
+			return fmt.Errorf("getting person data: %w", err)
+		}
+
+		if useJSON {
+			return printJSON(data)
+		}
+
+		w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
+		fmt.Fprintf(w, "Person ID:\t%d\n", data.PersonID)
+		fmt.Fprintf(w, "Name:\t%s %s\n", data.Firstname, data.Lastname)
+		fmt.Fprintf(w, "Title:\t%s\n", data.Title)
+		fmt.Fprintf(w, "Email:\t%s\n", data.Email)
+		fmt.Fprintf(w, "Org:\t%s (ID %d)\n", data.OrgaName, data.OrgaID)
+		fmt.Fprintf(w, "Username:\t%s\n", data.Username)
+		w.Flush()
+
+		return nil
+	},
+}
+
+var meetingWhoamiCmd = &cobra.Command{
+	Use:   "whoami",
+	Short: "Check if session is authenticated",
+	Long: `Check if the current session is authenticated against the portal.
+Returns true/false and the session status.
+
+Examples:
+
+  etsi-portal-tool register whoami
+`,
+	Args: cobra.NoArgs,
+	RunE: func(cmd *cobra.Command, args []string) error {
+		pc, err := newPortalClient()
+		if err != nil {
+			return fmt.Errorf("creating portal client: %w", err)
+		}
+		defer pc.Close()
+
+		if err := ensureSession(pc); err != nil {
+			return err
+		}
+
+		loggedIn, err := pc.Meetings().IsLoggedIn()
+		if err != nil {
+			return fmt.Errorf("checking auth: %w", err)
+		}
+
+		if loggedIn {
+			fmt.Println("✓ Authenticated")
+		} else {
+			fmt.Println("✗ Not authenticated")
+		}
+		return nil
+	},
+}
+
+func init() {
+	// register status
+	meetingRegStatusCmd.Flags().BoolVarP(&useJSON, "json", "j", false, "Output JSON")
+	meetingRegCmd.AddCommand(meetingRegStatusCmd)
+
+	// register signup
+	meetingRegCmd.AddCommand(meetingSignupCmd)
+
+	// register cancel
+	meetingRegCmd.AddCommand(meetingCancelCmd)
+
+	// register person
+	meetingPersonCmd.Flags().BoolVarP(&useJSON, "json", "j", false, "Output JSON")
+	meetingRegCmd.AddCommand(meetingPersonCmd)
+
+	// register whoami
+	meetingRegCmd.AddCommand(meetingWhoamiCmd)
+
+	// Add as root command
+	RootCmd.AddCommand(meetingRegCmd)
+}
+
+// derefInt returns 0 if the pointer is nil, or the value.
+func derefInt(p *int) int {
+	if p == nil {
+		return 0
+	}
+	return *p
+}
+
+// printJSON prints data as JSON.
+func printJSON(v interface{}) error {
+	data, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return fmt.Errorf("JSON marshal: %w", err)
+	}
+	fmt.Println(string(data))
+	return nil
+}
