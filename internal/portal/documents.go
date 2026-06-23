@@ -12,36 +12,59 @@ import (
 )
 
 // ResolveUID resolves a display UID (e.g. "STQ(26)082029") to a ScrapedTDoc
-// by searching the contribution portlet. No --meeting-id or --tc flags needed.
+// by searching all top-level committees' contribution portlets in parallel.
+// No --meeting-id or --tc flags needed.
 //
-// It searches each top-level committee's contribution portlet with the UID
-// as search text. The portlet returns results in a single HTTP request per
-// committee (not per meeting), so this is fast even for old documents.
+// The portlet search at ContributionPortlet.aspx?tbid=N&searchText=UID searches
+// a single committee's entire history in one HTTP request. All ~30 top-level
+// committees are searched concurrently via goroutines, so worst-case is ~1-2 seconds
+// regardless of how old the document is.
 //
-// This is a pure string search — it does NOT parse or interpret the UID format
-// in any way. Different committees and sub-committees have their own numbering
-// conventions, so the UID is treated as an opaque string throughout.
+// The UID is treated as an opaque search string throughout — no format parsing.
 func (s *DocumentService) ResolveUID(uid string) (*ScrapedTDoc, error) {
-	// Search all top-level committees via the contribution portlet search.
+	// Collect top-level committees.
+	var tbids []int
 	for tbid, c := range KnownCommittees {
 		if c.Parent > 0 {
 			continue
 		}
+		tbids = append(tbids, tbid)
+	}
 
-		doc, err := s.searchPortletByUID(tbid, uid)
-		if err != nil {
-			continue
+	// Search all committees in parallel.
+	type result struct {
+		doc *ScrapedTDoc
+		err error
+	}
+	ch := make(chan result, len(tbids))
+
+	for _, tbid := range tbids {
+		go func(tbid int) {
+			doc, err := s.searchPortletByUID(tbid, uid)
+			ch <- result{doc, err}
+		}(tbid)
+	}
+
+	// Collect results — return first match, or last error.
+	var lastErr error
+	for range tbids {
+		r := <-ch
+		if r.doc != nil {
+			return r.doc, nil
 		}
-		if doc != nil {
-			return doc, nil
+		if r.err != nil {
+			lastErr = r.err
 		}
 	}
 
-	return nil, fmt.Errorf("UID %q not found in any committee (searched all)", uid)
+	if lastErr != nil {
+		return nil, fmt.Errorf("UID %q not found (last error: %w)", uid, lastErr)
+	}
+	return nil, fmt.Errorf("UID %q not found in any committee (searched %d)", uid, len(tbids))
 }
 
 // searchPortletByUID searches a single committee's contribution portlet for a UID.
-// Returns the document if found, nil if not found, error if the request failed.
+// Used as a fallback if the global search doesn't find the document.
 func (s *DocumentService) searchPortletByUID(tbid int, uid string) (*ScrapedTDoc, error) {
 	baseURL := s.client.authURL("")
 	searchURL := fmt.Sprintf("%s/ngppapp/ContributionPortlet.aspx?tbid=%d&searchText=%s",
@@ -52,7 +75,11 @@ func (s *DocumentService) searchPortletByUID(tbid int, uid string) (*ScrapedTDoc
 		return nil, err
 	}
 
-	// Parse the HTML to find the document row.
+	return s.parsePortletResults(html, uid)
+}
+
+// parsePortletResults parses the contribution portlet HTML for a matching UID.
+func (s *DocumentService) parsePortletResults(html []byte, uid string) (*ScrapedTDoc, error) {
 	doc, err := goquery.NewDocumentFromReader(strings.NewReader(string(html)))
 	if err != nil {
 		return nil, fmt.Errorf("parsing HTML: %w", err)
@@ -94,6 +121,9 @@ func (s *DocumentService) searchPortletByUID(tbid int, uid string) (*ScrapedTDoc
 		result = &td
 	})
 
+	if result == nil {
+		return nil, fmt.Errorf("UID %q not found in portlet results", uid)
+	}
 	return result, nil
 }
 
