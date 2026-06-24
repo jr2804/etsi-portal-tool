@@ -3,13 +3,15 @@
     "short_name": "ETSI Tool",
     "description": "Local web GUI for the ETSI portal — meetings, technical documents, and committees.",
     "id": "/",
-    "start_url": "/",
+    "start_url": "/login",
     "scope": "/",
     "display": "standalone",
+    "display_override": ["standalone", "browser"],
     "orientation": "any",
     "theme_color": "#003B71",
     "background_color": "#FFFFFF",
     "lang": "en",
+    "prefer_related_applications": false,
     "categories": ["productivity", "business"],
     "icons": [
         {

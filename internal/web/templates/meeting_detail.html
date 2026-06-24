@@ -22,6 +22,99 @@
 </dl>
 
 <section>
+    <h3>Registration</h3>
+    {{ if .RegistrationErr -}}
+    <article class="warning">Could not load registration details: {{ .RegistrationErr }}</article>
+    {{- else if .Registration -}}
+    <p>
+        {{ if .Registration.Registered -}}
+        You are registered for this meeting.
+        {{ else }}
+        You are not registered for this meeting.
+        {{ end }}
+        Provider: {{ .Registration.OnlineMeetingProvider }}.
+    </p>
+    <div class="action-row">
+        {{ if .Registration.AllowedToRegister }}
+        <form method="post" action="/meetings/{{ .Meeting.ID }}/register" class="inline-form">
+            {{ .CSRFField }}
+            <input type="hidden" name="tbid" value="{{ .Meeting.TBID }}">
+            <button type="submit">Register</button>
+        </form>
+        {{ end }}
+        {{ if .Registration.AllowedToDeregister }}
+        <form method="post" action="/meetings/{{ .Meeting.ID }}/unregister" class="inline-form">
+            {{ .CSRFField }}
+            <input type="hidden" name="tbid" value="{{ .Meeting.TBID }}">
+            <button type="submit" class="contrast outline">Deregister</button>
+        </form>
+        {{ end }}
+    </div>
+    {{- else -}}
+    <article class="warning">Registration details are not available for this meeting.</article>
+    {{- end }}
+</section>
+
+<section>
+    <h3>Create TDoc</h3>
+    <form method="post" action="/meetings/{{ .Meeting.ID }}/tdocs/create">
+        {{ .CSRFField }}
+        <input type="hidden" name="tbid" value="{{ .Meeting.TBID }}">
+        <div class="grid">
+            <label>
+                Type
+                <select name="type">
+                    <option value="1">Meeting Agenda</option>
+                    <option value="2">Meeting Report</option>
+                    <option value="4">Change Request</option>
+                    <option value="5">Liaison Statement IN</option>
+                    <option value="6">Liaison Statement OUT</option>
+                    <option value="7">New Draft</option>
+                    <option value="8">New WI Proposal / Description</option>
+                    <option value="9" selected>Other Contribution</option>
+                    <option value="10">Board Contribution</option>
+                </select>
+            </label>
+            <label>
+                Contribution for
+                <select name="contribution_for">
+                    <option value="rbForDecision">Decision</option>
+                    <option value="rbForDiscussion" selected>Discussion</option>
+                    <option value="rbForInformation">Information</option>
+                </select>
+            </label>
+        </div>
+        <label>
+            Title
+            <input type="text" name="title" required autocomplete="off">
+        </label>
+        <label>
+            Long file name
+            <input type="text" name="long_name" value="{{ .CreateDefaults.Source }}" autocomplete="off">
+        </label>
+        <div class="grid">
+            <label>
+                Source organisation
+                <input type="text" name="source" value="{{ .CreateDefaults.Source }}" autocomplete="organization">
+            </label>
+            <label>
+                Source type
+                <input type="text" name="source_type" value="{{ .CreateDefaults.SourceType }}" autocomplete="off">
+            </label>
+        </div>
+        <label>
+            Main contact
+            <input type="text" name="main_contact" value="{{ .CreateDefaults.MainContact }}" autocomplete="name">
+        </label>
+        <label>
+            Abstract
+            <textarea name="abstract"></textarea>
+        </label>
+        <button type="submit">Create TDoc</button>
+    </form>
+</section>
+
+<section>
     <h3>Technical Documents ({{ len .TDocs }})</h3>
     {{ if .TDocsError -}}
     <article class="warning">
@@ -45,6 +138,9 @@
                     <td>{{ .Title }}</td>
                     <td><small>{{ .Source }}</small></td>
                     <td class="num">
+                        {{ if .NumericID -}}
+                        <a href="/tdocs/{{ .NumericID }}?meeting={{ $.Meeting.ID }}&tbid={{ $.Meeting.TBID }}" class="secondary outline" role="button">Manage</a>
+                        {{ end }}
                         <a href="/download/{{ .UID }}" class="secondary outline" role="button">Download</a>
                     </td>
                 </tr>

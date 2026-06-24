@@ -8,9 +8,10 @@
 //
 // Cache name is versioned so a deploy invalidates old assets on activate.
 
-const CACHE_VERSION = 'etsi-portal-tool-v1';
+const CACHE_VERSION = 'etsi-portal-tool-v2';
 const APP_SHELL = [
-    '/',
+    '/login',
+    '/about',
     '/offline',
     '/manifest.webmanifest',
     '/static/app.css',

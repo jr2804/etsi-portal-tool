@@ -55,8 +55,9 @@ cmd/etsi-portal-tool
 - **No third-party CDNs at runtime.** PicoCSS and HTMX are vendored under
   `static/vendor/`. CSP `default-src 'self'` enforces this.
 - **No vault knowledge in this package.** The CLI layer opens the vault and
-  injects a `web.LoginFunc` via `Server.SetLoginFunc()`. This keeps `web`
-  free of crypto / passphrase prompts and makes it trivially mockable in
+  injects a `web.LoginFunc` via `Server.SetLoginFunc()` plus a
+  `web.VaultCallbacks` bundle via `Server.SetVaultCallbacks()`. This keeps
+  `web` free of crypto / passphrase prompts and makes it trivially mockable in
   tests.
 
 ## Bind-address policy
@@ -123,7 +124,4 @@ The script is idempotent and overwrites existing PNGs.
 
 ## Pending work (tracked in beads)
 
-- `etsi-w6x` (M4.3) — vault management UI
-- `etsi-apu` (M4.4) — write ops UI (registration, TDoc reservation, upload, revision)
-- `etsi-rpr` (M4.5) — PWA polish: install prompt UX, deeper offline support, Lighthouse ≥ 90 audit pass
 - `etsi-90y` (M6 backlog) — native Android app (Kotlin) consuming the M4 server's HTTP API, or Bubblewrap/TWA wrap of the PWA into an `.aab` for Play Store distribution

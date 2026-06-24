@@ -16,8 +16,8 @@ committee. Built in Go: one static binary, no runtime dependencies.
 | Meetings | `list` (with date filters, limit, recursive), `get` | ✅ Done |
 | Documents | `list` (with type/search/pagination), `get`, `download`, `url` | ✅ Done |
 | Committees | `tc list`, `tc get`, `tc resolve` | ✅ Done |
-| Write ops | reservation, upload, registration | 🚧 M3 |
-| Web GUI | Chi + html/template + HTMX, PWA | 🚧 M4 (MVP shipped: `serve`) |
+| Write ops | registration, TDoc create/edit/upload | ✅ Done |
+| Web GUI | Chi + html/template + HTMX, PWA | ✅ Done |
 | Publishing | releases, docs, CI | ✅ M5 |
 
 ## Quick start
@@ -147,7 +147,7 @@ etsi-portal-tool documents download "STQ(26)082030" -m 82821 -t stq
   serve       Run the local web GUI (M4) — PWA-installable on Android/iOS
 ```
 
-### Web GUI (M4 MVP)
+### Web GUI (M4)
 
 Run the local web UI on loopback:
 
@@ -172,12 +172,12 @@ launcher icon and runs in standalone mode.
 etsi-portal-tool/
 ├── cmd/etsi-portal-tool/       # main entry point
 ├── internal/
-│   ├── auth/             html/template + HTMX, PWA for Android/iOS | 🚧 MVP shipped (`serve` command, read-only views, install-ready PWA)fy
+│   ├── auth/                   # EOL login, cookie import, session verify
 │   ├── cli/                    # Cobra commands
-│   ├── portal/                 # meeting/document scraping (plain HTTP)
+│   ├── portal/                 # portal API + HTML scraping (read + write ops)
 │   ├── session/                # persistent cookie storage
 │   ├── vault/                  # Argon2id + AES-256-GCM credential vault
-│   └── web/                     # Chi + html/template + HTMX server (M4 MVP)
+│   └── web/                    # Chi + html/template + HTMX server (PWA)
 ├── scripts/                    # Camoufox login bridge, RE probes
 ├── .beads/                     # beads issue tracker DB
 ├── go.mod / go.sum
@@ -191,8 +191,8 @@ etsi-portal-tool/
 | **M0** | Project scaffold + auth PoC | ✅ Closed |
 | **M1** | Encrypted credential vault (init/set/get/list/rm/passwd, Argon2id+AES-256-GCM) | ✅ Closed |
 | **M2** | Read operations: meeting list/detail, TDoc list/metadata/download | ✅ Closed |
-| **M3** | Write operations: meeting registration, TDoc reservation, upload, revision | 🚧 Up next |
-| **M4** | Web GUI: Chi + templ + HTMX, PWA for Android/iOS | 📋 Planned |
+| **M3** | Write operations: meeting registration, TDoc create/edit/upload | ✅ Closed |
+| **M4** | Web GUI: Chi + html/template + HTMX, PWA for Android/iOS | ✅ Closed |
 | **M5** | Publish to forge.etsi.org, release binaries, documentation | ✅ Closed |
 
 See `bd list` for the full breakdown.
