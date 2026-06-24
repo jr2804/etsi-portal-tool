@@ -28,6 +28,8 @@
                 <li><strong><a href="/" class="brand">ETSI Portal</a></strong></li>
             </ul>
             <ul class="nav-links">
+                <li><button id="install-app" class="secondary outline" type="button" hidden>Install app</button></li>
+                <li><a href="/vault">Vault</a></li>
                 <li><a href="/tc">Committees</a></li>
                 <li><a href="/meetings">Meetings</a></li>
                 {{ if .User -}}
@@ -58,6 +60,9 @@
     </main>
 
     <nav class="bottom-nav" aria-label="Primary mobile navigation">
+        <a href="/vault" {{ if eq .Active "vault" }}aria-current="page"{{ end }}>
+            <span aria-hidden="true">🔐</span><span>Vault</span>
+        </a>
         <a href="/tc" {{ if eq .Active "tc" }}aria-current="page"{{ end }}>
             <span aria-hidden="true">📋</span><span>TC</span>
         </a>

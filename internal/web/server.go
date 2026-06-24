@@ -64,6 +64,7 @@ type Server struct {
 	opts          Options
 	log           *slog.Logger
 	loginFn       LoginFunc // injected by SetLoginFunc; may be nil
+	vaultFns      VaultCallbacks
 	preAuthedUser string    // set by SetPreAuthenticated when boot-time auth succeeded
 }
 
@@ -190,11 +191,21 @@ func (s *Server) Handler() http.Handler {
 		// Authenticated read views.
 		r.Group(func(r chi.Router) {
 			r.Use(s.requireAuth)
+			r.Get("/vault", s.handleVaultGet)
+			r.Post("/vault/save", s.handleVaultSave)
+			r.Post("/vault/delete", s.handleVaultDelete)
+			r.Post("/vault/passphrase", s.handleVaultPassphrase)
 			r.Get("/tc", s.handleTCList)
 			r.Get("/tc/partials/list", s.handleTCListPartial)
 			r.Get("/meetings", s.handleMeetingsList)
 			r.Get("/meetings/partials/list", s.handleMeetingsListPartial)
 			r.Get("/meetings/{id}", s.handleMeetingDetail)
+			r.Post("/meetings/{id}/register", s.handleMeetingRegister)
+			r.Post("/meetings/{id}/unregister", s.handleMeetingUnregister)
+			r.Post("/meetings/{id}/tdocs/create", s.handleTDocCreate)
+			r.Get("/tdocs/{id}", s.handleTDocManageGet)
+			r.Post("/tdocs/{id}/edit", s.handleTDocEdit)
+			r.Post("/tdocs/{id}/upload", s.handleTDocUpload)
 			r.Get("/download/{uid}", s.handleDownload)
 		})
 	})

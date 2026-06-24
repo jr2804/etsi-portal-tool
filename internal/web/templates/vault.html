@@ -1,0 +1,94 @@
+{{ define "content" -}}
+<hgroup>
+    <h2>Vault</h2>
+    <p>Manage encrypted credential entries stored in <code>~/.etsi-portal-tool/vault.enc</code>.</p>
+</hgroup>
+
+<article class="warning">
+    <header>Requirements</header>
+    <p>
+        The web UI uses the same vault backend as the CLI. Mutating actions require
+        <code>ETSI_VAULT_PASSPHRASE</code> to be set in the server environment so the
+        vault can be reopened for each write.
+    </p>
+</article>
+
+<div class="grid vault-layout">
+    <section>
+        <h3>Stored services</h3>
+        {{ if .Entries -}}
+        <figure>
+            <table role="grid">
+                <thead>
+                    <tr>
+                        <th scope="col">Service</th>
+                        <th scope="col">Username</th>
+                        <th scope="col" class="num">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{ range .Entries -}}
+                    <tr>
+                        <td><strong>{{ .Service }}</strong></td>
+                        <td>{{ .Username }}</td>
+                        <td class="num">
+                            <a href="/vault?service={{ .Service }}" class="secondary outline" role="button">Edit</a>
+                            <form method="post" action="/vault/delete" class="inline-form">
+                                {{ $.CSRFField }}
+                                <input type="hidden" name="service" value="{{ .Service }}">
+                                <button type="submit" class="contrast outline">Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {{- end }}
+                </tbody>
+            </table>
+        </figure>
+        {{- else -}}
+        <article>No services are currently stored in the vault.</article>
+        {{- end }}
+    </section>
+
+    <section>
+        <h3>{{ if .Editing }}Edit{{ else }}Add{{ end }} service</h3>
+        <form method="post" action="/vault/save">
+            {{ .CSRFField }}
+            <label>
+                Service
+                <input type="text" name="service" value="{{ .Selected.Service }}" {{ if .Editing }}readonly{{ end }} required autocomplete="off">
+            </label>
+            <label>
+                Username
+                <input type="text" name="username" value="{{ .Selected.Username }}" required autocomplete="off">
+            </label>
+            <label>
+                Password
+                <input type="password" name="password" value="" autocomplete="new-password">
+                <small>{{ if .Editing }}Leave blank to keep the stored password unchanged.{{ else }}Required for new services.{{ end }}</small>
+            </label>
+            <div class="grid">
+                <button type="submit">Save</button>
+                {{ if .Editing }}<a href="/vault" role="button" class="secondary outline">Clear selection</a>{{ end }}
+            </div>
+        </form>
+    </section>
+</div>
+
+<section>
+    <h3>Change vault passphrase</h3>
+    <form method="post" action="/vault/passphrase">
+        {{ .CSRFField }}
+        <div class="grid">
+            <label>
+                New passphrase
+                <input type="password" name="new_passphrase" required autocomplete="new-password">
+            </label>
+            <label>
+                Confirm passphrase
+                <input type="password" name="confirm_passphrase" required autocomplete="new-password">
+            </label>
+        </div>
+        <button type="submit">Update passphrase</button>
+    </form>
+</section>
+{{- end }}

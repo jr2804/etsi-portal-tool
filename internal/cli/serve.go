@@ -70,6 +70,7 @@ Security:
 
 		// Wire the vault-backed login callback (used by POST /login).
 		srv.SetLoginFunc(buildWebLoginFunc(pc))
+		srv.SetVaultCallbacks(buildVaultCallbacks())
 
 		// Optionally promote a pre-existing portal session to web-authenticated.
 		if !serveNoAutoLogin {
@@ -106,6 +107,84 @@ Security:
 			return err
 		}
 	},
+}
+
+// buildVaultCallbacks returns the callback bundle used by the /vault web UI.
+// Each operation re-opens the vault using ETSI_VAULT_PASSPHRASE so the web
+// package never needs direct knowledge of the vault implementation.
+func buildVaultCallbacks() web.VaultCallbacks {
+	openVault := func() (*vault.Vault, error) {
+		configDir, err := vault.ConfigDir()
+		if err != nil {
+			return nil, fmt.Errorf("finding config dir: %w", err)
+		}
+		v, err := vault.Open(configDir)
+		if err != nil {
+			return nil, fmt.Errorf("opening vault: %w", err)
+		}
+		if err := v.Open(); err != nil {
+			return nil, fmt.Errorf("unlocking vault (set ETSI_VAULT_PASSPHRASE): %w", err)
+		}
+		return v, nil
+	}
+
+	return web.VaultCallbacks{
+		List: func() ([]web.VaultEntry, error) {
+			v, err := openVault()
+			if err != nil {
+				return nil, err
+			}
+			services, err := v.List()
+			if err != nil {
+				return nil, err
+			}
+			entries := make([]web.VaultEntry, 0, len(services))
+			for _, service := range services {
+				entry, err := v.Get(service)
+				if err != nil {
+					return nil, err
+				}
+				entries = append(entries, web.VaultEntry{
+					Service:  service,
+					Username: entry.Username,
+					Password: entry.Password,
+				})
+			}
+			return entries, nil
+		},
+		Get: func(service string) (web.VaultEntry, error) {
+			v, err := openVault()
+			if err != nil {
+				return web.VaultEntry{}, err
+			}
+			entry, err := v.Get(service)
+			if err != nil {
+				return web.VaultEntry{}, err
+			}
+			return web.VaultEntry{Service: service, Username: entry.Username, Password: entry.Password}, nil
+		},
+		Upsert: func(service, username, password string) error {
+			v, err := openVault()
+			if err != nil {
+				return err
+			}
+			return v.Set(service, username, password)
+		},
+		Delete: func(service string) error {
+			v, err := openVault()
+			if err != nil {
+				return err
+			}
+			return v.Delete(service)
+		},
+		ChangePassphrase: func(newPassphrase string) error {
+			v, err := openVault()
+			if err != nil {
+				return err
+			}
+			return v.ChangePassphrase(newPassphrase)
+		},
+	}
 }
 
 // buildWebLoginFunc returns the callback the web package uses for POST /login.

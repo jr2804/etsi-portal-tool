@@ -1,0 +1,70 @@
+{{ define "content" -}}
+<nav aria-label="breadcrumb">
+    <ul>
+        <li><a href="/meetings">Meetings</a></li>
+        {{ if .MeetingID }}<li><a href="/meetings/{{ .MeetingID }}?tbid={{ .TBID }}">Meeting</a></li>{{ end }}
+        <li>TDoc {{ .TDoc.ContributionID }}</li>
+    </ul>
+</nav>
+
+<hgroup>
+    <h2>{{ if .TDoc.UID }}{{ .TDoc.UID }}{{ else }}Contribution {{ .TDoc.ContributionID }}{{ end }}</h2>
+    <p>{{ .TDoc.Title }}</p>
+</hgroup>
+
+<dl class="meeting-meta">
+    <dt>Contribution ID</dt><dd>{{ .TDoc.ContributionID }}</dd>
+    <dt>Committee</dt><dd>{{ .TDoc.Committee }}</dd>
+    <dt>Meeting</dt><dd>{{ .TDoc.Meeting }}</dd>
+    <dt>Status</dt><dd>{{ .TDoc.Status }}</dd>
+    <dt>Main contact</dt><dd>{{ .TDoc.MainContact }}</dd>
+</dl>
+
+<div class="grid vault-layout">
+    <section>
+        <h3>Edit metadata</h3>
+        <form method="post" action="/tdocs/{{ .TDoc.ContributionID }}/edit">
+            {{ .CSRFField }}
+            <input type="hidden" name="meeting" value="{{ .MeetingID }}">
+            <input type="hidden" name="tbid" value="{{ .TBID }}">
+            <label>
+                Title
+                <input type="text" name="title" value="{{ .TDoc.Title }}" autocomplete="off">
+            </label>
+            <label>
+                Long name
+                <input type="text" name="long_name" value="{{ .TDoc.LongName }}" autocomplete="off">
+            </label>
+            <div class="grid">
+                <label>
+                    Source
+                    <input type="text" name="source" value="{{ .TDoc.Source }}" autocomplete="organization">
+                </label>
+                <label>
+                    Status
+                    <input type="text" name="status" value="{{ .TDoc.Status }}" autocomplete="off">
+                </label>
+            </div>
+            <label>
+                Abstract
+                <textarea name="abstract">{{ .TDoc.Abstract }}</textarea>
+            </label>
+            <button type="submit">Save metadata</button>
+        </form>
+    </section>
+
+    <section>
+        <h3>Upload revision</h3>
+        <form method="post" action="/tdocs/{{ .TDoc.ContributionID }}/upload" enctype="multipart/form-data">
+            {{ .CSRFField }}
+            <input type="hidden" name="meeting" value="{{ .MeetingID }}">
+            <input type="hidden" name="tbid" value="{{ .TBID }}">
+            <label>
+                File
+                <input type="file" name="upload_file" required>
+            </label>
+            <button type="submit">Upload file</button>
+        </form>
+    </section>
+</div>
+{{- end }}

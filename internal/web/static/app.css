@@ -6,6 +6,8 @@
     --etsi-blue-dark: #002a52;
 }
 
+#install-app[hidden] { display: none !important; }
+
 header nav .brand { color: var(--etsi-blue); text-decoration: none; }
 header nav ul.nav-links { gap: 0.75rem; }
 
@@ -20,6 +22,10 @@ dl.meeting-meta dt { font-weight: 600; color: var(--pico-muted-color); }
 article.success { border-left: 4px solid #00876a; }
 article.warning { border-left: 4px solid #c47f00; }
 article.error   { border-left: 4px solid #b00020; }
+
+.inline-form { display: inline-flex; margin: 0 0 0 0.5rem; }
+.inline-form button { margin: 0; }
+.vault-layout { align-items: start; }
 
 /* Mobile bottom navigation: hidden on desktop, fixed on small screens. */
 .bottom-nav { display: none; }
@@ -49,7 +55,7 @@ article.error   { border-left: 4px solid #b00020; }
         color: var(--pico-muted-color);
         padding: 0.25rem 0.5rem;
         border-radius: 0.5rem;
-        min-width: 4rem;
+        min-width: 3.5rem;
     }
     .bottom-nav a[aria-current="page"] { color: var(--etsi-blue); background: rgba(0, 59, 113, 0.08); }
     .bottom-nav a span:first-child { font-size: 1.25rem; line-height: 1; }

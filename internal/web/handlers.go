@@ -22,9 +22,30 @@ import (
 // username on success.
 type LoginFunc func(service string) (username string, err error)
 
+// VaultEntry is the web-facing projection of a vault credential entry.
+// Password is only used server-side when an edit keeps the existing password.
+type VaultEntry struct {
+	Service  string
+	Username string
+	Password string
+}
+
+// VaultCallbacks keeps the web package decoupled from internal/vault while
+// still allowing the authenticated UI to manage stored credentials.
+type VaultCallbacks struct {
+	List             func() ([]VaultEntry, error)
+	Get              func(service string) (VaultEntry, error)
+	Upsert           func(service, username, password string) error
+	Delete           func(service string) error
+	ChangePassphrase func(newPassphrase string) error
+}
+
 // SetLoginFunc registers the vault-backed login callback. Must be called
 // before Handler() if /login is to work; if nil, /login always errors.
 func (s *Server) SetLoginFunc(fn LoginFunc) { s.loginFn = fn }
+
+// SetVaultCallbacks registers the vault-management callbacks used by /vault.
+func (s *Server) SetVaultCallbacks(fns VaultCallbacks) { s.vaultFns = fns }
 
 // loginFn is stored on Server via SetLoginFunc.
 // (Field declared via the receiver-method trick to keep server.go focused.)
@@ -45,6 +66,29 @@ type baseData struct {
 	FlashKind string // "success", "warning", "error" (mapped to CSS class)
 	Active    string // current nav item: tc | meetings | about
 	BindAddr  string
+}
+
+type tdocCreateDefaults struct {
+	Source      string
+	SourceType  string
+	MainContact string
+	For         string
+}
+
+type tdocManageData struct {
+	ContributionID int
+	UID            string
+	Title          string
+	LongName       string
+	Abstract       string
+	Source         string
+	SourceType     string
+	Status         string
+	Type           string
+	Committee      string
+	Meeting        string
+	MainContact    string
+	For            string
 }
 
 func (s *Server) base(r *http.Request, title, active string) baseData {
@@ -141,6 +185,134 @@ func (s *Server) handleAbout(w http.ResponseWriter, r *http.Request) {
 		Version:  Version,
 	}
 	s.render(w, "about", data)
+}
+
+// handleVaultGet renders the vault management page.
+func (s *Server) handleVaultGet(w http.ResponseWriter, r *http.Request) {
+	if s.vaultFns.List == nil || s.vaultFns.Get == nil {
+		s.renderError(w, r, http.StatusNotImplemented, "Vault UI is not configured", errors.New("vault callbacks not wired"))
+		return
+	}
+
+	entries, err := s.vaultFns.List()
+	if err != nil {
+		s.renderError(w, r, http.StatusBadGateway, "Failed to load vault entries", err)
+		return
+	}
+
+	selectedService := strings.TrimSpace(r.URL.Query().Get("service"))
+	selected := VaultEntry{}
+	if selectedService != "" {
+		selected, err = s.vaultFns.Get(selectedService)
+		if err != nil {
+			s.setFlash(r, "warning", "Could not load selected service: "+err.Error())
+			http.Redirect(w, r, "/vault", http.StatusSeeOther)
+			return
+		}
+	}
+
+	data := struct {
+		baseData
+		Entries []VaultEntry
+		Selected VaultEntry
+		Editing bool
+	}{
+		baseData: s.base(r, "Vault", "vault"),
+		Entries: entries,
+		Selected: selected,
+		Editing: selectedService != "",
+	}
+	s.render(w, "vault", data)
+}
+
+// handleVaultSave creates or updates a vault entry.
+func (s *Server) handleVaultSave(w http.ResponseWriter, r *http.Request) {
+	if s.vaultFns.Upsert == nil || s.vaultFns.Get == nil {
+		s.renderError(w, r, http.StatusNotImplemented, "Vault UI is not configured", errors.New("vault callbacks not wired"))
+		return
+	}
+
+	service := strings.TrimSpace(r.PostFormValue("service"))
+	username := strings.TrimSpace(r.PostFormValue("username"))
+	password := r.PostFormValue("password")
+	if service == "" || username == "" {
+		s.setFlash(r, "error", "Service and username are required.")
+		http.Redirect(w, r, "/vault", http.StatusSeeOther)
+		return
+	}
+
+	if password == "" {
+		current, err := s.vaultFns.Get(service)
+		if err != nil {
+			s.setFlash(r, "error", "Password is required for a new service.")
+			http.Redirect(w, r, "/vault?service="+service, http.StatusSeeOther)
+			return
+		}
+		password = current.Password
+	}
+
+	if err := s.vaultFns.Upsert(service, username, password); err != nil {
+		s.setFlash(r, "error", "Could not save vault entry: "+err.Error())
+		http.Redirect(w, r, "/vault?service="+service, http.StatusSeeOther)
+		return
+	}
+
+	s.setFlash(r, "success", "Saved vault entry for "+service+".")
+	http.Redirect(w, r, "/vault?service="+service, http.StatusSeeOther)
+}
+
+// handleVaultDelete removes a vault entry.
+func (s *Server) handleVaultDelete(w http.ResponseWriter, r *http.Request) {
+	if s.vaultFns.Delete == nil {
+		s.renderError(w, r, http.StatusNotImplemented, "Vault UI is not configured", errors.New("vault callbacks not wired"))
+		return
+	}
+
+	service := strings.TrimSpace(r.PostFormValue("service"))
+	if service == "" {
+		s.setFlash(r, "error", "No vault service selected for deletion.")
+		http.Redirect(w, r, "/vault", http.StatusSeeOther)
+		return
+	}
+
+	if err := s.vaultFns.Delete(service); err != nil {
+		s.setFlash(r, "error", "Could not delete vault entry: "+err.Error())
+		http.Redirect(w, r, "/vault?service="+service, http.StatusSeeOther)
+		return
+	}
+
+	s.setFlash(r, "success", "Removed vault entry for "+service+".")
+	http.Redirect(w, r, "/vault", http.StatusSeeOther)
+}
+
+// handleVaultPassphrase rotates the vault master passphrase.
+func (s *Server) handleVaultPassphrase(w http.ResponseWriter, r *http.Request) {
+	if s.vaultFns.ChangePassphrase == nil {
+		s.renderError(w, r, http.StatusNotImplemented, "Vault UI is not configured", errors.New("vault callbacks not wired"))
+		return
+	}
+
+	newPass := r.PostFormValue("new_passphrase")
+	confirm := r.PostFormValue("confirm_passphrase")
+	if newPass == "" {
+		s.setFlash(r, "error", "New passphrase cannot be empty.")
+		http.Redirect(w, r, "/vault", http.StatusSeeOther)
+		return
+	}
+	if newPass != confirm {
+		s.setFlash(r, "error", "Passphrase confirmation does not match.")
+		http.Redirect(w, r, "/vault", http.StatusSeeOther)
+		return
+	}
+
+	if err := s.vaultFns.ChangePassphrase(newPass); err != nil {
+		s.setFlash(r, "error", "Could not change vault passphrase: "+err.Error())
+		http.Redirect(w, r, "/vault", http.StatusSeeOther)
+		return
+	}
+
+	s.setFlash(r, "success", "Vault passphrase changed.")
+	http.Redirect(w, r, "/vault", http.StatusSeeOther)
 }
 
 // handleOffline is the PWA offline fallback page.
@@ -281,6 +453,20 @@ func (s *Server) handleMeetingDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	reg, regErr := s.portal.Meetings().GetRegistration(id)
+	regErrText := ""
+	if regErr != nil {
+		regErrText = regErr.Error()
+	}
+
+	defaults := tdocCreateDefaults{
+		For: "rbForDiscussion",
+	}
+	if person, err := s.portal.Meetings().GetPersonData(); err == nil {
+		defaults.Source = person.OrgaName
+		defaults.MainContact = strings.TrimSpace(person.Firstname + " " + person.Lastname)
+	}
+
 	// TDoc list is best-effort — if it fails we still render the meeting page
 	// with a warning rather than erroring out the whole view.
 	var tdocs []portal.ScrapedTDoc
@@ -295,15 +481,204 @@ func (s *Server) handleMeetingDetail(w http.ResponseWriter, r *http.Request) {
 	data := struct {
 		baseData
 		Meeting    *portal.MeetingListItem
+		Registration *portal.RegistrationInfo
+		RegistrationErr string
+		CreateDefaults tdocCreateDefaults
 		TDocs      []portal.ScrapedTDoc
 		TDocsError string
 	}{
-		baseData:   s.base(r, meeting.Title, "meetings"),
-		Meeting:    meeting,
-		TDocs:      tdocs,
-		TDocsError: tdocsErr,
+		baseData:        s.base(r, meeting.Title, "meetings"),
+		Meeting:         meeting,
+		Registration:    reg,
+		RegistrationErr: regErrText,
+		CreateDefaults:  defaults,
+		TDocs:           tdocs,
+		TDocsError:      tdocsErr,
 	}
 	s.render(w, "meeting_detail", data)
+}
+
+// handleMeetingRegister signs the current user up for a meeting.
+func (s *Server) handleMeetingRegister(w http.ResponseWriter, r *http.Request) {
+	meetingID, tbid, ok := parseMeetingRouteAndTBID(r)
+	if !ok {
+		s.setFlash(r, "error", "Invalid meeting registration request.")
+		http.Redirect(w, r, "/meetings", http.StatusSeeOther)
+		return
+	}
+
+	registered, err := s.portal.Meetings().RegisterForMeeting(meetingID)
+	if err != nil {
+		s.setFlash(r, "error", "Could not register for meeting: "+err.Error())
+	} else if registered {
+		s.setFlash(r, "success", fmt.Sprintf("Registered for meeting %d.", meetingID))
+	} else {
+		s.setFlash(r, "warning", fmt.Sprintf("Registration for meeting %d did not complete.", meetingID))
+	}
+	http.Redirect(w, r, meetingDetailURL(meetingID, tbid), http.StatusSeeOther)
+}
+
+// handleMeetingUnregister deregisters the current user from a meeting.
+func (s *Server) handleMeetingUnregister(w http.ResponseWriter, r *http.Request) {
+	meetingID, tbid, ok := parseMeetingRouteAndTBID(r)
+	if !ok {
+		s.setFlash(r, "error", "Invalid meeting deregistration request.")
+		http.Redirect(w, r, "/meetings", http.StatusSeeOther)
+		return
+	}
+
+	if err := s.portal.Meetings().UnregisterFromMeeting(meetingID, nil); err != nil {
+		s.setFlash(r, "error", "Could not deregister from meeting: "+err.Error())
+	} else {
+		s.setFlash(r, "success", fmt.Sprintf("Deregistered from meeting %d.", meetingID))
+	}
+	http.Redirect(w, r, meetingDetailURL(meetingID, tbid), http.StatusSeeOther)
+}
+
+// handleTDocCreate creates a new contribution for a meeting.
+func (s *Server) handleTDocCreate(w http.ResponseWriter, r *http.Request) {
+	meetingID, tbid, ok := parseMeetingRouteAndTBID(r)
+	if !ok {
+		s.setFlash(r, "error", "Invalid TDoc creation request.")
+		http.Redirect(w, r, "/meetings", http.StatusSeeOther)
+		return
+	}
+
+	typeValue, err := strconv.Atoi(r.PostFormValue("type"))
+	if err != nil || typeValue == 0 {
+		s.setFlash(r, "error", "A valid contribution type is required.")
+		http.Redirect(w, r, meetingDetailURL(meetingID, tbid), http.StatusSeeOther)
+		return
+	}
+
+	title := strings.TrimSpace(r.PostFormValue("title"))
+	if title == "" {
+		s.setFlash(r, "error", "TDoc title is required.")
+		http.Redirect(w, r, meetingDetailURL(meetingID, tbid), http.StatusSeeOther)
+		return
+	}
+
+	input := portal.TDocCreateInput{
+		MeetingID:       meetingID,
+		TBID:            tbid,
+		Type:            portal.ContributionType(typeValue),
+		Title:           title,
+		LongName:        strings.TrimSpace(r.PostFormValue("long_name")),
+		Source:          strings.TrimSpace(r.PostFormValue("source")),
+		SourceType:      strings.TrimSpace(r.PostFormValue("source_type")),
+		MainContact:     strings.TrimSpace(r.PostFormValue("main_contact")),
+		ContributionFor: firstNonEmpty(strings.TrimSpace(r.PostFormValue("contribution_for")), "rbForDiscussion"),
+		Abstract:        strings.TrimSpace(r.PostFormValue("abstract")),
+	}
+
+	contribID, uid, err := s.portal.TDocs().CreateTDoc(input)
+	if err != nil {
+		s.setFlash(r, "error", "Could not create TDoc: "+err.Error())
+		http.Redirect(w, r, meetingDetailURL(meetingID, tbid), http.StatusSeeOther)
+		return
+	}
+
+	s.setFlash(r, "success", fmt.Sprintf("Created TDoc %s (ID %d).", uid, contribID))
+	http.Redirect(w, r, fmt.Sprintf("/tdocs/%d?meeting=%d&tbid=%d", contribID, meetingID, tbid), http.StatusSeeOther)
+}
+
+// handleTDocManageGet renders the edit/upload page for a contribution.
+func (s *Server) handleTDocManageGet(w http.ResponseWriter, r *http.Request) {
+	contribID, err := strconv.Atoi(chi.URLParam(r, "id"))
+	if err != nil {
+		s.renderError(w, r, http.StatusBadRequest, "Invalid contribution ID", err)
+		return
+	}
+
+	form, err := s.portal.Forms().FetchForm(fmt.Sprintf("https://portal.etsi.org/ngppapp/ContributionCreation.aspx?primarykeys=%d", contribID))
+	if err != nil {
+		s.renderError(w, r, http.StatusBadGateway, "Failed to load TDoc form", err)
+		return
+	}
+
+	data := struct {
+		baseData
+		TDoc tdocManageData
+		MeetingID int
+		TBID int
+	}{
+		baseData: s.base(r, "Manage TDoc", "meetings"),
+		TDoc: tdocManageData{
+			ContributionID: contribID,
+			UID:            form.GetRawField("hidUID"),
+			Title:          form.GetRawField("hidTitle"),
+			LongName:       form.GetRawField("hidLongName"),
+			Abstract:       form.GetRawField("hidAbstract"),
+			Source:         form.GetRawField("hidSource"),
+			SourceType:     form.GetRawField("hidSourceType"),
+			Status:         form.GetRawField("hidStatusValue"),
+			Type:           form.GetRawField("hidddlType"),
+			Committee:      form.GetRawField("hndCommunityName"),
+			Meeting:        form.GetRawField("hidNewMeetingDetails"),
+			MainContact:    form.GetRawField("hidddlMainContact"),
+			For:            form.GetRawField("hidContributionFor"),
+		},
+		MeetingID: parseIntOrZero(r.URL.Query().Get("meeting")),
+		TBID: parseIntOrZero(r.URL.Query().Get("tbid")),
+	}
+	s.render(w, "tdoc_manage", data)
+}
+
+// handleTDocEdit edits contribution metadata.
+func (s *Server) handleTDocEdit(w http.ResponseWriter, r *http.Request) {
+	contribID, err := strconv.Atoi(chi.URLParam(r, "id"))
+	if err != nil {
+		s.setFlash(r, "error", "Invalid contribution ID.")
+		http.Redirect(w, r, "/meetings", http.StatusSeeOther)
+		return
+	}
+
+	input := portal.TDocEditInput{
+		ContributionID: contribID,
+		Title:          strings.TrimSpace(r.PostFormValue("title")),
+		Abstract:       strings.TrimSpace(r.PostFormValue("abstract")),
+		LongName:       strings.TrimSpace(r.PostFormValue("long_name")),
+		Source:         strings.TrimSpace(r.PostFormValue("source")),
+		Status:         strings.TrimSpace(r.PostFormValue("status")),
+	}
+
+	if input.Title == "" && input.Abstract == "" && input.LongName == "" && input.Source == "" && input.Status == "" {
+		s.setFlash(r, "error", "At least one field must be changed.")
+		http.Redirect(w, r, r.URL.Path+"?meeting="+r.PostFormValue("meeting")+"&tbid="+r.PostFormValue("tbid"), http.StatusSeeOther)
+		return
+	}
+
+	if err := s.portal.TDocs().EditTDocProperties(input); err != nil {
+		s.setFlash(r, "error", "Could not update TDoc: "+err.Error())
+	} else {
+		s.setFlash(r, "success", fmt.Sprintf("Updated TDoc %d.", contribID))
+	}
+	http.Redirect(w, r, r.URL.Path+"?meeting="+r.PostFormValue("meeting")+"&tbid="+r.PostFormValue("tbid"), http.StatusSeeOther)
+}
+
+// handleTDocUpload uploads a file to an existing contribution.
+func (s *Server) handleTDocUpload(w http.ResponseWriter, r *http.Request) {
+	contribID, err := strconv.Atoi(chi.URLParam(r, "id"))
+	if err != nil {
+		s.setFlash(r, "error", "Invalid contribution ID.")
+		http.Redirect(w, r, "/meetings", http.StatusSeeOther)
+		return
+	}
+
+	file, header, err := r.FormFile("upload_file")
+	if err != nil {
+		s.setFlash(r, "error", "Choose a file to upload.")
+		http.Redirect(w, r, r.URL.Path+"?meeting="+r.PostFormValue("meeting")+"&tbid="+r.PostFormValue("tbid"), http.StatusSeeOther)
+		return
+	}
+	defer file.Close()
+
+	if err := s.portal.TDocs().UploadFile(contribID, header.Filename, file); err != nil {
+		s.setFlash(r, "error", "Could not upload file: "+err.Error())
+	} else {
+		s.setFlash(r, "success", fmt.Sprintf("Uploaded %s to TDoc %d.", header.Filename, contribID))
+	}
+	http.Redirect(w, r, r.URL.Path+"?meeting="+r.PostFormValue("meeting")+"&tbid="+r.PostFormValue("tbid"), http.StatusSeeOther)
 }
 
 // handleDownload streams a TDoc through the authenticated portal client.
@@ -395,6 +770,30 @@ func firstNonEmpty(vals ...string) string {
 		}
 	}
 	return ""
+}
+
+func parseMeetingRouteAndTBID(r *http.Request) (int, int, bool) {
+	meetingID, err := strconv.Atoi(chi.URLParam(r, "id"))
+	if err != nil {
+		return 0, 0, false
+	}
+	tbid := parseIntOrZero(r.PostFormValue("tbid"))
+	return meetingID, tbid, true
+}
+
+func meetingDetailURL(meetingID, tbid int) string {
+	if tbid > 0 {
+		return fmt.Sprintf("/meetings/%d?tbid=%d", meetingID, tbid)
+	}
+	return fmt.Sprintf("/meetings/%d", meetingID)
+}
+
+func parseIntOrZero(v string) int {
+	n, err := strconv.Atoi(strings.TrimSpace(v))
+	if err != nil {
+		return 0
+	}
+	return n
 }
 
 // keep debug.ReadBuildInfo available for the about page's Version fallback
