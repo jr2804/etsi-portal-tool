@@ -1,0 +1,107 @@
+stages:
+  - verify
+  - build
+  - release
+
+variables:
+  CGO_ENABLED: "0"
+  GIT_DEPTH: "0"
+
+verify:
+  stage: verify
+  image: golang:1.26
+  rules:
+    - if: $CI_COMMIT_TAG
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - go version
+    - go build ./...
+    - go vet ./...
+    - go test ./...
+
+build_release_binaries:
+  stage: build
+  image: golang:1.26
+  rules:
+    - if: $CI_COMMIT_TAG
+  script:
+    - mkdir -p dist
+    - |
+      set -eu
+      platforms="
+      linux/amd64
+      linux/arm64
+      darwin/amd64
+      darwin/arm64
+      windows/amd64
+      "
+
+      for platform in $platforms; do
+        goos="${platform%/*}"
+        goarch="${platform#*/}"
+        ext=""
+        if [ "$goos" = "windows" ]; then
+          ext=".exe"
+        fi
+
+        out="dist/etsi-portal-tool-${goos}-${goarch}${ext}"
+        echo "Building ${goos}/${goarch} -> ${out}"
+        GOOS="$goos" GOARCH="$goarch" go build -trimpath -ldflags="-s -w" -o "$out" ./cmd/etsi-portal-tool/
+      done
+    - |
+      set -eu
+      cd dist
+      sha256sum etsi-portal-tool-* > SHA256SUMS
+  artifacts:
+    name: "etsi-portal-tool-${CI_COMMIT_TAG}"
+    paths:
+      - dist/etsi-portal-tool-*
+      - dist/SHA256SUMS
+    expire_in: 90 days
+
+release:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/cli:latest
+  needs:
+    - job: build_release_binaries
+      artifacts: true
+  rules:
+    - if: $CI_COMMIT_TAG
+  script:
+    - |
+      set -eu
+      package_name="etsi-portal-tool"
+      package_version="$CI_COMMIT_TAG"
+
+      # Upload all built files to the Generic Package Registry.
+      for file in dist/*; do
+        filename="$(basename "$file")"
+        upload_url="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/${package_name}/${package_version}/${filename}"
+
+        if curl --silent --fail --header "JOB-TOKEN: ${CI_JOB_TOKEN}" "$upload_url" >/dev/null 2>&1; then
+          echo "Package asset already exists: ${filename}"
+          continue
+        fi
+
+        echo "Uploading ${filename}"
+        curl --fail --header "JOB-TOKEN: ${CI_JOB_TOKEN}" --upload-file "$file" "$upload_url"
+      done
+
+      # Build release asset links from uploaded package files.
+      asset_flags=""
+      for file in dist/*; do
+        filename="$(basename "$file")"
+        download_url="${CI_SERVER_URL}/${CI_PROJECT_PATH}/-/packages/generic/${package_name}/${package_version}/${filename}"
+        asset_flags="$asset_flags --assets-link=name=${filename},url=${download_url}"
+      done
+
+      release_name="etsi-portal-tool ${CI_COMMIT_TAG}"
+      release_notes="Automated cross-platform build for ${CI_COMMIT_TAG}.\n\nBinaries are provided for linux, darwin, and windows (amd64/arm64 where applicable)."
+
+      if glab release view "$CI_COMMIT_TAG" >/dev/null 2>&1; then
+        echo "Release ${CI_COMMIT_TAG} already exists; skipping release creation."
+        exit 0
+      fi
+
+      eval "glab release create \"${CI_COMMIT_TAG}\" --name \"${release_name}\" --notes \"${release_notes}\" ${asset_flags}"

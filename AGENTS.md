@@ -59,6 +59,7 @@ CLI + Web GUI for managing operations on the ETSI portal (`portal.etsi.org`) —
 | `internal/web/` | web package | Local web GUI (M4): Chi + html/template + HTMX, PWA |
 | `docs/` | project docs | Authentication guide etc. |
 | `scripts/` | utility scripts | Camoufox login bridge + ETSI SPA reverse-engineering probes |
+| `.gitlab-ci.yml` | project root | GitLab CI pipeline for build/test and release asset publishing |
 | `go.mod` / `go.sum` | module root | Go module definition |
 | `README.md` | project root | Project overview |
 
