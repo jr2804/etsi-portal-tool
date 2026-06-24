@@ -15,8 +15,9 @@ committee. Built in Go: one static binary, no runtime dependencies.
 | Auth | `login`, `diagnose`, `vault` | ✅ Done |
 | Meetings | `list` (with date filters, limit, recursive), `get` | ✅ Done |
 | Documents | `list` (with type/search/pagination), `get`, `download`, `url` | ✅ Done |
-| Committees | `tc list`, `tc get`, `tc resolve` | ✅ Done |
+| Committees | `tc list`, `tc get` | ✅ Done |
 | Write ops | registration, TDoc create/edit/upload | ✅ Done |
+| Work items | `workitems list` (committee agenda items) | ✅ Done |
 | Web GUI | Chi + html/template + HTMX, PWA | ✅ Done |
 | Publishing | releases, docs, CI | ✅ M5 |
 
@@ -137,14 +138,19 @@ etsi-portal-tool documents download "STQ(26)082030" -m 82821 -t stq
 ### Subcommands overview
 
 ```
-  login       Authenticate against the ETSI portal
-  diagnose    Full login + session diagnostic report
-  vault       Manage the encrypted credential vault
-  meetings    List and manage ETSI meetings
-  documents   List, inspect, and download technical documents (TDocs)
-  tc          List and inspect ETSI technical committees
-  contrib     Dump contribution/TDoc page HTML for debugging
-  serve       Run the local web GUI (M4) — PWA-installable on Android/iOS
+  login          Authenticate against the ETSI portal
+  diagnose       Full login + session diagnostic report
+  vault          Manage the encrypted credential vault
+  meetings       List and manage ETSI meetings
+  documents      List, inspect, and download technical documents (TDocs)
+  download       Bulk-download and manage meeting document archives
+  register       Manage meeting registration (status, signup, cancel, person, roles)
+  tdoc           TDoc write operations (create, edit, show, upload)
+  tc             List and inspect ETSI technical committees
+  workitems      List work items (agenda items) for a committee
+  contrib        Dump contribution/TDoc page HTML for debugging
+  form           Low-level ASPX form test/submit (debugging)
+  serve          Run the local web GUI (M4) — PWA-installable on Android/iOS
 ```
 
 ### Web GUI (M4)

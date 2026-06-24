@@ -30,9 +30,10 @@ The project lives at `forge.etsi.org/rep/reimes/etsi-portal-tool.git`
 | Committees | `tc list`, `tc get` | No |
 | Meetings | `meetings list`, `meetings get` | No (list), Yes (get) |
 | Documents | `documents list`, `documents get`, `documents download` | No (list), Yes (download) |
-| Bulk download | `download meeting`, `download extract`, `download list` | Yes |
-| Registration | `register status`, `register signup`, `register cancel` | Yes |
+| Bulk download | `download meeting`, `download extract`, `download list`, `download open` | Yes |
+| Registration | `register status`, `register signup`, `register cancel`, `register person`, `register roles`, `register whoami` | Yes |
 | TDoc ops | `tdoc create`, `tdoc edit`, `tdoc show`, `tdoc upload` | Yes |
+| Work items | `workitems list` | No |
 | Debug | `form test`, `form submit`, `diagnose` | Varies |
 
 ## Setup & Authentication
@@ -165,6 +166,9 @@ etsi-portal-tool download list ./stq82_docs
 
 # 8. Extract a ZIP manually
 etsi-portal-tool download extract ./stq82_docs/some_archive.zip
+
+# 9. Open a downloaded file with the system default app
+etsi-portal-tool download open ./stq82_docs/some_document.docx
 ```
 
 ### Workflow C: Meeting registration (needs auth)
@@ -180,6 +184,9 @@ etsi-portal-tool register signup 82821
 
 # 3. Cancel registration
 etsi-portal-tool register cancel 82821
+
+# 4. Check your identity / delegate profile
+etsi-portal-tool register whoami
 
 # 4. Check person data
 etsi-portal-tool register person
@@ -243,6 +250,16 @@ etsi-portal-tool form test --url "https://portal.etsi.org/ngppapp/ContributionCr
 # Submit a form with custom fields
 etsi-portal-tool form submit --url "https://portal.etsi.org/ngppapp/ContributionCreation.aspx?primarykeys=339463" \
   --field "hidTitle=New Title" --field "hidAbstract=Updated"
+```
+
+### Workflow F: Work items (committee agenda)
+
+```bash
+# List open work items for a committee by code
+etsi-portal-tool workitems list --tc STQ
+
+# By numeric TBID
+etsi-portal-tool workitems list --tc 275
 ```
 
 ## Common patterns & tips
