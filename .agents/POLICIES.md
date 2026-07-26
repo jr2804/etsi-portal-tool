@@ -55,9 +55,11 @@ Universal defaults. Project-specific standards live in child `AGENTS.md`.
 - **Rate limits:** ETSI throttles ~1-2 logins per 5-15 min per source IP.
   Reuse the cached session; do NOT re-login on every command.
 - **Session cache:** `~/.etsi-portal-tool/session.json` — reuse it.
-- **Credentials:** Argon2id + AES-256-GCM vault at
-  `~/.etsi-portal-tool/vault.enc`, or `ETSI_USERNAME`/`ETSI_PASSWORD` env vars,
-  or browser Cookie header import.
+- **Credentials:** provision via **SecretSpec** (`secretspec.toml` + provider),
+  falling back to the Argon2id + AES-256-GCM vault at
+  `~/.etsi-portal-tool/vault.enc`, or browser Cookie header import. Pure
+  `ETSI_USERNAME`/`ETSI_PASSWORD` env-var reads were removed when SecretSpec
+  was adopted — do not reintroduce them.
 
 ## Completion checklist
 

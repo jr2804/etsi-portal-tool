@@ -17,8 +17,11 @@ mise run build      # = go build ./...
 mise run vet        # = go vet ./...
 mise run test       # = go test ./...
 
-# build the binary
+# build the binary (default: SecretSpec stub — vault fallback works as-is)
 go build -o bin/etsi-portal-tool ./cmd/etsi-portal-tool/
+
+# build with SecretSpec wired up (native libsecretspec_ffi staged under lib/)
+#go build -tags embed_lib -o bin/etsi-portal-tool ./cmd/etsi-portal-tool/
 
 # run the web GUI
 go run ./cmd/etsi-portal-tool/ serve
@@ -30,6 +33,28 @@ uv run python -m py_compile scripts/*.py   # syntax check without a browser
 
 No Makefile. Cross-compile via `GOOS= GOARCH= go build`.
 
+## Secrets / credentials
+
+Credentials are provisioned via **SecretSpec** (`secretspec.toml` at the repo
+root + a provider of your choice: keyring, dotenv, 1Password, Vault, ...). The
+encrypted Argon2id+AES-256-GCM vault (`~/.etsi-portal-tool/vault.enc`) remains
+as a fallback for offline / no-SecretSpec use. Pure `ETSI_USERNAME` /
+`ETSI_PASSWORD` env-var reads were removed; if you previously relied on them,
+provision the same values through a SecretSpec provider instead.
+
+The SecretSpec Go SDK loads the native `libsecretspec_ffi` cdylib at runtime
+via purego (dlopen, **not** CGO). To produce a self-contained binary:
+
+1. Build/install `libsecretspec_ffi` for each target `GOOS/GOARCH`.
+2. Stage the cdylib under `lib/` (gitignored) — e.g.
+   `lib/libsecretspec_ffi.so`, `lib/libsecretspec_ffi.dylib`,
+   `lib/libsecretspec_ffi.dll`.
+3. Build with `-tags embed_lib`. The embedded lib is extracted to a per-user,
+   owner-only cache dir on first run.
+
+Without `-tags embed_lib`, `secretspec.LoadETSI()` returns `ErrNotConfigured`
+and callers transparently fall back to the vault. The tree always compiles.
+
 ## Entry points (read these first)
 
 | File                           | Why                                      |
@@ -37,6 +62,8 @@ No Makefile. Cross-compile via `GOOS= GOARCH= go build`.
 | `AGENTS.md`                    | Root rail — rules + `.agents/` index     |
 | `.agents/POLICIES.md`          | Boundaries, priorities, verification     |
 | `.agents/FILES.md`             | Source-of-truth locations                |
+| `secretspec.toml`              | Secret declaration (keys, no values)     |
+| `internal/secretspec/`         | SecretSpec Go SDK wrapper + build tags   |
 | `internal/cli/serve.go`        | Wires vault + portal client + web server |
 | `cmd/etsi-portal-tool/main.go` | Process entry                            |
 

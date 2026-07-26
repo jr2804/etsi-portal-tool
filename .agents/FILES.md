@@ -11,22 +11,25 @@ Kept compact — agents hallucinate less when they know where definitions live.
 
 ## Project-specific sources of truth
 
-| What                        | Where                                               | Key names                                                          |
-| --------------------------- | --------------------------------------------------- | ------------------------------------------------------------------ |
-| Vault location / config dir | `internal/vault/vault.go`                           | `ConfigDir()`, `vault.enc`                                         |
-| Vault on-disk format        | `internal/vault/vault.go`                           | `[salt 32][nonce 12][ciphertext+tag]`, Argon2id params             |
-| Credential sources          | `internal/cli/login.go` + `internal/vault/vault.go` | `ETSI_USERNAME`/`ETSI_PASSWORD`, `ETSI_VAULT_PASSPHRASE` env vars  |
-| Session cache               | `internal/session/store.go`                         | `~/.etsi-portal-tool/session.json`                                 |
-| TLS impersonation profiles  | `internal/tlsclient/tlsclient.go`                   | SURF (Chrome/Firefox)                                              |
-| Portal REST endpoints       | `internal/portal/client.go`, `meetings.go`          | `Meetings.svc/GetMeetings`, `IsLoggedIn`                           |
-| Committee registry + TBIDs  | `internal/portal/committee.go`                      | `KnownCommittees`, `FetchCommittees()`                             |
-| TDoc scrape / download URLs | `internal/portal/documents.go`, `download.go`       | `/tb.aspx?...`, `/TDocOutput/TDoc.aspx?uid=N`                      |
-| Portal types                | `internal/portal/types.go`                          | `Committee`, `TBID`, meeting/TDoc structs                          |
-| Web routes + middleware     | `internal/web/server.go`                            | chi router, `requireAuth`, CSRF, session cookie `etsi_web_session` |
-| HTTP handlers + view-models | `internal/web/handlers.go`                          | `baseData`, `{{ .CSRFField }}`                                     |
-| Template loader             | `internal/web/templates.go`                         | `//go:embed templates/*`                                           |
-| Vendored web libs           | `internal/web/static/vendor/`                       | `pico.min.css` v2.0.6, `htmx.min.js` v2.0.4                        |
-| PWA assets                  | `internal/web/static/`                              | `manifest.webmanifest`, `sw.js`, `app.js`                          |
-| Cobra command tree          | `internal/cli/*.go`                                 | root, serve, login, meetings, tdoc, …                              |
-| Build/test tasks            | `.config/mise/conf.d/go.toml`                       | `mise run build\|vet\|test`                                        |
-| Go module                   | `go.mod`                                            | `module forge.etsi.org/reimes/etsi-portal-tool`, Go 1.26.4         |
+| What                        | Where                                          | Key names                                                           |
+| --------------------------- | ---------------------------------------------- | ------------------------------------------------------------------- |
+| SecretSpec declaration      | `secretspec.toml` (repo root, committed)       | `[secrets] ETSI_USERNAME`, `ETSI_PASSWORD`; provider/profile        |
+| SecretSpec Go SDK wrapper   | `internal/secretspec/`                         | `LoadETSI()`, `Credentials`, `ErrNotConfigured`, `ErrMissingSecret` |
+| SecretSpec native lib stage | `lib/` (gitignored)                            | `libsecretspec_ffi.{so,dylib,dll}`, build tag `-tags embed_lib`     |
+| Vault location / config dir | `internal/vault/vault.go`                      | `ConfigDir()`, `vault.enc`                                          |
+| Vault on-disk format        | `internal/vault/vault.go`                      | `[salt 32][nonce 12][ciphertext+tag]`, Argon2id params              |
+| Credential sources          | `internal/cli/login.go` (`resolveCredentials`) | SecretSpec → vault fallback; `ETSI_VAULT_PASSPHRASE` (vault only)   |
+| Session cache               | `internal/session/store.go`                    | `~/.etsi-portal-tool/session.json`                                  |
+| TLS impersonation profiles  | `internal/tlsclient/tlsclient.go`              | SURF (Chrome/Firefox)                                               |
+| Portal REST endpoints       | `internal/portal/client.go`, `meetings.go`     | `Meetings.svc/GetMeetings`, `IsLoggedIn`                            |
+| Committee registry + TBIDs  | `internal/portal/committee.go`                 | `KnownCommittees`, `FetchCommittees()`                              |
+| TDoc scrape / download URLs | `internal/portal/documents.go`, `download.go`  | `/tb.aspx?...`, `/TDocOutput/TDoc.aspx?uid=N`                       |
+| Portal types                | `internal/portal/types.go`                     | `Committee`, `TBID`, meeting/TDoc structs                           |
+| Web routes + middleware     | `internal/web/server.go`                       | chi router, `requireAuth`, CSRF, session cookie `etsi_web_session`  |
+| HTTP handlers + view-models | `internal/web/handlers.go`                     | `baseData`, `{{ .CSRFField }}`                                      |
+| Template loader             | `internal/web/templates.go`                    | `//go:embed templates/*`                                            |
+| Vendored web libs           | `internal/web/static/vendor/`                  | `pico.min.css` v2.0.6, `htmx.min.js` v2.0.4                         |
+| PWA assets                  | `internal/web/static/`                         | `manifest.webmanifest`, `sw.js`, `app.js`                           |
+| Cobra command tree          | `internal/cli/*.go`                            | root, serve, login, meetings, tdoc, …                               |
+| Build/test tasks            | `.config/mise/conf.d/go.toml`                  | `mise run build\|vet\|test`                                         |
+| Go module                   | `go.mod`                                       | `module forge.etsi.org/reimes/etsi-portal-tool`, Go 1.26.4          |
