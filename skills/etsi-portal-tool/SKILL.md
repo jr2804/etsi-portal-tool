@@ -24,17 +24,17 @@ The project lives at `forge.etsi.org/rep/reimes/etsi-portal-tool.git`
 
 ## Quick Reference
 
-| Area | Commands | Auth needed? |
-|------|----------|-------------|
-| Auth | `login`, `diagnose`, `vault` | No (creates session) |
-| Committees | `tc list`, `tc get` | No |
-| Meetings | `meetings list`, `meetings get` | No (list), Yes (get) |
-| Documents | `documents list`, `documents get`, `documents download` | No (list), Yes (download) |
-| Bulk download | `download meeting`, `download extract`, `download list`, `download open` | Yes |
-| Registration | `register status`, `register signup`, `register cancel`, `register person`, `register roles`, `register whoami` | Yes |
-| TDoc ops | `tdoc create`, `tdoc edit`, `tdoc show`, `tdoc upload` | Yes |
-| Work items | `workitems list` | No |
-| Debug | `form test`, `form submit`, `diagnose` | Varies |
+| Area          | Commands                                                                                                        | Auth needed?              |
+| ------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| Auth          | `login`, `diagnose`, `vault`                                                                                    | No (creates session)      |
+| Committees    | `tc list`, `tc get`                                                                                             | No                        |
+| Meetings      | `meetings list`, `meetings get`                                                                                 | No (list), Yes (get)      |
+| Documents     | `documents list`, `documents get`, `documents download`                                                         | No (list), Yes (download) |
+| Bulk download | `download meeting`, `download extract`, `download list`, `download open`                                        | Yes                       |
+| Registration  | `register status`, `register signup`, `register cancel`, `register person`, `register roles`, `register whoami` | Yes                       |
+| TDoc ops      | `tdoc create`, `tdoc edit`, `tdoc show`, `tdoc upload`                                                          | Yes                       |
+| Work items    | `workitems list`                                                                                                | No                        |
+| Debug         | `form test`, `form submit`, `diagnose`                                                                          | Varies                    |
 
 ## Setup & Authentication
 
@@ -43,15 +43,15 @@ The project lives at `forge.etsi.org/rep/reimes/etsi-portal-tool.git`
 ```bash
 git clone https://forge.etsi.org/rep/reimes/etsi-portal-tool.git
 cd etsi-portal-tool
-mise exec -- go build -o bin/etsi-portal-tool ./cmd/etsi-portal-tool/   # build binary
+mise run build    # compile-checks all packages AND builds executables into bin/
 mise run vet      # runs go vet
 mise run test     # runs tests
 ```
 
-**⚠ Important:** `mise run build` runs `go build ./...` which only checks
-compilation — it does NOT produce the `bin/etsi-portal-tool` binary. To
-produce the binary, use the explicit `go build -o` command above. The
-binary in `bin/` can become stale if you only run `mise run build`.
+`mise run build` does two things: first `go build ./...` (compile-check all
+packages), then builds each executable into `bin/` with the correct suffix
+(`.exe` on Windows, extensionless elsewhere). Output suffix follows
+`go env GOEXE`.
 
 The project uses `mise` for Go toolchain management. The `mise.local.toml`
 file can hold environment variables (credentials, passphrase) that are
@@ -267,6 +267,7 @@ etsi-portal-tool workitems list --tc 275
 ### Styled output
 
 The CLI uses `pterm` for colored, styled terminal output:
+
 - **Tables** with boxed borders for all list/detail views (meetings, documents, committees, registration, TDoc metadata)
 - **Section headers** (`── Registration Status ──`) to group output
 - **Colored status** — green ✓ for success, yellow ⚠ for warnings, red ✗ for errors
@@ -276,6 +277,7 @@ The CLI uses `pterm` for colored, styled terminal output:
 ### TC codes
 
 Committees can be referenced by:
+
 - **Numeric TBID:** `275`, `276`
 - **Short code:** `STQ`, `stq`, `Stq` (case-insensitive)
 - **Comma-separated:** `STQ,ERM` or `275,276`
