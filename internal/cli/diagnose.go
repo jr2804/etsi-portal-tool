@@ -2,11 +2,10 @@
 package cli
 
 import (
-	"errors"
 	"fmt"
-	"os"
 
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/auth"
+	"forge.etsi.org/reimes/etsi-portal-tool/internal/secretspec"
 	"github.com/spf13/cobra"
 )
 
@@ -14,16 +13,16 @@ var diagnoseCmd = &cobra.Command{
 	Use:   "diagnose",
 	Short: "Full login + session diagnostic report",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		u := os.Getenv("ETSI_USERNAME")
-		p := os.Getenv("ETSI_PASSWORD")
-		if u == "" || p == "" {
-			return errors.New("ETSI_USERNAME and ETSI_PASSWORD must be set")
+		creds, err := secretspec.LoadETSI()
+		if err != nil {
+			return fmt.Errorf("resolving credentials via SecretSpec: %w "+
+				"(configure secretspec.toml; env-var fallback was removed)", err)
 		}
 		client, err := auth.NewClient()
 		if err != nil {
 			return err
 		}
-		report, err := client.DiagnoseSession(u, p)
+		report, err := client.DiagnoseSession(creds.Username, creds.Password)
 		if err != nil {
 			fmt.Print(report)
 			return err

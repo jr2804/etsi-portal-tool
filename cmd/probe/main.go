@@ -3,17 +3,23 @@ package main
 import (
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/http/cookiejar"
-	"os"
 	"strings"
+
+	"forge.etsi.org/reimes/etsi-portal-tool/internal/secretspec"
 )
 
 func main() {
 	jar, _ := cookiejar.New(nil)
 	client := &http.Client{Jar: jar}
 
-	password := os.Getenv("ETSI_PASSWORD")
+	creds, err := secretspec.LoadETSI()
+	if err != nil {
+		log.Fatalf("resolving credentials via SecretSpec: %v "+
+			"(configure secretspec.toml; env-var fallback was removed)", err)
+	}
 	base := "https://portal.etsi.org"
 
 	req0, _ := http.NewRequest("GET", base+"/ETSIPages/LoginEOL.ashx", nil)
@@ -21,7 +27,7 @@ func main() {
 	resp0, _ := client.Do(req0)
 	resp0.Body.Close()
 
-	loginPayload := `{"username":"reimes","password":"` + password + `"}`
+	loginPayload := `{"username":"` + creds.Username + `","password":"` + creds.Password + `"}`
 	req, _ := http.NewRequest("POST", base+"/ETSIPages/LoginEOL.ashx", strings.NewReader(loginPayload))
 	req.Header.Set("Content-Type", "application/json; charset=UTF-8")
 	req.Header.Set("Accept", "application/json, text/javascript, */*; q=0.01")

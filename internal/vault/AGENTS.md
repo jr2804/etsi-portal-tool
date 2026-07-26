@@ -2,17 +2,21 @@
 
 ## Purpose
 
-Encrypted credential storage using **Argon2id** key derivation + **AES-256-GCM** authenticated encryption. Pure Go, no CGO. Stores service credentials (username/password) at `~/.etsi-portal-tool/vault.enc`.
+Encrypted credential storage using **Argon2id** key derivation + **AES-256-GCM**
+authenticated encryption. Pure Go, no CGO. Stores service credentials
+(username/password) at `~/.etsi-portal-tool/vault.enc`. Serves as the
+**fallback** credential source when SecretSpec cannot resolve credentials
+(`internal/secretspec`); see `.agents/POLICIES.md` for the precedence chain.
 
 ## Ownership
 
-| Responsibility | Owned by |
-|----------------|----------|
-| Vault lifecycle (init/open/read/write) | `Vault` type |
-| Credential CRUD (get/set/delete/list) | `Vault` methods |
-| Passphrase management (init, change) | `Vault.Init()`, `Vault.ChangePassphrase()` |
-| Passphrase sourcing (env var + interactive) | `envPassphrase()`, `PromptPassphrase()` |
-| Config directory discovery | `ConfigDir()` |
+| Responsibility                              | Owned by                                   |
+| ------------------------------------------- | ------------------------------------------ |
+| Vault lifecycle (init/open/read/write)      | `Vault` type                               |
+| Credential CRUD (get/set/delete/list)       | `Vault` methods                            |
+| Passphrase management (init, change)        | `Vault.Init()`, `Vault.ChangePassphrase()` |
+| Passphrase sourcing (env var + interactive) | `envPassphrase()`, `PromptPassphrase()`    |
+| Config directory discovery                  | `ConfigDir()`                              |
 
 ## Local Contracts
 

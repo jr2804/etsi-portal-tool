@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/auth"
+	"forge.etsi.org/reimes/etsi-portal-tool/internal/secretspec"
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/session"
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/vault"
 	"github.com/spf13/cobra"
@@ -29,8 +30,9 @@ var loginCmd = &cobra.Command{
 
 Modes:
 
-  1) Credentials (default): reads ETSI_USERNAME and ETSI_PASSWORD from env
-     and POSTs to LoginEOL.ashx via SURF (Chrome fingerprint).
+  1) Credentials (default): resolves ETSI_USERNAME and ETSI_PASSWORD via
+     SecretSpec (secretspec.toml + provider), falling back to the encrypted
+     vault, then POSTs to LoginEOL.ashx via SURF (Chrome fingerprint).
 
   2) Vault (--vault): reads credentials from the encrypted credential vault
      at ~/.etsi-portal-tool/vault.enc. Defaults to service name "etsi";
@@ -81,20 +83,19 @@ Modes:
 			}
 
 		default:
-			// Default: try env vars first, then fall back to vault.
-			u := os.Getenv("ETSI_USERNAME")
-			p := os.Getenv("ETSI_PASSWORD")
-			if u != "" && p != "" {
-				if err := client.Login(u, p); err != nil {
-					fmt.Fprintf(os.Stderr, "Direct login failed: %v\n", err)
-					fmt.Fprintln(os.Stderr, "Tip: use --vault or --browser for alternative auth methods")
-					return err
-				}
-				fmt.Printf("✓ Logged in as %s\n", client.Username)
-			} else if err := loginFromVault(client); err != nil {
-				return errors.New("ETSI_USERNAME and ETSI_PASSWORD must be set " +
-					"(or use --vault / --cookies / --browser)")
+			// Default: try SecretSpec first, then fall back to the vault.
+			creds, err := resolveCredentials()
+			if err != nil {
+				return errors.New("no credentials available: configure SecretSpec " +
+					"(secretspec.toml) or store credentials in the vault with " +
+					"'vault set etsi <username>' (or use --cookies / --browser)")
 			}
+			if err := client.Login(creds.Username, creds.Password); err != nil {
+				fmt.Fprintf(os.Stderr, "Direct login failed: %v\n", err)
+				fmt.Fprintln(os.Stderr, "Tip: use --vault or --browser for alternative auth methods")
+				return err
+			}
+			fmt.Printf("✓ Logged in as %s\n", client.Username)
 		}
 
 		// Print session cookies (truncated).
@@ -122,6 +123,48 @@ Modes:
 		}
 		return nil
 	},
+}
+
+// resolveCredentials resolves the ETSI credential pair using the established
+// precedence: SecretSpec first (when built with -tags embed_lib and the
+// secretspec.toml provider has values), then the encrypted vault as fallback.
+// Returns an error if neither source can supply both username and password.
+//
+// The pure ETSI_USERNAME/ETSI_PASSWORD env-var path was removed when SecretSpec
+// was adopted; users who previously relied on env vars should provision them
+// through a SecretSpec provider (e.g. dotenv or env) instead.
+func resolveCredentials() (*secretspec.Credentials, error) {
+	// 1. SecretSpec.
+	if creds, err := secretspec.LoadETSI(); err == nil {
+		return creds, nil
+	} else if !errors.Is(err, secretspec.ErrNotConfigured) {
+		// SecretSpec is wired up but a required secret is missing — surface
+		// it so the user knows the declaration vs. provisioning mismatch,
+		// rather than silently falling through to the vault.
+		fmt.Fprintf(os.Stderr, "SecretSpec: %v (falling back to vault)\n", err)
+	}
+
+	// 2. Encrypted vault fallback.
+	service := loginService
+	if service == "" {
+		service = "etsi"
+	}
+	configDir, err := vault.ConfigDir()
+	if err != nil {
+		return nil, fmt.Errorf("finding config dir: %w", err)
+	}
+	v, err := vault.Open(configDir)
+	if err != nil {
+		return nil, fmt.Errorf("opening vault: %w", err)
+	}
+	if err := v.Open(); err != nil {
+		return nil, fmt.Errorf("opening vault: %w", err)
+	}
+	entry, err := v.Get(service)
+	if err != nil {
+		return nil, fmt.Errorf("no credentials for service %q in vault: %w", service, err)
+	}
+	return &secretspec.Credentials{Username: entry.Username, Password: entry.Password}, nil
 }
 
 // loginFromVault reads credentials from the vault and authenticates.
@@ -176,30 +219,13 @@ func init() {
 
 // loginViaBrowser shells out to the camoufox_login.py script.
 func loginViaBrowser() (string, error) {
-	u := os.Getenv("ETSI_USERNAME")
-	p := os.Getenv("ETSI_PASSWORD")
-	if u == "" || p == "" {
-		// Try reading from vault first.
-		service := loginService
-		if service == "" {
-			service = "etsi"
-		}
-		configDir, _ := vault.ConfigDir()
-		v, err := vault.Open(configDir)
-		if err == nil {
-			if err := v.Open(); err == nil {
-				entry, err := v.Get(service)
-				if err == nil {
-					u = entry.Username
-					p = entry.Password
-				}
-			}
-		}
+	creds, err := resolveCredentials()
+	if err != nil {
+		return "", fmt.Errorf("resolving credentials for browser login: %w "+
+			"(configure SecretSpec or store credentials in the vault with "+
+			"'vault set etsi <username>')", err)
 	}
-	if u == "" || p == "" {
-		return "", errors.New("ETSI_USERNAME and ETSI_PASSWORD must be set " +
-			"(or store credentials in vault with 'vault set etsi <username>')")
-	}
+	u, p := creds.Username, creds.Password
 
 	scriptPath, err := resolveScript("scripts/camoufox_login.py")
 	if err != nil {

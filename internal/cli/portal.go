@@ -3,9 +3,9 @@ package cli
 
 import (
 	"fmt"
-	"os"
 
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/portal"
+	"forge.etsi.org/reimes/etsi-portal-tool/internal/secretspec"
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/vault"
 )
 
@@ -26,9 +26,22 @@ func ensureSession(pc *portal.Client) error {
 	return nil
 }
 
-// tryLogin attempts to authenticate using vault credentials or env vars.
+// tryLogin attempts to authenticate using SecretSpec-resolved credentials,
+// falling back to the encrypted vault. Pure ETSI_USERNAME/ETSI_PASSWORD
+// env-var reads were removed when SecretSpec was adopted; provision those
+// values via a SecretSpec provider (dotenv/env) instead.
 func tryLogin(pc *portal.Client) error {
-	// Try vault first.
+	// 1. SecretSpec.
+	if creds, err := secretspec.LoadETSI(); err == nil {
+		if err := pc.Login(creds.Username, creds.Password); err == nil {
+			_ = pc.SaveSession()
+			return nil
+		} else {
+			return fmt.Errorf("secretspec login failed: %w", err)
+		}
+	}
+
+	// 2. Encrypted vault fallback.
 	configDir, err := vault.ConfigDir()
 	if err == nil {
 		v, err := vault.Open(configDir)
@@ -47,17 +60,6 @@ func tryLogin(pc *portal.Client) error {
 		}
 	}
 
-	// Fall back to env vars.
-	username := os.Getenv("ETSI_USERNAME")
-	password := os.Getenv("ETSI_PASSWORD")
-	if username != "" && password != "" {
-		err := pc.Login(username, password)
-		if err == nil {
-			_ = pc.SaveSession()
-			return nil
-		}
-		return fmt.Errorf("env var login failed: %w", err)
-	}
-
-	return fmt.Errorf("no credentials available: use vault set or set ETSI_USERNAME/ETSI_PASSWORD")
+	return fmt.Errorf("no credentials available: configure SecretSpec " +
+		"(secretspec.toml) or use 'vault set etsi <username>'")
 }

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/portal"
+	"forge.etsi.org/reimes/etsi-portal-tool/internal/secretspec"
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/vault"
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/web"
 
@@ -188,11 +189,23 @@ func buildVaultCallbacks() web.VaultCallbacks {
 }
 
 // buildWebLoginFunc returns the callback the web package uses for POST /login.
-// It opens the vault (passphrase from ETSI_VAULT_PASSPHRASE), reads the chosen
-// service entry, and authenticates the underlying portal client. Returns the
-// authenticated username on success.
+// It resolves credentials via SecretSpec first (the preferred source), then
+// falls back to the encrypted vault. Returns the authenticated username on
+// success.
 func buildWebLoginFunc(pc *portal.Client) web.LoginFunc {
 	return func(service string) (string, error) {
+		// 1. SecretSpec (preferred).
+		if creds, err := secretspec.LoadETSI(); err == nil {
+			if err := pc.Login(creds.Username, creds.Password); err != nil {
+				return "", fmt.Errorf("portal login (secretspec): %w", err)
+			}
+			if err := pc.SaveSession(); err != nil {
+				slog.Warn("could not cache session after web login", "err", err)
+			}
+			return creds.Username, nil
+		}
+
+		// 2. Vault fallback.
 		if service == "" {
 			service = "etsi"
 		}
@@ -212,7 +225,7 @@ func buildWebLoginFunc(pc *portal.Client) web.LoginFunc {
 			return "", fmt.Errorf("no credentials for service %q: %w", service, err)
 		}
 		if err := pc.Login(entry.Username, entry.Password); err != nil {
-			return "", fmt.Errorf("portal login: %w", err)
+			return "", fmt.Errorf("portal login (vault): %w", err)
 		}
 		if err := pc.SaveSession(); err != nil {
 			// Non-fatal — login succeeded, just couldn't cache.

@@ -14,6 +14,16 @@ secrets/
 mise.local.toml
 .config/mise/mise.local.toml
 
+# SecretSpec — the declaration file (secretspec.toml) is committed because it
+# carries only keys, never values. Per-user override files and the staged
+# native libsecretspec_ffi cdylib are machine-specific and must NOT be pushed.
+secretspec.local.toml
+/lib/
+/libsecretspec_ffi.*
+*.so
+*.dylib
+*.dll
+
 # Go
 *.test
 *.out
