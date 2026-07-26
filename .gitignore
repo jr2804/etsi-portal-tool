@@ -54,3 +54,6 @@ CLAUDE.md
 # blanket ignore for this dir; only the five DOX .md files must be tracked.
 /.agents/*
 !/.agents/*.md
+
+# Beads / Dolt files (added by bd init)
+.beads/proxieddb/
