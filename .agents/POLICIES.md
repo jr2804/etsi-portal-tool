@@ -1,0 +1,96 @@
+# AGENTS.md — POLICIES
+
+Always applicable. Boundaries, priorities, verification, checklist.
+
+## Priorities
+
+1. Correctness
+2. Evidence
+3. Safety
+4. Minimal changes
+5. Consistency
+6. Performance
+
+## Boundaries
+
+- NEVER fabricate paths, commits, APIs, config keys, env vars, test results, or
+  benchmark numbers. If you don't know, say so.
+- NEVER guess at command names, flags, or paths. Read source or run `--help`.
+- NEVER add secrets, API keys, or tokens to files. Use env vars or the vault.
+- NEVER run destructive commands (`rm -rf`, `git reset --hard`,
+  `git push --force`) without explicit confirmation.
+- NEVER delete or move files without explicit instruction.
+- NEVER create temp files in project root. Use dedicated temp dir.
+- NEVER commit to `main`. Create a feature branch first.
+- NEVER log or print vault passphrases or plaintext passwords.
+
+## Change constraints
+
+- Minimal, surgical edits. Preserve existing style.
+- No new dependencies without explicit instruction (project is deliberately
+  low-dep; CGO is forbidden).
+- No unrelated refactoring while fixing a bug.
+- When changing tests, update only directly affected tests.
+- Bulk/repetitive changes must be done via a script, not by hand. Scripts must
+  be idempotent (check state before mutating) and followed by a verification run.
+
+## Code quality
+
+Universal defaults. Project-specific standards live in child `AGENTS.md`.
+
+- **SRP** — one reason to change per module/function. If a name needs "and",
+  split it.
+- **DRY** — before adding a function/constant/config block, check whether one
+  already exists. Extract on the _third_ occurrence (Rule of Three), not earlier.
+- **Redundant code** — remove dead branches, unreachable conditions, and unused
+  params/imports before finishing.
+- **Duplication vs. abstraction** — prefer a little duplication over the wrong
+  premature abstraction.
+- No new code-quality tooling, patterns, or value-object rules by default — opt
+  in per project.
+- Go: idiomatic, godoc comments on exported symbols, `gofmt`-clean.
+
+## ETSI portal specifics
+
+- **Rate limits:** ETSI throttles ~1-2 logins per 5-15 min per source IP.
+  Reuse the cached session; do NOT re-login on every command.
+- **Session cache:** `~/.etsi-portal-tool/session.json` — reuse it.
+- **Credentials:** Argon2id + AES-256-GCM vault at
+  `~/.etsi-portal-tool/vault.enc`, or `ETSI_USERNAME`/`ETSI_PASSWORD` env vars,
+  or browser Cookie header import.
+
+## Completion checklist
+
+- Change solves the stated problem
+- Relevant validation ran (or gaps explicitly stated)
+- No unintended side effects introduced
+- No secrets added or exposed
+
+## Content rules (keep AGENTS.md lean)
+
+- **No tree views.** Generate on demand with `rg --files | tree-cli --fromfile`.
+- **No history.** Git log has it. Only record decisions costly to rediscover
+  (in `.agents/HISTORY.md` with commit refs).
+- **No TODO lists.** Use `bd` (beads) for task tracking.
+
+## Verification
+
+```bash
+mise run build    # go build ./...   — must compile without errors
+mise run vet      # go vet ./...      — must pass
+mise run test     # go test ./...     — must pass (when tests exist)
+```
+
+Every mutation must be followed by an automated check proving it succeeded.
+
+## Response format
+
+Concise and specific. No filler, intros, or restated requirements. Answer
+direct questions directly. For review/debugging/analysis: findings with
+references, conclusion, approach. Mention caveats.
+
+## Closeout
+
+1. Run verification
+2. DOX pass — update nearest owning `AGENTS.md` for any contract change
+3. Report docs intentionally left unchanged and why
