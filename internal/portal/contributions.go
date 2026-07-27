@@ -116,8 +116,10 @@ func (s *DocumentService) postbackAll(pageURL, html string) ([]byte, error) {
 }
 
 // extractFormField extracts the value of a hidden ASP.NET form field.
+// ASP.NET hidden inputs carry both a name and an id attribute with the same
+// value, so we match either to be robust to which one is present.
 func extractFormField(html, fieldName string) string {
-	re := regexp.MustCompile(`id="` + regexp.QuoteMeta(fieldName) + `" value="([^"]*)"`)
+	re := regexp.MustCompile(`(?:name|id)="` + regexp.QuoteMeta(fieldName) + `" value="([^"]*)"`)
 	if m := re.FindStringSubmatch(html); len(m) > 1 {
 		return m[1]
 	}

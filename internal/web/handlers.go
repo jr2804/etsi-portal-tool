@@ -740,17 +740,16 @@ func (s *Server) renderError(w http.ResponseWriter, r *http.Request, code int, m
 }
 
 func filterCommittees(in []portal.Committee, q string) []portal.Committee {
-	if q == "" {
-		out := make([]portal.Committee, len(in))
-		copy(out, in)
-		return out
-	}
-	q = strings.ToLower(q)
 	out := make([]portal.Committee, 0, len(in))
-	for _, c := range in {
-		if strings.Contains(strings.ToLower(c.Name), q) ||
-			strings.Contains(strings.ToLower(c.Desc), q) {
-			out = append(out, c)
+	if q == "" {
+		out = append(out, in...)
+	} else {
+		q = strings.ToLower(q)
+		for _, c := range in {
+			if strings.Contains(strings.ToLower(c.Name), q) ||
+				strings.Contains(strings.ToLower(c.Desc), q) {
+				out = append(out, c)
+			}
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
