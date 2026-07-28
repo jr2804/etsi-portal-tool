@@ -4,7 +4,7 @@
 
 Standalone Python utility scripts for the ETSI portal. Two roles:
 
-1. **Camoufox login bridge** — driven by the Go CLI's `--browser` login mode
+1. **Camoufox login bridge** — driven by the Go CLI's `auth login --browser` mode
    to authenticate against `portal.etsi.org`, bypass per-IP login rate limits,
    and extract all cookies (including `HttpOnly`) for import into the session.
 2. **Reverse-engineering probes** — one-off captures of the SPA's undocumented
@@ -22,7 +22,7 @@ package. They run via `uv` with PEP 723 inline dependencies (no project-level
 | Login bridge: drive Camoufox, POST to `LoginEOL.ashx`, verify via `IsLoggedIn`, print Cookie header to stdout | `camoufox_login.py` |
 | RE probe: capture `GetMeetings` request + response via route interception (non-headless, interactive) | `capture_meetings_payload.py` |
 | RE probe: capture exact `GetMeetings` request body + headers via route interception (headless) | `intercept_meetings.py` |
-| Go side that locates and invokes the bridge script | `internal/cli/login.go` → `loginViaBrowser()` / `resolveScript()` |
+| Go side that locates and invokes the bridge script | `internal/cli/auth.go` → `authLoginViaBrowser()` / `resolveScript()` |
 | Committee-registry generator: parses tb.aspx TB selector → Go literals | `gen_committees.go.js` (node, stdin→stdout) |
 
 ## Local Contracts
@@ -41,7 +41,7 @@ package. They run via `uv` with PEP 723 inline dependencies (no project-level
     author that does **not** provide the `camoufox` module. Never use it.
 - **Go→Python bridge contract:** `camoufox_login.py` takes `<username>
   <password>` as argv, prints diagnostics to **stderr**, and prints **only**
-  the `Cookie:` header string to **stdout** on success. `internal/cli/login.go`
+  the `Cookie:` header string to **stdout** on success. `internal/cli/auth.go`
   runs `uv run <resolved-path> <u> <p>`.
 - **Cross-platform paths:** use `tempfile.gettempdir()`, never hardcoded
   `/tmp/...` (breaks on Windows). All scripts already follow this.

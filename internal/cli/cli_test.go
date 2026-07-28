@@ -51,7 +51,7 @@ func TestRootCmdHasPersistentFlags(t *testing.T) {
 // are registered on the root command.
 func TestRootCmdHasSubcommands(t *testing.T) {
 	expected := []string{
-		"login", "meetings", "tdoc", "documents", "download",
+		"auth", "meetings", "tdoc", "documents", "download",
 		"tc", "vault", "serve", "diagnose", "form", "register",
 		"contrib", "workitems",
 	}
@@ -102,6 +102,10 @@ func TestSubcommandTree(t *testing.T) {
 		parent string
 		child  string
 	}{
+		{"auth", "login"},
+		{"auth", "logout"},
+		{"auth", "status"},
+		{"auth", "refresh"},
 		{"meetings", "list"},
 		{"meetings", "get"},
 		{"tdoc", "create"},

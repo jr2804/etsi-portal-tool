@@ -26,7 +26,7 @@ The project lives at `forge.etsi.org/rep/reimes/etsi-portal-tool.git`
 
 | Area          | Commands                                                                                                        | Auth needed?              |
 | ------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| Auth          | `login`, `diagnose`, `vault`                                                                                    | No (creates session)      |
+| Auth          | `auth login`, `auth status`, `auth logout`, `auth refresh`, `diagnose`, `vault`                              | No (creates session)      |
 | Committees    | `tc list`, `tc get`                                                                                             | No                        |
 | Meetings      | `meetings list`, `meetings get`                                                                                 | No (list), Yes (get)      |
 | Documents     | `documents list`, `documents get`, `documents download`                                                         | No (list), Yes (download) |
@@ -70,11 +70,11 @@ etsi-portal-tool vault set etsi <username>
 # Prompts for password interactively
 
 # Login from vault
-etsi-portal-tool login --vault --verify
+etsi-portal-tool auth login --vault --verify
 
 # Headless: set ETSI_VAULT_PASSPHRASE env var
 export ETSI_VAULT_PASSPHRASE="your-master-passphrase"
-etsi-portal-tool login --vault
+etsi-portal-tool auth login --vault
 ```
 
 **2. Environment variables (quick)**
@@ -82,13 +82,13 @@ etsi-portal-tool login --vault
 ```bash
 export ETSI_USERNAME=reimes
 export ETSI_PASSWORD=your-password
-etsi-portal-tool login --verify
+etsi-portal-tool auth login --verify
 ```
 
 **3. Browser (bypasses IP rate limits)**
 
 ```bash
-etsi-portal-tool login --browser
+etsi-portal-tool auth login --browser
 # Launches Camoufox (anti-detect Firefox) for interactive login
 ```
 
@@ -96,14 +96,14 @@ etsi-portal-tool login --browser
 
 ```bash
 # Copy Cookie header from browser DevTools → Network → request → Headers
-etsi-portal-tool login --cookies "ASP.NET_SessionId=...; .DOTNETNUKE=..."
+etsi-portal-tool auth login --cookies "ASP.NET_SessionId=...; .DOTNETNUKE=..."
 ```
 
 ### Session management
 
 - Session is cached at `~/.etsi-portal-tool/session.json`
 - Subsequent commands reuse the session automatically
-- Session expires after some hours; re-run `login` to refresh
+- Session expires after some hours; re-run `auth login` to refresh
 - Use `diagnose` to check full auth status
 
 ## Workflows
@@ -144,7 +144,7 @@ etsi-portal-tool documents list -m 82821 -t stq --nbr 10
 
 ```bash
 # 1. Login first
-etsi-portal-tool login --vault
+etsi-portal-tool auth login --vault
 
 # 2. Download a single document by numeric ID
 etsi-portal-tool documents download 339450
@@ -324,7 +324,7 @@ etsi-portal-tool tdoc show 339463 --json
 
 ```bash
 # Use a non-default profile for credentials/config
-etsi-portal-tool --profile work login --vault
+etsi-portal-tool --profile work auth login --vault
 etsi-portal-tool --profile work meetings list --tc STQ
 ```
 
@@ -332,11 +332,11 @@ etsi-portal-tool --profile work meetings list --tc STQ
 
 1. **Session expiry:** The ETSI portal session expires after some hours
    of inactivity. If commands start failing with auth errors, re-run
-   `login --vault` to refresh.
+   `auth login --vault` to refresh.
 
 2. **Rate limiting:** The ETSI portal has IP-level rate limiting on the
-   EOL login endpoint. If `login` fails repeatedly with correct
-   credentials, use `login --browser` (Camoufox) or `login --cookies`
+   EOL login endpoint. If `auth login` fails repeatedly with correct
+   credentials, use `auth login --browser` (Camoufox) or `auth login --cookies`
    to bypass.
 
 3. **Registration endpoint:** The tool uses the `Register` REST endpoint

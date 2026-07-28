@@ -329,7 +329,7 @@ User logs in via their regular browser, copies the `Cookie:` header from
 DevTools, and imports it:
 
 ```bash
-etsi-portal-tool login --cookies "ASPSESSIONID...=...; .DOTNETNUKE=..."
+etsi-portal-tool auth login --cookies "ASPSESSIONID...=...; .DOTNETNUKE=..."
 ```
 
 ## Language/Framework Notes
