@@ -18,3 +18,84 @@ run = "go vet ./..."
 [tasks.test]
 description = "Run all Go tests (go test ./...)"
 run = "go test ./..."
+
+# Release automation: CalVer versioning (YYYY.M.N; N increments per release,
+# resets to 1 each new month), cross-compiles linux/amd64+arm64, windows/amd64,
+# darwin/arm64, generates SHA256SUMS + changelog, then commits/tags/pushes and
+# creates a GitLab release via glab. Dry-run first: `mise run release-check`.
+[tasks.release]
+description = "Cut a release: bump CalVer, cross-compile 4 targets, push tag, create GitLab release (glab)"
+shell = "bash -c"
+run = '''
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+[ "$(git rev-parse --abbrev-ref HEAD)" = "main" ] || { echo "ERROR: release runs on main only"; exit 1; }
+[ -z "$(git status --porcelain)" ] || { echo "ERROR: working tree not clean"; exit 1; }
+command -v glab >/dev/null || { echo "ERROR: glab not found"; exit 1; }
+
+subjects=$(git log "$(git describe --tags --abbrev=0)"..HEAD --pretty=%s)
+[ -n "$subjects" ] || { echo "ERROR: no commits since last tag"; exit 1; }
+
+# CalVer YYYY.M.N: N increments within the current month, resets otherwise
+year=$(date +%Y); month=$(date +%-m)
+last_cal=$(git tag --list 'v2*' --sort=-v:refname | head -1)
+if [ -z "$last_cal" ]; then n=1
+else
+  IFS=. read -r ly lm ln <<<"${last_cal#v}"
+  if [ "$ly" = "$year" ] && [ "$lm" = "$month" ]; then n=$((ln+1)); else n=1; fi
+fi
+next="$year.$month.$n"
+tag="v$next"; echo "== version: $next =="
+
+sed -i "s|const Version = \".*\"|const Version = \"$next\"|" internal/version/version.go
+
+mkdir -p dist/release; rm -f dist/release/*
+for t in linux/amd64 linux/arm64 windows/amd64 darwin/arm64; do
+  os=${t%/*}; arch=${t#*/}; ext=""; [ "$os" = windows ] && ext=".exe"
+  CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath \
+    -ldflags "-s -w" -o "dist/release/etsi-portal-tool-$os-$arch$ext" ./cmd/etsi-portal-tool
+done
+( cd dist/release && sha256sum etsi-portal-tool-* > SHA256SUMS.txt )
+
+{ echo "## Changes since $last_tag"; echo;
+  echo "$subjects" | sed 's/^/- '; } > dist/release/NOTES.md
+
+mise run test >/dev/null && echo "== tests passed =="
+git add internal/version/version.go
+git commit -m "chore(release): $tag"
+git tag -a "$tag" -m "Release $tag"
+git push origin main "$tag"
+glab release create "$tag" dist/release/* --notes-file dist/release/NOTES.md
+echo "== released $tag =="
+'''
+
+# Same pipeline as `release` but stops after building artifacts — no version
+# bump on disk, no commit/tag/push/upload.
+[tasks.release-check]
+description = "Dry-run the release: compute next CalVer + cross-compile all targets into dist/release/ (no push)"
+shell = "bash -c"
+run = '''
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+subjects=$(git log "$(git describe --tags --abbrev=0)"..HEAD --pretty=%s)
+[ -n "$subjects" ] || { echo "no commits since last tag"; exit 1; }
+year=$(date +%Y); month=$(date +%-m)
+last_cal=$(git tag --list 'v2*' --sort=-v:refname | head -1)
+if [ -z "$last_cal" ]; then n=1
+else
+  IFS=. read -r ly lm ln <<<"${last_cal#v}"
+  if [ "$ly" = "$year" ] && [ "$lm" = "$month" ]; then n=$((ln+1)); else n=1; fi
+fi
+next="$year.$month.$n"
+echo "== dry-run: next version v$next =="
+mkdir -p dist/release; rm -f dist/release/*
+for t in linux/amd64 linux/arm64 windows/amd64 darwin/arm64; do
+  os=${t%/*}; arch=${t#*/}; ext=""; [ "$os" = windows ] && ext=".exe"
+  CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -ldflags "-s -w" \
+    -o "dist/release/etsi-portal-tool-$os-$arch$ext" ./cmd/etsi-portal-tool
+done
+( cd dist/release && sha256sum etsi-portal-tool-* > SHA256SUMS.txt )
+ls -la dist/release/
+echo "== dry-run ok (nothing pushed) =="
+'''
