@@ -1,5 +1,6 @@
 [tools]
-go = "latest"
+# go.mod requires <=1.26.x: enetx/http2 v1.0.26 is incompatible with Go 1.27+
+go = "1.26.4"
 
 # helper tool for bypassing bot detection on websites during development
 "pipx:cloverlabs-camoufox" = "latest"

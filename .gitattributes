@@ -1,0 +1,6 @@
+# Normalize line endings: LF everywhere (WSL/Linux + Windows editors agree),
+# prevents CRLF working-tree drift that breaks mise/bash tasks.
+* text=auto eol=lf
+
+# Binary assets
+*.png binary
