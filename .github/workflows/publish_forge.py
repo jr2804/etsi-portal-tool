@@ -60,7 +60,7 @@ def main():
             sys.exit(f"upload failed: {body}")
         links.append({
             "name": f,
-            "url": f"{BASE.replace('/api/v4', '')}/{path.lstrip('/')}",
+            "url": f"{BASE}{path}",  # full API URL = canonical download link
         })
 
     # 2. create the release (409 = already exists -> update description only)
