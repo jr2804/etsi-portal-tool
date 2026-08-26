@@ -1,0 +1,42 @@
+# DOX — internal/mcp
+
+## Purpose
+
+Minimal MCP (Model Context Protocol) server over stdio, exposing the portal
+client to AI agents. Newline-delimited JSON-RPC 2.0, zero external
+dependencies — deliberately hand-rolled per the repo's low-dep policy.
+
+## Ownership
+
+| Responsibility                     | Owned by      |
+|------------------------------------|---------------|
+| JSON-RPC framing + method dispatch | `server.go`   |
+| Tool registry + schema helpers     | `tools.go`    |
+
+## Local Contracts
+
+- **Protocol surface:** `initialize`, `ping`, `tools/list`, `tools/call`
+  only. `notifications/initialized` is tracked and gates `tools/call`
+  (error -32002 before init). No resources/prompts support — add only if a
+  real client need appears.
+- **Version negotiation:** echo the client's requested protocolVersion when
+  listed in `protocolVersions`, else `defaultProtocolVersion`.
+- **Tool errors are results, not RPC errors:** handler failures return
+  `isError: true` tool results; JSON-RPC errors are reserved for protocol
+  misuse (-32700/-32601/-32602).
+- **No secretspec/vault imports here.** Client construction and session
+  handling are injected via `Deps` from `internal/cli` (`newPortalClient`,
+  `ensureSession`) to avoid an import cycle and keep this package pure.
+- **Tools are thin wrappers over `internal/portal`.** Do not duplicate CLI
+  flag logic; call the portal service methods directly. Each tool call gets
+  a fresh client (cached session on disk makes this cheap).
+- **Public vs authenticated:** portal endpoints that need no login (meetings,
+  committees, TDoc list/resolve) must pass `auth=false` to `withClient`.
+- **stdout is protocol-only.** Never print to stdout; logs go to stderr.
+
+## When Touching This
+
+- New tool: add to `Tools()` in `tools.go` with an `obj(...)` schema; follow
+  the `parseArgs(raw, &a)` + `marshal(v)` pattern. Add a server test.
+- Tool schemas: required fields are hoisted into the schema-level `required`
+  array by `obj()`; never leave a `required` key inside a property.

@@ -36,6 +36,20 @@ The project lives at `forge.etsi.org/rep/reimes/etsi-portal-tool.git`
 | Work items    | `workitems list`                                                                                                | No                        |
 | Debug         | `form test`, `form submit`, `diagnose`                                                                          | Varies                    |
 
+## MCP Server Mode (AI agents)
+
+`etsi-portal-tool mcp` runs the tool as an MCP stdio server
+(newline-delimited JSON-RPC 2.0). Prefer this over shelling out to the CLI
+when operating as an AI agent — typed tool schemas, no pterm parsing.
+
+Tools (v0.1): `etsi_committees`, `etsi_meetings_list`, `etsi_meeting_get`,
+`etsi_tdoc_list`, `etsi_tdoc_get`, `etsi_auth_status`, `etsi_whoami`,
+`etsi_registration_status`, `etsi_registration_signup`,
+`etsi_registration_cancel`. Mutating tools: signup/cancel only. Auth is
+identical to the CLI (cached session, SecretSpec, vault fallback).
+
+Register (Hermes): `hermes mcp add etsi-portal-tool --command <binary> --args mcp`
+
 ## Setup & Authentication
 
 ### Building from source

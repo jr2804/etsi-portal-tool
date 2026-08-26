@@ -151,6 +151,27 @@ etsi-portal-tool documents download "STQ(26)082030" -m 82821 -t stq
   contrib        Dump contribution/TDoc page HTML for debugging
   form           Low-level ASPX form test/submit (debugging)
   serve          Run the local web GUI (M4) — PWA-installable on Android/iOS
+  mcp            Run as an MCP server over stdio (AI agent integration)
+```
+
+### MCP server (AI agents)
+
+Expose the portal operations as typed MCP tools over stdio:
+
+```bash
+etsi-portal-tool mcp
+```
+
+Speaks the MCP stdio transport (newline-delimited JSON-RPC 2.0, protocol
+versions 2024-11-05 … 2025-06-18). Tools: `etsi_committees`,
+`etsi_meetings_list`, `etsi_meeting_get`, `etsi_tdoc_list`, `etsi_tdoc_get`,
+`etsi_auth_status`, `etsi_whoami`, `etsi_registration_status`,
+`etsi_registration_signup`, `etsi_registration_cancel`. Public tools need no
+login; session/registration tools reuse the cached session and auto-login
+via SecretSpec/vault like the CLI. Register e.g. with Hermes:
+
+```bash
+hermes mcp add etsi-portal-tool --command /path/to/etsi-portal-tool --args mcp
 ```
 
 ### Web GUI (M4)
