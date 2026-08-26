@@ -13,10 +13,12 @@ done
 
 [tasks.vet]
 description = "Run go vet on all packages (go vet ./...)"
+shell = "bash -c"
 run = "go vet ./..."
 
 [tasks.test]
 description = "Run all Go tests (go test ./...)"
+shell = "bash -c"
 run = "go test ./..."
 
 # Release automation: CalVer versioning (YYYY.M.N; N increments per release,
@@ -51,7 +53,14 @@ tag="v$next"; echo "== version: $next =="
 
 sed -i "s|const Version = \".*\"|const Version = \"$next\"|" internal/version/version.go
 
-mise run test >/dev/null && echo "== tests passed =="
+# Run tests directly (NOT via `mise run test`: that task would use the platform
+# default shell on Windows/pwsh, and mise may return 0 even when a nested task fails)
+if ! go test ./...; then
+  echo "ERROR: tests failed - release aborted"
+  git checkout -- internal/version/version.go
+  exit 1
+fi
+echo "== tests passed =="
 git add internal/version/version.go
 git commit -m "chore(release): $tag"
 git tag -a "$tag" -m "Release $tag"
