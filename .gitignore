@@ -5,6 +5,9 @@ etsi-portal-tool.exe
 /dist/
 /release/
 
+# Personal scratch space (meeting agendas, working notes)
+/workspace/
+
 # Secrets / local config
 .env
 .env.local
