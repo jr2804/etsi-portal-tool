@@ -1,15 +1,25 @@
+# mise configuration
+# Task definitions are in conf.d/*.toml files (automatically loaded by mise)
 [tools]
+# basic frameworks that should always be available
+node = "latest"
+bun = "latest"
+
 # go.mod requires <=1.26.x: enetx/http2 v1.0.26 is incompatible with Go 1.27+
 go = "1.26.4"
+
+# Linter/formatter/type checker tools
+"ruff" = "latest"
+"ty" = "latest"
+"rumdl" = "latest"
+"pipx:git+https://codeberg.org/jr2804/clean-sort.git" = "latest"
+"pipx:codespell" = "latest"
 
 # helper tool for bypassing bot detection on websites during development
 "pipx:cloverlabs-camoufox" = "latest"
 
 # coding agent tools
 "pipx:graphifyy" = { version = "latest", extras = ["mcp"] }
-
-# Markdown formatter/linter
-"rumdl" = "latest"
 
 # beads + database
 "github:gastownhall/beads" = "latest"
@@ -18,6 +28,9 @@ go = "1.26.4"
 # CLI tools rg and tree-cli -> use `rg --files | tree-cli --fromfile` to get a nice tree view of the project files
 ripgrep = "latest"
 "github:peteretelej/tree" = { version = "latest", rename_exe = "tree-cli" }
+
+[settings.npm]
+package_manager = "bun"
 
 [settings.pipx]
 uvx = true

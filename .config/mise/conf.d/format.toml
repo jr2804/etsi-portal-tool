@@ -1,9 +1,8 @@
 [tasks.format]
-description = "Format code "
-#run = ["undersort src tests", "ruff format src tests", "ruff check src tests --select I --fix"]
+description = "Format code"
 run = ""
 # TODO: which go formatters to use? gofmt, goimports, gofumpt, etc.?
 
 [tasks.format-md]
 description = "Lint and reformat Markdown files with rumdl"
-run = "rumdl fmt --config .config/rumdl.toml src/ docs/ tests/ ./"
+run = "rumdl fmt --config .config/rumdl.toml docs/ scripts/ internal/ cmd/ ./"

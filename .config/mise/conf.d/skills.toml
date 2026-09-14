@@ -1,1 +1,3 @@
-# skill installation scripts - to be added...
+[tasks.add-skills]
+description = "Install agent skills for AI assistants (driven by data/dev-features.csv and skills.csv)"
+run = "uv run .config/mise/scripts/install_dev_features.py add-skills"
