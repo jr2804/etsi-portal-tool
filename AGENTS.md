@@ -89,6 +89,7 @@ docs unchanged, but the DOX pass still must happen.
 
 | Child                           | Scope                  | Purpose                                                                             |
 | ------------------------------- | ---------------------- | ----------------------------------------------------------------------------------- |
+| `docs/AGENTS.md`                | `docs/`                | Portal protocol + reverse-engineering documentation contracts                       |
 | `internal/auth/AGENTS.md`       | `internal/auth/`       | EOL authentication against portal.etsi.org (LoginEOL.ashx)                          |
 | `internal/secretspec/AGENTS.md` | `internal/secretspec/` | SecretSpec Go SDK wrapper (credential resolution; build tag `embed_lib`)            |
 | `internal/vault/AGENTS.md`      | `internal/vault/`      | Argon2id + AES-256-GCM encrypted credential vault (fallback source)                 |

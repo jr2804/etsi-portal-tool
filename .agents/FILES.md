@@ -18,7 +18,7 @@ Kept compact — agents hallucinate less when they know where definitions live.
 | SecretSpec native lib stage | `lib/` (gitignored)                            | `libsecretspec_ffi.{so,dylib,dll}`, build tag `-tags embed_lib`     |
 | Vault location / config dir | `internal/vault/vault.go`                      | `ConfigDir()`, `vault.enc`                                          |
 | Vault on-disk format        | `internal/vault/vault.go`                      | `[salt 32][nonce 12][ciphertext+tag]`, Argon2id params              |
-| Credential sources          | `internal/cli/login.go` (`resolveCredentials`) | SecretSpec → vault fallback; `ETSI_VAULT_PASSPHRASE` (vault only)   |
+| Credential sources          | `internal/cli/auth.go` (`resolveCredentials`)  | SecretSpec → vault fallback; `ETSI_VAULT_PASSPHRASE` (vault only)   |
 | Session cache               | `internal/session/store.go`                    | `~/.etsi-portal-tool/session.json`                                  |
 | TLS impersonation profiles  | `internal/tlsclient/tlsclient.go`              | SURF (Chrome/Firefox)                                               |
 | Portal REST endpoints       | `internal/portal/client.go`, `meetings.go`     | `Meetings.svc/GetMeetings`, `IsLoggedIn`                            |
@@ -30,6 +30,6 @@ Kept compact — agents hallucinate less when they know where definitions live.
 | Template loader             | `internal/web/templates.go`                    | `//go:embed templates/*`                                            |
 | Vendored web libs           | `internal/web/static/vendor/`                  | `pico.min.css` v2.0.6, `htmx.min.js` v2.0.4                         |
 | PWA assets                  | `internal/web/static/`                         | `manifest.webmanifest`, `sw.js`, `app.js`                           |
-| Cobra command tree          | `internal/cli/*.go`                            | root, serve, login, meetings, tdoc, …                               |
+| Cobra command tree          | `internal/cli/*.go`                            | root, auth, serve, meetings, tdoc, …                                |
 | Build/test tasks            | `.config/mise/conf.d/go.toml`                  | `mise run build\|vet\|test`                                         |
 | Go module                   | `go.mod`                                       | `module forge.etsi.org/reimes/etsi-portal-tool`, Go 1.26.4          |

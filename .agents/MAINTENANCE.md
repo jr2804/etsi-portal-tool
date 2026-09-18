@@ -27,6 +27,6 @@ How to keep `.agents/` files current.
 
 ## Subtree AGENTS.md files
 
-Subtree `internal/*/AGENTS.md` files own their own local contracts and Child DOX
-Index. When a package boundary changes, update both the subtree file and the
-root Child DOX Index.
+Subtree `internal/*/AGENTS.md` and `docs/AGENTS.md` files own their own local
+contracts and Child DOX Index. When a package or docs boundary changes, update
+both the subtree file and the root Child DOX Index.

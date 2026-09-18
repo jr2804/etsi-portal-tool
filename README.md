@@ -1,48 +1,66 @@
 # etsi-portal-tool
 
-A cross-platform CLI + Web GUI for managing operations on the ETSI portal
-(`portal.etsi.org`) — designed for ETSI delegates across **any** technical
-committee. Built in Go: one static binary, no runtime dependencies.
+A cross-platform CLI and web GUI for working with the **ETSI portal**
+(`portal.etsi.org`) and its 3GPP counterpart (`portal.3gpp.org`): browse
+committees, meetings and TDocs, download documents in bulk, register for
+meetings, and upload contributions — from the terminal, an installable web
+app, or an AI agent over MCP.
+
+Ships as a single static Go binary with no runtime dependencies.
 
 ![Go](https://img.shields.io/badge/Go-1.26-blue)
 [![forge.etsi.org](https://img.shields.io/badge/hosted-forge.etsi.org-blueviolet)](https://forge.etsi.org/rep/reimes/etsi-portal-tool)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-## Features
+## Why
 
-| Area | Commands | Status |
-|------|----------|--------|
-| Auth | `login`, `diagnose`, `vault` | ✅ Done |
-| Meetings | `list` (with date filters, limit, recursive), `get` | ✅ Done |
-| Documents | `list` (with type/search/pagination), `get`, `download`, `url` | ✅ Done |
-| Committees | `tc list`, `tc get` | ✅ Done |
-| Write ops | registration, TDoc create/edit/upload | ✅ Done |
-| Work items | `workitems list` (committee agenda items) | ✅ Done |
-| Web GUI | Chi + html/template + HTMX, PWA | ✅ Done |
-| Publishing | releases, docs, CI | ✅ M5 |
+The ETSI portal is a hybrid ASP.NET (DotNetNuke) + Classic ASP site with no
+public API for a delegate's routine tasks. This tool wraps the discovered REST
+endpoints, ASPX form posts, and HTML surfaces behind one command set, so
+meeting discovery, document download, registration, and TDoc upload can be
+scripted instead of clicked.
 
-## Quick start
+## What you can do
 
-### Option 1: Download a pre-built binary
+| Area | Commands |
+|------|----------|
+| Authentication | `auth login`, `auth logout`, `auth status`, `auth refresh`, `diagnose` |
+| Credentials | `vault init`, `vault set`, `vault get`, `vault list`, `vault rm`, `vault passwd` |
+| Committees | `tc list`, `tc get` |
+| Meetings | `meetings list` (date range, limit, recursive), `meetings get` |
+| Documents | `documents list`, `documents get`, `documents download`, `documents url` |
+| Bulk download | `download meeting`, `download list`, `download extract`, `download open` |
+| Registration | `register status`, `register signup`, `register cancel`, `register person`, `register roles`, `register whoami` |
+| TDoc write ops | `tdoc create`, `tdoc edit`, `tdoc show`, `tdoc upload` |
+| Work items | `workitems list` (committee agenda items) |
+| Web GUI | `serve` — PWA-installable on Android/iOS |
+| AI agents | `mcp` — typed MCP tools over stdio |
 
-Grab the latest release for your platform from the
+Run `etsi-portal-tool <command> --help` for the flags of any command.
+
+## Requirements
+
+- An ETSI (EOL) account — ETSI and 3GPP share the same login.
+- To build from source: Go 1.26+.
+
+## Install
+
+### Pre-built binary (recommended)
+
+Download the build for your platform from the
 [releases page](https://forge.etsi.org/rep/reimes/etsi-portal-tool/-/releases)
-(versions use CalVer, `vYYYY.M.N`):
+(versions are CalVer, `vYYYY.M.N`) — `linux-amd64`, `linux-arm64`,
+`darwin-amd64`, `darwin-arm64`, `windows-amd64`.
 
 ```bash
-# Linux x86-64 — after downloading etsi-portal-tool-linux-amd64
+# Linux / macOS: after downloading the binary for your platform
 chmod +x etsi-portal-tool-linux-amd64
 ./etsi-portal-tool-linux-amd64 --help
 
-# macOS ARM (Apple Silicon) — after downloading etsi-portal-tool-darwin-arm64
-chmod +x etsi-portal-tool-darwin-arm64
-
-# Windows x86-64 — download etsi-portal-tool-windows-amd64.exe and run it
+# Windows: run etsi-portal-tool-windows-amd64.exe
 ```
 
-### Option 2: Build from source
-
-Requires Go 1.26+.
+### Build from source
 
 ```bash
 git clone https://forge.etsi.org/rep/reimes/etsi-portal-tool.git
@@ -50,107 +68,166 @@ cd etsi-portal-tool
 go build -o bin/etsi-portal-tool ./cmd/etsi-portal-tool/
 ```
 
-## Authentication (EOL)
-
-ETSI and 3GPP share the **EOL (ETSI Online)** login. The flow:
-
-1. (optional) `GET https://portal.etsi.org/tb.aspx` — establishes session
-2. `POST https://portal.etsi.org/ETSIPages/LoginEOL.ashx`
-   - `Content-type: application/json; charset=UTF-8`
-   - Body: `{"username": "...", "password": "..."}`
-   - Response: empty body on success, `Failed` on bad credentials / lockout /
-     IP rate-limit
-
-### Credential Vault (recommended)
-
-Credentials are stored in an **Argon2id + AES-256-GCM** encrypted vault at
-`~/.etsi-portal-tool/vault.enc`:
+## Quick start
 
 ```bash
-# Initialize the vault (creates ~/.etsi-portal-tool/vault.enc)
+# 1. Create the encrypted vault and store your ETSI credentials
 etsi-portal-tool vault init
+etsi-portal-tool vault set etsi <your-username>   # prompts for the password
 
-# Store ETSI/3GPP credentials
-etsi-portal-tool vault set etsi <username>
-# Prompts for password interactively, or pass as third arg
+# 2. Log in and verify (caches the session)
+etsi-portal-tool auth login --vault --verify
 
-# Login using vault credentials
-etsi-portal-tool login --vault
+# 3. Use it
+etsi-portal-tool tc list
+etsi-portal-tool meetings list --tc STQ -r
+```
 
-# For headless/agent use, set ETSI_VAULT_PASSPHRASE env var
+The session is cached at `~/.etsi-portal-tool/session.json` and reused by every
+later command. ETSI throttles logins per source IP, so log in once — prefer
+`auth status` over `auth refresh`.
+
+## Authentication
+
+### Where credentials come from
+
+`auth login` (default mode) resolves the username/password pair in this order:
+
+1. **SecretSpec** — declared in `secretspec.toml`, provisioned by your chosen
+   provider (keyring, dotenv, 1Password, Vault, …) via `SECRETSPEC_PROVIDER` /
+   `SECRETSPEC_PROFILE`. Compiled in only when building with `-tags
+   embed_lib` **and** the native `libsecretspec_ffi` cdylib staged under `lib/`.
+2. **Encrypted vault** — `~/.etsi-portal-tool/vault.enc`, encrypted with
+   Argon2id + AES-256-GCM. This is the source available in the standard
+   pre-built binary.
+
+`ETSI_USERNAME` and `ETSI_PASSWORD` are **not** read from the environment.
+The only environment variables the tool reads are `ETSI_VAULT_PASSPHRASE` (the
+vault master passphrase, for headless/agent use) and the `SECRETSPEC_*` pair.
+
+### Login modes
+
+Pick exactly one mode per `auth login` call:
+
+| Mode | Flag | Use when |
+|------|------|----------|
+| Credentials | *(default)* | SecretSpec or the vault is configured |
+| Vault | `--vault` | Read credentials from the encrypted vault (`--service` picks the service name, default `etsi`) |
+| Cookies | `--cookies "<header>"` | Your network's WAF blocks programmatic login — paste a `Cookie:` header from a working browser session |
+| Browser | `--browser` | Same problem, automated: launches Camoufox (anti-detect Firefox) to log in and harvest all cookies, including HttpOnly |
+
+Add `--verify` to probe `IsLoggedIn` after authenticating.
+
+```bash
+etsi-portal-tool auth login --vault --verify
+etsi-portal-tool auth login --cookies "GItbid=275; ASPSESSIONID...=...; .ASPXAUTH=..."
+etsi-portal-tool auth login --browser
+```
+
+### Managing the vault
+
+```bash
+etsi-portal-tool vault init          # create ~/.etsi-portal-tool/vault.enc
+etsi-portal-tool vault set etsi      # add/update a service (prompts for the password)
+etsi-portal-tool vault list
+etsi-portal-tool vault get etsi
+etsi-portal-tool vault rm etsi
+etsi-portal-tool vault passwd        # change the master passphrase
+```
+
+For headless or agent use, set the passphrase in the environment so nothing
+prompts:
+
+```bash
 export ETSI_VAULT_PASSPHRASE="your-master-passphrase"
-etsi-portal-tool login --vault
+etsi-portal-tool auth login --vault
 ```
 
-### Env-var fallback
+### Multiple accounts
 
-When no vault is configured, the tool reads `ETSI_USERNAME` and
-`ETSI_PASSWORD` from the environment:
+Every command accepts the global `-p, --profile <name>` flag to keep separate
+credentials and session state per delegate.
 
-```bash
-export ETSI_USERNAME=your-username
-export ETSI_PASSWORD=your-password
-etsi-portal-tool login --verify
-```
+### Troubleshooting
 
-### Cookie-import fallback
+- **`Failed` on a correct password** — ETSI rate-limits logins per source IP
+  (1–2 attempts, then a 5–15 minute block). Reuse the cached session, or
+  authenticate via `--browser` / `--cookies` from a different network.
+- **Session expired** — `etsi-portal-tool auth status`, then `auth refresh`.
+- **Anything else** — `etsi-portal-tool diagnose` prints a full login and
+  session report.
 
-Some corporate networks see their ETSI login attempts rejected by IP-level
-rate limits even with correct credentials (the JSON POST to LoginEOL.ashx is
-unusual traffic; ETSI seems to throttle/lock per source IP). For those
-sessions, capture a `Cookie:` header from a successful browser login and
-import it:
-
-```bash
-etsi-portal-tool login --cookies "GItbid=275; ASPSESSIONIDxxx=...; .ASPXAUTH=..."
-```
+The full auth protocol (EOL flow, cookies, WAF notes) is documented in
+[docs/AUTHENTICATION.md](docs/AUTHENTICATION.md).
 
 ## Usage
 
-### Quickly
+### Committees and meetings
 
 ```bash
-# Authenticate
-etsi-portal-tool login --vault
-
-# List committees
 etsi-portal-tool tc list
+etsi-portal-tool tc get STQ
 
-# List meetings for STQ (recursive includes sub-committees)
-etsi-portal-tool meetings list --tc STQ -r
+etsi-portal-tool meetings list --tc STQ -r                      # recursive, incl. sub-committees
 etsi-portal-tool meetings list --tc STQ -s 2026-06-01 -e 2026-12-31 -l 5
-
-# Show meeting details
+etsi-portal-tool meetings list --tc STQ -a                      # include past meetings
 etsi-portal-tool meetings get 82821 --tc STQ
+```
 
-# List documents for a meeting
+### Documents
+
+```bash
 etsi-portal-tool documents list -m 82821 -t stq --type Draft
 etsi-portal-tool documents list -m 82821 -t stq --head 5
-etsi-portal-tool documents list -m 82821 -t stq --nbr 10
-
-# Download a document
+etsi-portal-tool documents list -m 82821 -t stq --search "study item"
+etsi-portal-tool documents get 339450
+etsi-portal-tool documents url 339450
 etsi-portal-tool documents download 339463
-etsi-portal-tool documents download "STQ(26)082030" -m 82821 -t stq
+etsi-portal-tool documents download "STQ(26)082030" -o report.pdf
 ```
 
-### Subcommands overview
+### Bulk download
 
+```bash
+etsi-portal-tool download meeting -m 82821 -t stq -o ./tdocs --extract
+etsi-portal-tool download list ./tdocs
+etsi-portal-tool download open ./tdocs
 ```
-  login          Authenticate against the ETSI portal
-  diagnose       Full login + session diagnostic report
-  vault          Manage the encrypted credential vault
-  meetings       List and manage ETSI meetings
-  documents      List, inspect, and download technical documents (TDocs)
-  download       Bulk-download and manage meeting document archives
-  register       Manage meeting registration (status, signup, cancel, person, roles)
-  tdoc           TDoc write operations (create, edit, show, upload)
-  tc             List and inspect ETSI technical committees
-  workitems      List work items (agenda items) for a committee
-  contrib        Dump contribution/TDoc page HTML for debugging
-  form           Low-level ASPX form test/submit (debugging)
-  serve          Run the local web GUI (M4) — PWA-installable on Android/iOS
-  mcp            Run as an MCP server over stdio (AI agent integration)
+
+### Meeting registration
+
+```bash
+etsi-portal-tool register whoami                # am I logged in?
+etsi-portal-tool register status 82821          # registration status for a meeting
+etsi-portal-tool register roles 82821           # roles available for a meeting
+etsi-portal-tool register signup 82821
+etsi-portal-tool register cancel 82821
+etsi-portal-tool register person
 ```
+
+### Uploading a contribution (TDoc)
+
+```bash
+etsi-portal-tool tdoc create --meeting 82821 --tbid 275 \
+  --title "Report of STQ#81" --type 9
+etsi-portal-tool tdoc upload <contribution-id> ./report.pdf
+etsi-portal-tool tdoc show <contribution-id>
+```
+
+### Web GUI
+
+```bash
+export ETSI_VAULT_PASSPHRASE="your-master-passphrase"   # so the server can read the vault
+etsi-portal-tool serve                                  # http://127.0.0.1:8080
+```
+
+Open the URL in a modern browser. On Android Chrome or Edge use *Install app* /
+*Add to Home Screen*; on iOS Safari use the share menu → *Add to Home Screen*.
+The installed app gets its own launcher icon and runs standalone.
+
+> **Security:** `serve` binds to `127.0.0.1:8080` by default. `--bind-public`
+> allows other interfaces, but there is no built-in authentication for
+> LAN/internet exposure — put a reverse proxy with real auth in front of it.
 
 ### MCP server (AI agents)
 
@@ -160,84 +237,87 @@ Expose the portal operations as typed MCP tools over stdio:
 etsi-portal-tool mcp
 ```
 
-Speaks the MCP stdio transport (newline-delimited JSON-RPC 2.0, protocol
-versions 2024-11-05 … 2025-06-18). Tools: `etsi_committees`,
-`etsi_meetings_list`, `etsi_meeting_get`, `etsi_tdoc_list`, `etsi_tdoc_get`,
-`etsi_auth_status`, `etsi_whoami`, `etsi_registration_status`,
-`etsi_registration_signup`, `etsi_registration_cancel`. Public tools need no
-login; session/registration tools reuse the cached session and auto-login
-via SecretSpec/vault like the CLI. Register e.g. with Hermes:
+It speaks the MCP stdio transport (newline-delimited JSON-RPC 2.0; protocol
+versions 2024-11-05, 2025-03-26, 2025-06-18). Any MCP-capable client can
+launch it:
+
+```json
+{
+  "mcpServers": {
+    "etsi-portal-tool": {
+      "command": "etsi-portal-tool",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+Tools: `etsi_committees`, `etsi_meetings_list`, `etsi_meeting_get`,
+`etsi_tdoc_list`, `etsi_tdoc_get`, `etsi_auth_status`, `etsi_whoami`,
+`etsi_registration_status`, `etsi_registration_signup`,
+`etsi_registration_cancel`. The public queries need no login; session and
+registration tools reuse the cached session and auto-login via
+SecretSpec/vault, exactly like the CLI.
+
+## Documentation
+
+| Document | Contents |
+|----------|----------|
+| [docs/README.md](docs/README.md) | Documentation index |
+| [docs/AUTHENTICATION.md](docs/AUTHENTICATION.md) | EOL auth protocol, cookies, WAF workarounds |
+| [docs/reverse-engineering-api.md](docs/reverse-engineering-api.md) | How the portal's REST/ASPX endpoints were discovered |
+| [AGENTS.md](AGENTS.md) | Contributor/agent work contract for this repository |
+
+## Development
 
 ```bash
-hermes mcp add etsi-portal-tool --command /path/to/etsi-portal-tool --args mcp
+mise run build     # go build ./...
+mise run vet       # go vet ./...
+mise run test      # go test ./...
 ```
 
-### Web GUI (M4)
+Releases use CalVer (`vYYYY.M.N`) and are cut with `mise run release` from
+`main`; a GitHub Actions mirror builds the cross-platform binaries and
+publishes them to the forge release. Dry-run with `mise run release-check`.
 
-Run the local web UI on loopback:
+### Project layout
 
-```bash
-export ETSI_VAULT_PASSPHRASE="your-master-passphrase"   # so login can read the vault
-etsi-portal-tool serve                                  # http://127.0.0.1:8080
-```
-
-Open the URL in any modern browser. On Android Chrome or Edge, use the
-*Install app* / *Add to Home Screen* menu to install as a PWA. On iOS Safari,
-use the share menu → *Add to Home Screen*. The installed app gets its own
-launcher icon and runs in standalone mode.
-
-> **Security:** `serve` binds to `127.0.0.1:8080` by default. To bind a
-> public interface pass `--bind-public`, but be aware there is no built-in
-> authentication for LAN/internet exposure — put a reverse proxy with proper
-> auth in front of it.
-
-## Project layout
-
-```
+```text
 etsi-portal-tool/
 ├── cmd/etsi-portal-tool/       # main entry point
+├── cmd/probe/                  # reverse-engineering probes
 ├── internal/
 │   ├── auth/                   # EOL login, cookie import, session verify
 │   ├── cli/                    # Cobra commands
+│   ├── mcp/                    # MCP stdio server
 │   ├── portal/                 # portal API + HTML scraping (read + write ops)
+│   ├── secretspec/             # SecretSpec credential resolution
 │   ├── session/                # persistent cookie storage
 │   ├── vault/                  # Argon2id + AES-256-GCM credential vault
 │   └── web/                    # Chi + html/template + HTMX server (PWA)
 ├── scripts/                    # Camoufox login bridge, RE probes
-├── .beads/                     # beads issue tracker DB
-├── go.mod / go.sum
-└── bin/                        # build output (gitignored)
+├── docs/                       # protocol + reverse-engineering notes
+├── .agents/                    # demand-loaded agent/contributor context
+└── go.mod / go.sum
 ```
 
-## Roadmap
+### Issue tracking
 
-| Milestone | Scope | Status |
-|-----------|-------|--------|
-| **M0** | Project scaffold + auth PoC | ✅ Closed |
-| **M1** | Encrypted credential vault (init/set/get/list/rm/passwd, Argon2id+AES-256-GCM) | ✅ Closed |
-| **M2** | Read operations: meeting list/detail, TDoc list/metadata/download | ✅ Closed |
-| **M3** | Write operations: meeting registration, TDoc create/edit/upload | ✅ Closed |
-| **M4** | Web GUI: Chi + html/template + HTMX, PWA for Android/iOS | ✅ Closed |
-| **M5** | Publish to forge.etsi.org, release binaries, documentation | ✅ Closed |
-
-See `bd list` for the full breakdown.
-
-## Issue tracking
-
-Local-first via [beads](https://github.com/gastownhall/beads) — an embedded
-Dolt-based tracker. No external issue tracker needed:
+Local-first via [beads](https://github.com/gastownhall/beads), an embedded
+Dolt-based tracker:
 
 ```bash
 bd list           # all issues
-bd ready          # show ready-to-work issues
+bd ready          # issues ready to work
 bd show <id>      # issue details
 ```
 
 ## Hosting
 
-The repo is hosted at **[forge.etsi.org/rep/reimes/etsi-portal-tool](https://forge.etsi.org/rep/reimes/etsi-portal-tool)**,
-mirrors permitted. Issue tracking is local-first via beads.
+The repository is hosted at
+**[forge.etsi.org/rep/reimes/etsi-portal-tool](https://forge.etsi.org/rep/reimes/etsi-portal-tool)**;
+mirrors are permitted.
 
 ## License
 
-MIT — see `LICENSE`.
+MIT — see [LICENSE](LICENSE).

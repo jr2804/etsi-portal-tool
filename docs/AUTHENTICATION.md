@@ -5,7 +5,11 @@
 > network traffic analysis, and iterative testing in Go, Python, curl, and
 > browser automation (Camoufox, Browser Use).
 >
-> **Last updated:** 2026-06-21
+> **Scope:** how the portal's auth *protocol* works. For the tool's own
+> login commands and credential setup, see
+> [../README.md](../README.md#authentication).
+>
+> **Last updated:** 2026-09-18
 
 ## Overview
 
@@ -31,7 +35,7 @@ Visit the portal to establish session cookies.
 
 **Headers to send (browser-like):**
 
-```
+```text
 User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ...
 Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
 Accept-Language: en-US,en;q=0.9
@@ -55,7 +59,7 @@ Upgrade-Insecure-Requests: 1
 
 POST credentials as JSON to the EOL login handler.
 
-```
+```text
 POST https://portal.etsi.org/ETSIPages/LoginEOL.ashx
 Content-Type: application/json; charset=UTF-8
 Accept: application/json, text/javascript, */*; q=0.01
@@ -80,7 +84,7 @@ Origin: https://portal.etsi.org
 
 The server returns a **302 redirect** to `/ETSIPages/success.txt`:
 
-```
+```text
 HTTP/1.1 302 Found
 Set-Cookie: .DOTNETNUKE=<encrypted-auth-ticket>; path=/; HttpOnly
 Location: /ETSIPages/success.txt
@@ -93,7 +97,7 @@ the **intermediate 302 response**, not the final 200.
 
 #### Failure case
 
-```
+```text
 HTTP/1.1 200 OK
 Content-Type: text/html; charset=utf-8
 
@@ -104,7 +108,7 @@ The body is literally `Failed` (6 bytes including newline).
 
 #### Detection logic
 
-```
+```text
 if body == "Failed":
     → authentication failed (bad creds, rate limit, or lockout)
 elif status == 200 and body == "":
@@ -121,7 +125,7 @@ components (iframes) that require their own session cookies
 In a browser, `location.reload()` after login triggers a full page load that
 loads these iframes:
 
-```
+```text
 /Portal_Pub/form1.asp?tbid=275&SubTB=275,634&Alone=1      → sets ASPSESSIONIDCUERDDAS
 /Portal_TBofficials/form1.asp?tbid=275&SubTB=275,634&Alone=1 → sets ASPSESSIONIDAWDRCDBS
 /Portal_MailingList/form1.asp?tbid=275&SubTB=275,634&Alone=1 → sets ASPSESSIONIDASHRCDBS
@@ -149,12 +153,14 @@ the user is logged in, but the HTML still contains it.
 **Correct verification methods:**
 
 1. **Check for `Welcome` text** in the HTML (only present when authenticated):
-   ```
+
+   ```text
    if html.contains("Welcome") → authenticated
    ```
 
 2. **Call the REST API**:
-   ```
+
+   ```text
    GET https://portal.etsi.org/webservices/Rest/Meetings.svc/IsLoggedIn
    → "true" (authenticated) or "false" (not authenticated)
    ```
@@ -265,7 +271,7 @@ that accesses the browser context's cookie store directly.
 
 ### Form-Encoded POST
 
-```
+```text
 Content-Type: application/x-www-form-urlencoded
 Body: username=user&password=pass
 ```
@@ -289,6 +295,7 @@ authentication check produces false negatives.
 
 Three approaches were tried to retrieve ETSI credentials from a
 self-hosted Vaultwarden instance:
+
 1. `bw` CLI (Bitwarden CLI) — `bw list items` returned suspiciously short
    output (legacy cipher / decryption issue)
 2. Manual Python AES-CBC-HMAC decrypt — PBKDF2 key derivation didn't match
@@ -299,11 +306,27 @@ self-hosted Vaultwarden instance:
 All three failed. The tool's own encrypted vault (Argon2id + AES-256-GCM)
 is the recommended credential storage, not Vaultwarden retrieval.
 
+## Credential Sources (this tool)
+
+The portal protocol below is independent of how the tool obtains the username
+and password. Credential resolution lives in `internal/cli/auth.go`
+(`resolveCredentials`) and follows this precedence:
+
+| Order | Source | Compiled in | Notes |
+|-------|--------|-------------|-------|
+| 1 | **SecretSpec** (`secretspec.toml`) | `-tags embed_lib` + native `libsecretspec_ffi` under `lib/` | Provider-agnostic (keyring, dotenv, 1Password, Vault, …); selected via `SECRETSPEC_PROVIDER` / `SECRETSPEC_PROFILE` |
+| 2 | **Encrypted vault** (`~/.etsi-portal-tool/vault.enc`) | always | Argon2id + AES-256-GCM; the source available in the standard build |
+
+The pure `ETSI_USERNAME` / `ETSI_PASSWORD` environment-variable path was
+**removed** when SecretSpec was adopted; only `ETSI_VAULT_PASSPHRASE` is read
+by the tool itself. The Vaultwarden retrieval attempts below are recorded as
+rejected alternatives — the tool ships its own vault instead.
+
 ## Recommended Architecture
 
 ### Primary: Direct HTTP Login (Go `net/http`)
 
-```
+```text
 warmup GET → login POST (JSON) → load Classic ASP page → cache cookies
 ```
 
@@ -359,6 +382,15 @@ etsi-portal-tool auth login --cookies "ASPSESSIONID...=...; .DOTNETNUKE=..."
 - ⚠️ Heavier dependency (requires browser binary)
 - ✅ Camoufox adds anti-detect fingerprinting for bot-detection bypass
 
+## Related
+
+- [../README.md](../README.md#authentication) — the tool's `auth login` modes
+  (credentials / vault / cookies / browser) and vault setup.
+- [reverse-engineering-api.md](reverse-engineering-api.md) — how the REST and
+  ASPX endpoints called after login were discovered.
+- `internal/auth/` — EOL login client, cookie import, session verification.
+- `internal/secretspec/`, `internal/vault/` — credential sources above.
+
 ## References
 
 - ETSI Portal: <https://portal.etsi.org/>
@@ -369,6 +401,10 @@ etsi-portal-tool auth login --cookies "ASPSESSIONID...=...; .DOTNETNUKE=..."
 
 ## Changelog
 
+- **2026-09-18:** Documented the tool's credential-source precedence
+  (SecretSpec → encrypted vault) and the removal of the
+  `ETSI_USERNAME`/`ETSI_PASSWORD` env-var path; narrowed scope to the portal
+  protocol and cross-linked the README.
 - **2026-06-21:** Initial documentation. Discovered 302 redirect on success,
   login form always in HTML, Classic ASP iframe cookies needed for full
   session, Go HTTP/2 bypasses corporate WAF.

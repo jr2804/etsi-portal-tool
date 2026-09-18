@@ -3,9 +3,14 @@
 This document captures the reverse-engineering process for the ETSI portal's
 backend APIs, in support of the `etsi-portal-tool` Go project.
 
+> **Scope:** how the portal's *endpoints* were discovered. For the login
+> protocol itself see [AUTHENTICATION.md](AUTHENTICATION.md). For the tool's
+> CLI that calls these endpoints see [../README.md](../README.md).
+
 ## Architecture Overview
 
 portal.etsi.org runs on:
+
 - **DNN (DotNetNuke)**: ASP.NET CMS hosting the parent page structure
 - **Vue.js SPA (Webpack)**: Client-side meeting calendar app at
   `/webservices/client/Meetings/application.min.js`
@@ -26,7 +31,7 @@ portal.etsi.org runs on:
 
 ## Authentication Flow
 
-```
+```text
 GET  /login.aspx                     → Sets ASP.NET_SessionId
 POST /ETSIPages/LoginEOL.ashx        → JSON: {"username":"...","password":"..."}
      Headers: X-Requested-With, Content-Type: application/json
@@ -72,13 +77,22 @@ Key facts (verified live):
 
 Implemented in `internal/portal/meetings.go` (`MeetingService.ListMeetings`).
 
+## Where This Lives in the Code
+
+| Endpoint / surface | Implementation |
+|--------------------|----------------|
+| Auth + cookie jar | `internal/auth/`, `internal/tlsclient/` |
+| Meetings (`GetMeetings`, `IsLoggedIn`) | `internal/portal/meetings.go` |
+| Committees (`KnownCommittees`, TBIDs) | `internal/portal/committee.go` |
+| TDoc listing + download | `internal/portal/documents.go`, `download.go` |
+
 ## Contribution Portlet (TDoc Listing) — Plain HTTP
 
 The contribution portlet at `/ngppapp/ContributionPortlet.aspx` is a
 **server-rendered ASP.NET WebForms** page (not a SPA). It works with
 plain HTTP requests — no browser needed.
 
-### How it works:
+### How it works
 
 1. **GET** the page with `?tbid=275&MeetingID=82821&Alone=1`
 2. The server returns a Telerik RadGrid with the first 50 TDocs
@@ -89,7 +103,7 @@ plain HTTP requests — no browser needed.
      (value `0` = "All")
 4. Parse the resulting HTML with goquery
 
-### URL Parameters:
+### URL Parameters
 
 | Parameter | Description |
 |---|---|
@@ -97,7 +111,7 @@ plain HTTP requests — no browser needed.
 | `MeetingID` | Portal meeting ID (e.g. 82821 for STQ#82) |
 | `Alone=1` | Render without DNN chrome (clean page) |
 
-### DOM Structure (per TDoc row):
+### DOM Structure (per TDoc row)
 
 ```html
 <tr class="oddrow">
@@ -111,11 +125,12 @@ plain HTTP requests — no browser needed.
 ```
 
 The numeric download ID is extracted from `onclick` handlers:
+
 ```html
 <img onclick="viewContribution(339450)" ... />
 ```
 
-### Page Size Dropdown Options:
+### Page Size Dropdown Options
 
 | Value | Label |
 |---|---|
@@ -125,7 +140,7 @@ The numeric download ID is extracted from `onclick` handlers:
 | 400 | 400 |
 | 0 | All |
 
-### Key Findings:
+### Key Findings
 
 - **No authentication required** — contributions are publicly visible
 - The RadGrid is server-rendered; the "All" postback triggers a full
@@ -139,7 +154,7 @@ The numeric download ID is extracted from `onclick` handlers:
 
 TDocs are downloaded via a simple GET:
 
-```
+```text
 GET https://portal.etsi.org/TDocOutput/TDoc.aspx?uid=339450
 ```
 
@@ -148,9 +163,9 @@ GET https://portal.etsi.org/TDocOutput/TDoc.aspx?uid=339450
   `Content-Type` and `Content-Disposition` headers
 - No authentication required for public TDocs
 
-## Sample Output (STQ#82, June 2026):
+## Sample Output (STQ#82, June 2026)
 
-```
+```text
 UID              Type    Status      Title                                                         DL-ID
 ---              ----    ------      -----                                                         -----
 STQ(26)082029    Draft   Available   Draft agenda for STQ#82                                      339450
@@ -166,3 +181,4 @@ STQ(26)082031    LSin    Available   LS from 3GPP SA2 on new study item         
 | 2026-06-22 | Worky | Initial document — 29+ payload probes, all failed |
 | 2026-06-22 | Worky | chromedp DOM scraping implemented and verified |
 | 2026-06-23 | Worky | **Solved GetMeetings payload** via SPA bundle analysis (`getMeetingsInput` wrapper, `Tbs` array, bare-array response, public/no-auth). `meetings list` now works. |
+| 2026-09-18 | jan   | Added a "Where This Lives in the Code" map and cross-links to the README and AUTHENTICATION.md. |
