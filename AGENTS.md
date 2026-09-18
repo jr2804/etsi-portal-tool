@@ -86,7 +86,8 @@ docs unchanged, but the DOX pass still must happen.
 - **Config paths live in `internal/config`** (`config.Dir(profile)`); no other
   package computes them. Layout is `~/.config/etsi-portal-tool/<profile>/` on
   every platform (Windows included) with one directory per profile so several
-  accounts can coexist.
+  accounts can coexist. The profile defaults to the OS login name, overridable
+  via `-p, --profile` or `ETSI_PORTAL_TOOL_PROFILE`.
 - **No new dependencies** without explicit instruction; the project is
   deliberately low-dep.
 - **Commits:** descriptive conventional messages, atomic, no `git add .`.

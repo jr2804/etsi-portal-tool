@@ -32,6 +32,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/user"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -44,8 +45,13 @@ const EnvHome = "ETSI_PORTAL_TOOL_HOME"
 // DirName is the directory name under the platform config root.
 const DirName = "etsi-portal-tool"
 
-// DefaultProfile is used when no profile is selected.
+// DefaultProfile is the profile used when neither the -p flag, EnvProfile, nor
+// the OS login name yields a usable name.
 const DefaultProfile = "default"
+
+// EnvProfile selects the profile (after the -p/--profile flag). Useful for CI
+// and headless use, where passing a flag to every invocation is awkward.
+const EnvProfile = "ETSI_PORTAL_TOOL_PROFILE"
 
 // SettingsFile is the optional per-profile settings file (JSON).
 const SettingsFile = "config.json"
@@ -67,6 +73,58 @@ var profileRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 
 // maxProfileLen keeps the name a sane directory component.
 const maxProfileLen = 64
+
+// DefaultProfileName returns the profile to use when none is selected: the OS
+// login name, sanitized into a valid profile name. Falls back to DefaultProfile
+// when the login name cannot be determined or cannot be made valid.
+func DefaultProfileName() string {
+	return ProfileNameFromLogin(CurrentLoginName())
+}
+
+// CurrentLoginName returns the operating system login name, falling back to
+// $USER / $USERNAME (which is what is typically available in containers and CI
+// images that have no passwd entry).
+func CurrentLoginName() string {
+	if u, err := user.Current(); err == nil && u.Username != "" {
+		return u.Username
+	}
+	if n := strings.TrimSpace(os.Getenv("USER")); n != "" {
+		return n
+	}
+	return strings.TrimSpace(os.Getenv("USERNAME"))
+}
+
+// ProfileNameFromLogin turns an arbitrary login name into a valid profile name.
+// Returns DefaultProfile if the result would not be valid.
+func ProfileNameFromLogin(login string) string {
+	// Windows reports "DOMAIN\user" (or "MACHINE\user"); keep the user part.
+	if i := strings.LastIndexAny(login, `\/`); i >= 0 {
+		login = login[i+1:]
+	}
+
+	var b strings.Builder
+	for _, r := range login {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9',
+			r == '.', r == '_', r == '-':
+			b.WriteRune(r)
+		default:
+			// Replace rather than drop: "jan@corp" and "jan+corp" are
+			// different people and must not collapse into one profile.
+			b.WriteByte('-')
+		}
+	}
+
+	// A profile must start alphanumerically; this also rules out "." and "..".
+	s := strings.TrimLeft(b.String(), "._-")
+	if len(s) > maxProfileLen {
+		s = s[:maxProfileLen]
+	}
+	if ValidateProfile(s) != nil {
+		return DefaultProfile
+	}
+	return s
+}
 
 // ValidateProfile reports whether profile may be used as a directory component.
 func ValidateProfile(profile string) error {

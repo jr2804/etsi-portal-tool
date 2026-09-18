@@ -3,6 +3,7 @@ package cli
 import (
 	"testing"
 
+	"forge.etsi.org/reimes/etsi-portal-tool/internal/config"
 	"github.com/spf13/cobra"
 )
 
@@ -39,8 +40,13 @@ func TestRootCmdHasPersistentFlags(t *testing.T) {
 	if flag == nil {
 		t.Fatal("persistent flag 'profile' not found")
 	}
-	if flag.DefValue != "default" {
-		t.Errorf("profile default = %q, want %q", flag.DefValue, "default")
+	// The default is the OS login name, so it varies by machine — the contract
+	// is that it is a valid profile name and matches the resolver.
+	if want := config.DefaultProfileName(); flag.DefValue != want {
+		t.Errorf("profile default = %q, want %q (the login name)", flag.DefValue, want)
+	}
+	if err := config.ValidateProfile(flag.DefValue); err != nil {
+		t.Errorf("profile default %q is not a valid profile name: %v", flag.DefValue, err)
 	}
 	if flag.Shorthand != "p" {
 		t.Errorf("profile shorthand = %q, want %q", flag.Shorthand, "p")

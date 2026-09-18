@@ -105,7 +105,7 @@ func TestTDocCreateFlagsHaveNoPersonalDefaults(t *testing.T) {
 			t.Errorf("--%s default = %q, want empty", name, f.DefValue)
 		}
 	}
-	if path := config.SettingsPath(activeProfile); !strings.HasSuffix(path, filepath.Join(".config", config.DirName, config.DefaultProfile, config.SettingsFile)) {
-		t.Errorf("SettingsPath = %q, want it under ~/.config/%s/%s", path, config.DirName, config.DefaultProfile)
+	if path := config.SettingsPath(activeProfile); !strings.HasSuffix(path, filepath.Join(".config", config.DirName, config.DefaultProfileName(), config.SettingsFile)) {
+		t.Errorf("SettingsPath = %q, want it under ~/.config/%s/<profile>", path, config.DirName)
 	}
 }

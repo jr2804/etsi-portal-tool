@@ -292,10 +292,12 @@ etsi-portal-tool tdoc show 339463 --json
 ### Profile support
 
 A profile is a complete isolated identity — its own encrypted vault, cached
-session and settings — so several accounts coexist without logging out:
+session and settings — so several accounts coexist without logging out. The
+profile name defaults to your OS login name, and can be set with `-p, --profile`
+or `$ETSI_PORTAL_TOOL_PROFILE`:
 
 ```bash
-# Account 1 (default profile)
+# Default profile (your OS login name)
 etsi-portal-tool vault init
 etsi-portal-tool vault set etsi alice
 etsi-portal-tool auth login --vault
@@ -309,9 +311,8 @@ etsi-portal-tool -p acct2 meetings list --tc STQ -r   # acts as bob
 etsi-portal-tool meetings list --tc STQ -r            # acts as alice
 ```
 
-`-p, --profile <name>` is a global flag. Names may contain letters, digits,
-`.`, `_` and `-`, starting with a letter or digit. State lives under
-`~/.config/etsi-portal-tool/<profile>/`.
+Names may contain letters, digits, `.`, `_` and `-`, starting with a letter or
+digit. State lives under `~/.config/etsi-portal-tool/<profile>/`.
 
 ### Styled output
 

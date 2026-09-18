@@ -113,11 +113,11 @@ platform (Windows included — no `%AppData%` dig), in one directory per
 
 ```text
 ~/.config/etsi-portal-tool/
-├── default/           # profile used when -p is not given
+├── jan.reimes/        # default profile = your OS login name
 │   ├── vault.enc      # encrypted credentials
 │   ├── session.json   # cached login session
 │   └── config.json    # optional non-secret settings
-└── stq/               # another profile
+└── acct2/             # another profile
     └── ...
 ```
 
@@ -127,10 +127,18 @@ Set `ETSI_PORTAL_TOOL_HOME` to relocate the whole tree (any platform), or
 ### Profiles
 
 A profile is a complete, isolated identity: its own vault, cached session and
-settings. Use one per account so two logins coexist without logging out:
+settings. Use one per account so two logins coexist without logging out.
+
+The profile name defaults to your **OS login name**, and is configurable:
+
+| Priority | Source |
+|----------|--------|
+| 1 | `-p, --profile <name>` |
+| 2 | `ETSI_PORTAL_TOOL_PROFILE` environment variable |
+| 3 | Your OS login name (sanitized; `default` if it can't be determined) |
 
 ```bash
-# Account 1 (default)
+# Account 1 — your login-name profile
 etsi-portal-tool vault init && etsi-portal-tool vault set etsi alice
 etsi-portal-tool auth login --vault
 
@@ -142,9 +150,9 @@ etsi-portal-tool -p acct2 meetings list --tc STQ -r   # as bob
 etsi-portal-tool meetings list --tc STQ -r            # as alice
 ```
 
-`-p, --profile <name>` is a global flag. Names are limited to letters, digits,
-`.`, `_` and `-`, starting with a letter or digit (they become directory
-components, so separators and `..` are rejected before anything touches disk).
+Names are limited to letters, digits, `.`, `_` and `-`, starting with a letter
+or digit (they become directory components, so separators and `..` are rejected
+before anything touches disk).
 
 ### Settings file
 
