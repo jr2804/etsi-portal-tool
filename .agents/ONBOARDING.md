@@ -55,7 +55,7 @@ project uploads endpoint and attaches the release asset links.
 Credentials are provisioned via **SecretSpec** (`secretspec.toml` at the repo
 root + a provider of your choice: keyring, dotenv, 1Password, Vault, ...). The
 encrypted Argon2id+AES-256-GCM vault
-(`~/.config/etsi-portal-tool/vault.enc`) remains as a fallback for offline /
+(`~/.config/etsi-portal-tool/<profile>/vault.enc`) remains as a fallback for offline /
 no-SecretSpec use. Pure `ETSI_USERNAME` / `ETSI_PASSWORD` env-var reads were
 removed; if you previously relied on them, provision the same values through a
 SecretSpec provider instead.

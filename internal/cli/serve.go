@@ -38,7 +38,7 @@ Chi + html/template + HTMX, served as an installable PWA. Defaults bind to
 
 Authentication flow:
 
-  1. The server reuses any cached session at ~/.config/etsi-portal-tool/session.json
+  1. The server reuses any cached session at ~/.config/etsi-portal-tool/<profile>/session.json
      and verifies it via IsLoggedIn. If valid, the web UI is pre-authenticated.
 
   2. Otherwise, the /login form prompts for a vault service name (default
@@ -55,7 +55,7 @@ Security:
 		logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
 
 		// Build the portal client (reuses cached session if present).
-		pc, err := portal.NewClient()
+		pc, err := portal.NewClient(activeProfile)
 		if err != nil {
 			return fmt.Errorf("creating portal client: %w", err)
 		}
@@ -116,7 +116,7 @@ Security:
 // package never needs direct knowledge of the vault implementation.
 func buildVaultCallbacks() web.VaultCallbacks {
 	openVault := func() (*vault.Vault, error) {
-		configDir, err := config.Dir()
+		configDir, err := config.Dir(activeProfile)
 		if err != nil {
 			return nil, fmt.Errorf("finding config dir: %w", err)
 		}
@@ -210,7 +210,7 @@ func buildWebLoginFunc(pc *portal.Client) web.LoginFunc {
 		if service == "" {
 			service = "etsi"
 		}
-		configDir, err := config.Dir()
+		configDir, err := config.Dir(activeProfile)
 		if err != nil {
 			return "", fmt.Errorf("finding config dir: %w", err)
 		}

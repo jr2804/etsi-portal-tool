@@ -12,7 +12,7 @@ import (
 
 // newPortalClient creates a portal client, attempting to load a cached session.
 func newPortalClient() (*portal.Client, error) {
-	pc, err := portal.NewClient()
+	pc, err := portal.NewClient(activeProfile)
 	if err != nil {
 		return nil, fmt.Errorf("creating client: %w", err)
 	}
@@ -43,7 +43,7 @@ func tryLogin(pc *portal.Client) error {
 	}
 
 	// 2. Encrypted vault fallback.
-	configDir, err := config.Dir()
+	configDir, err := config.Dir(activeProfile)
 	if err == nil {
 		v, err := vault.Open(configDir)
 		if err == nil && v.Exists() {

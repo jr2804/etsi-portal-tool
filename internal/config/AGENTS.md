@@ -2,24 +2,37 @@
 
 ## Purpose
 
-Owns the single per-user configuration directory and the non-secret settings
-file inside it. No other package may hardcode a config path.
+Owns the single per-user, per-profile configuration directory and the
+non-secret settings file inside it. No other package may hardcode a config path.
 
-Layout — identical on every platform:
+Layout — identical on every platform, one directory per profile:
 
 ```text
-<config dir>/etsi-portal-tool/
-├── vault.enc      (0600, internal/vault)
-├── session.json   (0600, internal/session)
-└── config.json    (0600, optional, Settings)
+<config root>/etsi-portal-tool/
+├── default/                 (the profile used when none is selected)
+│   ├── vault.enc            (0600, internal/vault)
+│   ├── session.json         (0600, internal/session)
+│   └── config.json          (0600, optional, Settings)
+└── stq/
+    └── ...
 ```
 
 ## Local Contracts
 
-- **One resolver.** `Dir()` is the only place a config path is computed.
-  `internal/vault` and `internal/session` call `config.File(...)`; the CLI calls
-  `config.Dir()`. Never reintroduce a local path computation.
-- **Resolution order** (`resolveDir`): `$ETSI_PORTAL_TOOL_HOME` →
+- **One resolver.** `Dir(profile)` is the only place a config path is computed.
+  `internal/vault` and `internal/session` call `config.File(profile, ...)`; the
+  CLI calls `config.Dir(activeProfile)`. Never reintroduce a local path
+  computation.
+- **Profile = a complete isolated identity.** Its own vault, session and
+  settings. That isolation is the feature: several accounts stay logged in
+  simultaneously. Never share state across profiles, and never assume
+  `DefaultProfile` inside a function that could be told otherwise.
+- **The profile is a directory component, validated first.** `ValidateProfile`
+  rejects empty, `.`/`..`, separators, >64 chars, and anything outside
+  `[A-Za-z0-9._-]` (must start with a letter or digit). Root's
+  `PersistentPreRunE` validates once, so no command can reach the filesystem
+  with an unsafe name.
+- **Resolution order** (`resolveRoot`): `$ETSI_PORTAL_TOOL_HOME` →
   `$XDG_CONFIG_HOME/etsi-portal-tool` → `~/.config/etsi-portal-tool` →
   `os.UserConfigDir()/etsi-portal-tool`.
 - **`~/.config` on every OS, Windows included.** `~/.config` is reachable and
@@ -40,5 +53,8 @@ Layout — identical on every platform:
   consumer (e.g. `internal/cli/tdoc.go`); keep flag → env → file precedence.
 - The env var name lives here (`EnvHome`); the per-setting env var names live
   with their consumer (e.g. `envTDocSource` in `internal/cli/tdoc.go`).
-- `config_test.go` asserts the resolution order and the cross-platform
-  `~/.config` layout — update it with any change to `resolveDir`.
+- `config_test.go` asserts the resolution order, the cross-platform `~/.config`
+  layout, per-profile isolation, and that `ValidateProfile` rejects path
+  traversal — update it with any change to `Dir` or `ValidateProfile`.
+- The CLI flag lives in `internal/cli/root.go` (`activeProfile`); it is the only
+  place the profile is read from argv.

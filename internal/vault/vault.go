@@ -1,6 +1,6 @@
 // Package vault provides an encrypted credential store using
 // Argon2id + AES-256-GCM. Credentials are stored as a JSON blob
-// encrypted at ~/.config/etsi-portal-tool/vault.enc, where the config
+// encrypted at ~/.config/etsi-portal-tool/<profile>/vault.enc, where the config
 // directory is resolved by internal/config.
 //
 // File format:
@@ -99,6 +99,11 @@ func Open(configDir string, opts ...Option) (*Vault, error) {
 func (v *Vault) Exists() bool {
 	_, err := os.Stat(v.path)
 	return err == nil
+}
+
+// Path returns the vault file path, for messages and diagnostics.
+func (v *Vault) Path() string {
+	return v.path
 }
 
 // Init creates a new encrypted vault with the given master passphrase.

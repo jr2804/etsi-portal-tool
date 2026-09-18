@@ -19,16 +19,16 @@ type Client struct {
 	sess   *session.Store
 }
 
-// NewClient creates a portal client, trying to restore a cached session first.
-// If no session is cached, the client is unauthenticated — call Login() or
-// ImportCookies() before making API calls.
-func NewClient() (*Client, error) {
+// NewClient creates a portal client for profile, trying to restore a cached
+// session first. If no session is cached, the client is unauthenticated —
+// call Login() or ImportCookies() before making API calls.
+func NewClient(profile string) (*Client, error) {
 	a, err := auth.NewClient()
 	if err != nil {
 		return nil, fmt.Errorf("creating auth client: %w", err)
 	}
 
-	s, err := session.NewStore()
+	s, err := session.NewStore(profile)
 	if err != nil {
 		return nil, fmt.Errorf("creating session store: %w", err)
 	}

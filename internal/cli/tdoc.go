@@ -61,7 +61,7 @@ The source organisation and main contact have no built-in default. Supply
 them with --source/--contact, or set them once so they apply to every call:
 
   environment      ETSI_SOURCE, ETSI_CONTACT
-  settings file    ~/.config/etsi-portal-tool/config.json
+  settings file    ~/.config/etsi-portal-tool/<profile>/config.json
                    {"source": "ACME Corp", "contact": "Jane Doe"}
 
 Precedence: flag, then environment, then settings file. Creating a TDoc with
@@ -403,7 +403,7 @@ const (
 // organisation or person would attribute a contribution to whoever wrote the
 // binary. An unresolved value is an error.
 func resolveTDocIdentity(flagSource, flagContact string) (string, string, error) {
-	settings, err := config.Load()
+	settings, err := config.Load(activeProfile)
 	if err != nil {
 		return "", "", err
 	}
@@ -415,11 +415,11 @@ func resolveTDocIdentity(flagSource, flagContact string) (string, string, error)
 	case source == "":
 		return "", "", fmt.Errorf(
 			"no source organisation: pass --source, set %s, or add \"source\" to %s",
-			envTDocSource, config.SettingsPath())
+			envTDocSource, config.SettingsPath(activeProfile))
 	case contact == "":
 		return "", "", fmt.Errorf(
 			"no main contact: pass --contact, set %s, or add \"contact\" to %s",
-			envTDocContact, config.SettingsPath())
+			envTDocContact, config.SettingsPath(activeProfile))
 	}
 	return source, contact, nil
 }

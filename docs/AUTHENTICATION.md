@@ -315,7 +315,7 @@ and password. Credential resolution lives in `internal/cli/auth.go`
 | Order | Source | Compiled in | Notes |
 |-------|--------|-------------|-------|
 | 1 | **SecretSpec** (`secretspec.toml`) | `-tags embed_lib` + native `libsecretspec_ffi` under `lib/` | Provider-agnostic (keyring, dotenv, 1Password, Vault, …); selected via `SECRETSPEC_PROVIDER` / `SECRETSPEC_PROFILE` |
-| 2 | **Encrypted vault** (`~/.config/etsi-portal-tool/vault.enc`) | always | Argon2id + AES-256-GCM; the source available in the standard build |
+| 2 | **Encrypted vault** (`~/.config/etsi-portal-tool/<profile>/vault.enc`) | always | Argon2id + AES-256-GCM; the source available in the standard build |
 
 The pure `ETSI_USERNAME` / `ETSI_PASSWORD` environment-variable path was
 **removed** when SecretSpec was adopted; only `ETSI_VAULT_PASSPHRASE` is read

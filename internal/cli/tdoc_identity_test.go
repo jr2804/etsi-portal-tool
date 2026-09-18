@@ -15,7 +15,7 @@ func writeSettings(t *testing.T, body string) {
 	t.Helper()
 	t.Setenv(config.EnvHome, t.TempDir())
 	if body != "" {
-		path := config.SettingsPath()
+		path := config.SettingsPath(activeProfile)
 		if err := os.WriteFile(path, []byte(body), 0600); err != nil {
 			t.Fatalf("seeding %s: %v", path, err)
 		}
@@ -105,7 +105,7 @@ func TestTDocCreateFlagsHaveNoPersonalDefaults(t *testing.T) {
 			t.Errorf("--%s default = %q, want empty", name, f.DefValue)
 		}
 	}
-	if path := config.SettingsPath(); !strings.HasSuffix(path, filepath.Join(".config", config.DirName, config.SettingsFile)) {
-		t.Errorf("SettingsPath = %q, want it under ~/.config/%s", path, config.DirName)
+	if path := config.SettingsPath(activeProfile); !strings.HasSuffix(path, filepath.Join(".config", config.DirName, config.DefaultProfile, config.SettingsFile)) {
+		t.Errorf("SettingsPath = %q, want it under ~/.config/%s/%s", path, config.DirName, config.DefaultProfile)
 	}
 }

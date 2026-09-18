@@ -1,9 +1,9 @@
 // Package session provides persistent cookie storage so the tool doesn't
 // need to re-authenticate on every invocation.
 //
-// Cookies are stored as JSON at ~/.config/etsi-portal-tool/session.json,
-// where the config directory is resolved by internal/config. The file holds
-// auth tickets, so it is written 0600 inside a 0700 directory.
+// Cookies are stored as JSON at `<profile config dir>/session.json`, where the
+// config directory is resolved by internal/config. The file holds auth tickets,
+// so it is written 0600 inside a 0700 directory.
 package session
 
 import (
@@ -22,9 +22,10 @@ type Store struct {
 	path string
 }
 
-// NewStore creates a session store at ~/.config/etsi-portal-tool/session.json.
-func NewStore() (*Store, error) {
-	path, err := config.File("session.json")
+// NewStore creates a session store at `<profile config dir>/session.json`.
+// Each profile keeps its own session, so two accounts stay logged in at once.
+func NewStore(profile string) (*Store, error) {
+	path, err := config.File(profile, "session.json")
 	if err != nil {
 		return nil, fmt.Errorf("resolving session path: %w", err)
 	}

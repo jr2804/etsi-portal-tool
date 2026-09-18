@@ -60,7 +60,7 @@ Subcommands:
   refresh  re-authenticate using the same creds source
 
 This is a single-host tool (portal.etsi.org); there is no per-host switch.
-Sessions are cached at ~/.config/etsi-portal-tool/session.json — subsequent
+Sessions are cached at ~/.config/etsi-portal-tool/<profile>/session.json — subsequent
 commands reuse them. ETSI throttles logins per source IP, so prefer
 ` + "`auth status`" + ` over ` + "`auth refresh`" + ` when possible.`,
 }
@@ -87,7 +87,7 @@ Modes (pick exactly one):
      vault, then POST to LoginEOL.ashx via SURF (Chrome fingerprint).
 
   --vault: read credentials from the encrypted vault at
-     ~/.config/etsi-portal-tool/vault.enc. Override the service name with --service
+     ~/.config/etsi-portal-tool/<profile>/vault.enc. Override the service name with --service
      (default "etsi").
 
   --cookies "<header>": import a Cookie header captured from a successful
@@ -97,7 +97,7 @@ Modes (pick exactly one):
      extract all cookies including HttpOnly. Requires uv; the camoufox
      dependency is declared inline in the bridge script.
 
-The resulting session is cached at ~/.config/etsi-portal-tool/session.json so
+The resulting session is cached at ~/.config/etsi-portal-tool/<profile>/session.json so
 subsequent commands don't need to re-authenticate.
 
 Add --verify to probe IsLoggedIn after authenticating.`,
@@ -112,7 +112,7 @@ Add --verify to probe IsLoggedIn after authenticating.`,
 			return err
 		}
 
-		store, err := session.NewStore()
+		store, err := session.NewStore(activeProfile)
 		if err != nil {
 			return fmt.Errorf("creating session store: %w", err)
 		}
@@ -232,14 +232,14 @@ func init() {
 var authLogoutCmd = &cobra.Command{
 	Use:   "logout",
 	Short: "Clear the cached ETSI portal session",
-	Long: `Remove the cached session file at ~/.config/etsi-portal-tool/session.json.
+	Long: `Remove the cached session file at ~/.config/etsi-portal-tool/<profile>/session.json.
 
 This is a local operation — it does not revoke the server-side auth ticket.
 The ETSI portal expires the ticket on its own after a few hours; until
 then the server would still accept the old cookies if reused from another
 tool. (Same caveat as 'gh auth logout', which also does not revoke.)`,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		store, err := session.NewStore()
+		store, err := session.NewStore(activeProfile)
 		if err != nil {
 			return fmt.Errorf("creating session store: %w", err)
 		}
@@ -266,7 +266,7 @@ server still considers it valid.
 Default output is a single summary line. Pass --show-cookies to also dump
 the cached cookie jar (debug aid; values are truncated).`,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		store, err := session.NewStore()
+		store, err := session.NewStore(activeProfile)
 		if err != nil {
 			return fmt.Errorf("creating session store: %w", err)
 		}
@@ -359,7 +359,7 @@ re-resolve) and the command exits with an informational message.`,
 			return err
 		}
 
-		store, err := session.NewStore()
+		store, err := session.NewStore(activeProfile)
 		if err != nil {
 			return fmt.Errorf("creating session store: %w", err)
 		}
@@ -449,7 +449,7 @@ func resolveCredentials(service string) (*secretspec.Credentials, error) {
 	if service == "" {
 		service = "etsi"
 	}
-	configDir, err := config.Dir()
+	configDir, err := config.Dir(activeProfile)
 	if err != nil {
 		return nil, fmt.Errorf("finding config dir: %w", err)
 	}
@@ -474,7 +474,7 @@ func authLoginFromVault(client *auth.Client) error {
 		service = "etsi"
 	}
 
-	configDir, err := config.Dir()
+	configDir, err := config.Dir(activeProfile)
 	if err != nil {
 		return fmt.Errorf("finding config dir: %w", err)
 	}

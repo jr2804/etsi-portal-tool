@@ -87,7 +87,7 @@ etsi-portal-tool auth login --cookies "ASP.NET_SessionId=...; .DOTNETNUKE=..."
 
 ### Session management
 
-- Session is cached at `~/.config/etsi-portal-tool/session.json`
+- Session is cached at `~/.config/etsi-portal-tool/<profile>/session.json`
 - Subsequent commands reuse the session automatically
 - Session expires after some hours; re-run `auth login` to refresh
 - Use `diagnose` to check full auth status
@@ -187,7 +187,7 @@ etsi-portal-tool tdoc show 339463 --json
 
 # 2. Create a new TDoc
 #    --source/--contact have no default: pass them, set ETSI_SOURCE/ETSI_CONTACT,
-#    or put them in ~/.config/etsi-portal-tool/config.json
+#    or put them in ~/.config/etsi-portal-tool/<profile>/config.json
 etsi-portal-tool tdoc create \
   --meeting 82821 --tbid 275 --type 7 \
   --title "My New Draft" \
@@ -291,11 +291,27 @@ etsi-portal-tool tdoc show 339463 --json
 
 ### Profile support
 
+A profile is a complete isolated identity — its own encrypted vault, cached
+session and settings — so several accounts coexist without logging out:
+
 ```bash
-# Use a non-default profile for credentials/config
-etsi-portal-tool --profile work auth login --vault
-etsi-portal-tool --profile work meetings list --tc STQ
+# Account 1 (default profile)
+etsi-portal-tool vault init
+etsi-portal-tool vault set etsi alice
+etsi-portal-tool auth login --vault
+
+# Account 2, same binary, separate vault and session
+etsi-portal-tool -p acct2 vault init
+etsi-portal-tool -p acct2 vault set etsi bob
+etsi-portal-tool -p acct2 auth login --vault
+
+etsi-portal-tool -p acct2 meetings list --tc STQ -r   # acts as bob
+etsi-portal-tool meetings list --tc STQ -r            # acts as alice
 ```
+
+`-p, --profile <name>` is a global flag. Names may contain letters, digits,
+`.`, `_` and `-`, starting with a letter or digit. State lives under
+`~/.config/etsi-portal-tool/<profile>/`.
 
 ### Styled output
 

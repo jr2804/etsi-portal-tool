@@ -83,7 +83,7 @@ etsi-portal-tool tc list
 etsi-portal-tool meetings list --tc STQ -r
 ```
 
-The session is cached at `~/.config/etsi-portal-tool/session.json` and reused by every
+The session is cached at `~/.config/etsi-portal-tool/<profile>/session.json` and reused by every
 later command. ETSI throttles logins per source IP, so log in once — prefer
 `auth status` over `auth refresh`.
 
@@ -97,7 +97,7 @@ later command. ETSI throttles logins per source IP, so log in once — prefer
    provider (keyring, dotenv, 1Password, Vault, …) via `SECRETSPEC_PROVIDER` /
    `SECRETSPEC_PROFILE`. Compiled in only when building with `-tags
    embed_lib` **and** the native `libsecretspec_ffi` cdylib staged under `lib/`.
-2. **Encrypted vault** — `~/.config/etsi-portal-tool/vault.enc`, encrypted with
+2. **Encrypted vault** — `~/.config/etsi-portal-tool/<profile>/vault.enc`, encrypted with
    Argon2id + AES-256-GCM. This is the source available in the standard
    pre-built binary.
 
@@ -107,22 +107,48 @@ vault master passphrase, for headless/agent use) and the `SECRETSPEC_*` pair.
 
 ### Configuration directory
 
-Everything per-user lives in `~/.config/etsi-portal-tool/` on every platform
-(Windows included — no `%AppData%` dig):
+Everything per-user lives under `~/.config/etsi-portal-tool/` on every
+platform (Windows included — no `%AppData%` dig), in one directory per
+**profile**:
 
 ```text
 ~/.config/etsi-portal-tool/
-├── vault.enc      # encrypted credentials
-├── session.json   # cached login session
-└── config.json    # optional non-secret settings
+├── default/           # profile used when -p is not given
+│   ├── vault.enc      # encrypted credentials
+│   ├── session.json   # cached login session
+│   └── config.json    # optional non-secret settings
+└── stq/               # another profile
+    └── ...
 ```
 
-Set `ETSI_PORTAL_TOOL_HOME` to relocate it (any platform), or
+Set `ETSI_PORTAL_TOOL_HOME` to relocate the whole tree (any platform), or
 `XDG_CONFIG_HOME` to follow the XDG convention.
+
+### Profiles
+
+A profile is a complete, isolated identity: its own vault, cached session and
+settings. Use one per account so two logins coexist without logging out:
+
+```bash
+# Account 1 (default)
+etsi-portal-tool vault init && etsi-portal-tool vault set etsi alice
+etsi-portal-tool auth login --vault
+
+# Account 2 — separate vault and session, same binary
+etsi-portal-tool -p acct2 vault init && etsi-portal-tool -p acct2 vault set etsi bob
+etsi-portal-tool -p acct2 auth login --vault
+
+etsi-portal-tool -p acct2 meetings list --tc STQ -r   # as bob
+etsi-portal-tool meetings list --tc STQ -r            # as alice
+```
+
+`-p, --profile <name>` is a global flag. Names are limited to letters, digits,
+`.`, `_` and `-`, starting with a letter or digit (they become directory
+components, so separators and `..` are rejected before anything touches disk).
 
 ### Settings file
 
-`config.json` holds non-secret per-user defaults. Currently the TDoc source
+`config.json` holds non-secret per-profile defaults. Currently the TDoc source
 organisation and main contact, which have **no built-in default**:
 
 ```json
@@ -155,7 +181,7 @@ etsi-portal-tool auth login --browser
 ### Managing the vault
 
 ```bash
-etsi-portal-tool vault init          # create ~/.config/etsi-portal-tool/vault.enc
+etsi-portal-tool vault init          # create ~/.config/etsi-portal-tool/<profile>/vault.enc
 etsi-portal-tool vault set etsi      # add/update a service (prompts for the password)
 etsi-portal-tool vault list
 etsi-portal-tool vault get etsi
