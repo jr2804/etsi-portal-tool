@@ -35,10 +35,10 @@ No Makefile. Cross-compile via `GOOS= GOARCH= go build`.
 
 ### Releases
 
-The forge (`forge.etsi.org`) **has no usable CI runner** — pipelines are
-created from `.gitlab-ci.yml` but no job is ever picked up (jobs end as
-`stuck_or_timeout_failure`). Releases are therefore built and published
-**locally**, not by CI:
+The forge (`forge.etsi.org`) **has no usable CI runner**: every pipeline job
+ends as `stuck_or_timeout_failure` (never picked up) or `canceled`. Releases are
+therefore built and published **locally**, not by CI — the forge has no
+`.gitlab-ci.yml` for that reason.
 
 ```bash
 mise run release-check   # dry run: compute next CalVer + cross-compile into dist/
