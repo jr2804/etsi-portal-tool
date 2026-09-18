@@ -11,7 +11,11 @@ Standalone Python utility scripts for the ETSI portal. Two roles:
    request formats (e.g. the `GetMeetings` payload) used to inform the Go
    portal client in `internal/portal/`.
 
-These scripts are **not** part of the Go binary and are **not** a Python
+`release_build.sh` (bash, not Python) is the release cross-compile step and owns
+the list of target platforms; see `scripts/AGENTS.md` ownership table and
+`.agents/ONBOARDING.md` for the release flow.
+
+These Python scripts are **not** part of the Go binary and are **not** a Python
 package. They run via `uv` with PEP 723 inline dependencies (no project-level
 `pyproject.toml`, no `uv init`).
 
@@ -23,6 +27,7 @@ package. They run via `uv` with PEP 723 inline dependencies (no project-level
 | RE probe: capture `GetMeetings` request + response via route interception (non-headless, interactive) | `capture_meetings_payload.py` |
 | RE probe: capture exact `GetMeetings` request body + headers via route interception (headless) | `intercept_meetings.py` |
 | Go side that locates and invokes the bridge script | `internal/cli/auth.go` → `authLoginViaBrowser()` / `resolveScript()` |
+| Release cross-compile step (owns the target platform list) | `release_build.sh` |
 | Committee-registry generator: parses tb.aspx TB selector → Go literals | `gen_committees.go.js` (node, stdin→stdout) |
 
 ## Local Contracts

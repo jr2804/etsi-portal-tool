@@ -33,6 +33,23 @@ uv run python -m py_compile scripts/*.py   # syntax check without a browser
 
 No Makefile. Cross-compile via `GOOS= GOARCH= go build`.
 
+### Releases
+
+The forge (`forge.etsi.org`) **has no usable CI runner** — pipelines are
+created from `.gitlab-ci.yml` but no job is ever picked up (jobs end as
+`stuck_or_timeout_failure`). Releases are therefore built and published
+**locally**, not by CI:
+
+```bash
+mise run release-check   # dry run: compute next CalVer + cross-compile into dist/
+mise run release         # main only: bump, test, tag, push, build, upload to forge
+```
+
+`mise run release` requires `FORGE_TOKEN` (a forge GitLab PAT with `api` scope)
+and aborts before tagging if it is missing. `scripts/release_build.sh` owns the
+binary target list; `.github/workflows/publish_forge.py` uploads `dist/` via the
+project uploads endpoint and attaches the release asset links.
+
 ## Secrets / credentials
 
 Credentials are provisioned via **SecretSpec** (`secretspec.toml` at the repo

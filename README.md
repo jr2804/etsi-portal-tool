@@ -276,9 +276,19 @@ mise run vet       # go vet ./...
 mise run test      # go test ./...
 ```
 
-Releases use CalVer (`vYYYY.M.N`) and are cut with `mise run release` from
-`main`; a GitHub Actions mirror builds the cross-platform binaries and
-publishes them to the forge release. Dry-run with `mise run release-check`.
+Releases use CalVer (`vYYYY.M.N`). The forge has **no usable CI runner**
+(pipelines are created but never picked up), so the release is built and
+published locally by `mise run release`:
+
+```bash
+mise run release-check   # dry run: next CalVer + cross-compile into dist/
+mise run release         # bump, test, tag, push, build, upload to the forge
+```
+
+`FORGE_TOKEN` (forge GitLab PAT, `api` scope) must be set — `release` aborts
+before tagging if it is missing. `scripts/release_build.sh` builds the five
+target binaries (`linux/darwin` × `amd64/arm64`, `windows-amd64`);
+`.github/workflows/publish_forge.py` uploads them to the release.
 
 ### Project layout
 

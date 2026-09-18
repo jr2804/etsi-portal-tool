@@ -32,4 +32,5 @@ Kept compact — agents hallucinate less when they know where definitions live.
 | PWA assets                  | `internal/web/static/`                         | `manifest.webmanifest`, `sw.js`, `app.js`                           |
 | Cobra command tree          | `internal/cli/*.go`                            | root, auth, serve, meetings, tdoc, …                                |
 | Build/test tasks            | `.config/mise/conf.d/go.toml`                  | `mise run build\|vet\|test`                                         |
+| Release build + publish     | `scripts/release_build.sh`, `.github/workflows/publish_forge.py` | `mise run build-release\|publish-release\|release\|release-check`; `FORGE_TOKEN` |
 | Go module                   | `go.mod`                                       | `module forge.etsi.org/reimes/etsi-portal-tool`, Go 1.26.4          |

@@ -21,14 +21,31 @@ description = "Run all Go tests (go test ./...)"
 shell = "bash -c"
 run = "go test ./..."
 
+[tasks.build-release]
+description = "Cross-compile all release targets into dist/ (+ SHA256SUMS.txt)"
+shell = "bash -c"
+run = "bash scripts/release_build.sh"
+
+[tasks.publish-release]
+description = "Upload dist/ artifacts to the forge release for a tag (needs FORGE_TOKEN)"
+usage = '''
+arg "<tag>" help="Release tag to publish, e.g. v2026.9.1"
+'''
+shell = "bash -c"
+run = '''
+set -euo pipefail
+[ -n "${FORGE_TOKEN:-}" ] || { echo "ERROR: FORGE_TOKEN not set (GitLab PAT with api scope)"; exit 1; }
+python .github/workflows/publish_forge.py "{{usage.tag}}"
+'''
+
 # Release automation: CalVer versioning (YYYY.M.N; N increments per release,
 # resets to 1 each new month). Bumps the in-tree constant, runs tests, then
-# commits/tags/pushes to ETSI Forge + GitHub mirror. The GitHub Actions
-# workflow (build-release.yml) performs all binary building and publishes
-# the forge release — nothing is compiled or uploaded locally here.
+# commits/tags/pushes to ETSI Forge and cross-compiles the release binaries
+# locally and uploads them to the forge release (the forge has no CI runners,
+# and the GitHub mirror is not set up). Requires FORGE_TOKEN.
 # Dry-run first: `mise run release-check`.
 [tasks.release]
-description = "Cut a release: bump CalVer, test, push tag to forge + github mirror (CI builds & publishes)"
+description = "Cut a release: bump CalVer, test, tag, push, build binaries, publish to forge"
 shell = "bash -c"
 run = '''
 set -euo pipefail
@@ -36,6 +53,7 @@ cd "$(git rev-parse --show-toplevel)"
 
 [ "$(git rev-parse --abbrev-ref HEAD)" = "main" ] || { echo "ERROR: release runs on main only"; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "ERROR: working tree not clean"; exit 1; }
+[ -n "${FORGE_TOKEN:-}" ] || { echo "ERROR: FORGE_TOKEN not set (GitLab PAT with api scope) - cannot publish binaries"; exit 1; }
 
 subjects=$(git log "$(git describe --tags --abbrev=0)"..HEAD --pretty=%s)
 [ -n "$subjects" ] || { echo "ERROR: no commits since last tag"; exit 1; }
@@ -66,17 +84,24 @@ git commit -m "chore(release): $tag"
 git tag -a "$tag" -m "Release $tag"
 
 git push origin main "$tag"
-# mirror push triggers GitHub Actions build-release -> CI publishes to forge
+
+# Build + publish locally: the forge has no CI runners (pipelines are created
+# but never picked up), so nothing is compiled server-side.
+bash scripts/release_build.sh
+python .github/workflows/publish_forge.py "$tag"
+
+# Optional: if a GitHub mirror remote exists, mirror the tag too (its
+# build-release workflow publishes a second, equivalent set of links).
 if git remote get-url github >/dev/null 2>&1; then
-  git push github main "$tag" || echo "WARN: github mirror push failed - CI release not triggered"
+  git push github main "$tag" || echo "WARN: github mirror push failed"
 fi
-echo "== tagged $tag; watch https://github.com/jr2804/etsi-portal-tool/actions =="
+echo "== released $tag =="
 '''
 
-# Same pipeline as `release` but stops after building artifacts — no version
-# bump on disk, no commit/tag/push/upload.
+# Same pipeline as `release` through the artifact build — no version bump on
+# disk, no commit/tag/push/publish.
 [tasks.release-check]
-description = "Dry-run the release: compute next CalVer + cross-compile all targets into dist/release/ (no push)"
+description = "Dry-run the release: compute next CalVer + cross-compile all targets into dist/ (no push)"
 shell = "bash -c"
 run = '''
 set -euo pipefail
@@ -92,13 +117,6 @@ else
 fi
 next="$year.$month.$n"
 echo "== dry-run: next version v$next =="
-mkdir -p dist/release; rm -f dist/release/*
-for t in linux/amd64 linux/arm64 windows/amd64 darwin/arm64; do
-  os=${t%/*}; arch=${t#*/}; ext=""; [ "$os" = windows ] && ext=".exe"
-  CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -ldflags "-s -w" \
-    -o "dist/release/etsi-portal-tool-$os-$arch$ext" ./cmd/etsi-portal-tool
-done
-( cd dist/release && sha256sum etsi-portal-tool-* > SHA256SUMS.txt )
-ls -la dist/release/
-echo "== dry-run ok (nothing pushed) =="
+bash scripts/release_build.sh
+echo "== dry-run ok (nothing pushed, nothing published) =="
 '''
