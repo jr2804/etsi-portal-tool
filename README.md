@@ -26,20 +26,18 @@ committee. Built in Go: one static binary, no runtime dependencies.
 ### Option 1: Download a pre-built binary
 
 Grab the latest release for your platform from the
-[releases page](https://forge.etsi.org/rep/reimes/etsi-portal-tool/releases):
+[releases page](https://forge.etsi.org/rep/reimes/etsi-portal-tool/-/releases)
+(versions use CalVer, `vYYYY.M.N`):
 
 ```bash
-# Linux x86-64
-curl -LO https://forge.etsi.org/rep/reimes/etsi-portal-tool/-/releases/v0.1.0/etsi-portal-tool-linux-amd64
+# Linux x86-64 — after downloading etsi-portal-tool-linux-amd64
 chmod +x etsi-portal-tool-linux-amd64
 ./etsi-portal-tool-linux-amd64 --help
 
-# macOS ARM (Apple Silicon)
-curl -LO https://forge.etsi.org/rep/reimes/etsi-portal-tool/-/releases/v0.1.0/etsi-portal-tool-darwin-arm64
+# macOS ARM (Apple Silicon) — after downloading etsi-portal-tool-darwin-arm64
 chmod +x etsi-portal-tool-darwin-arm64
 
-# Windows x86-64
-curl -LO https://forge.etsi.org/rep/reimes/etsi-portal-tool/-/releases/v0.1.0/etsi-portal-tool-windows-amd64.exe
+# Windows x86-64 — download etsi-portal-tool-windows-amd64.exe and run it
 ```
 
 ### Option 2: Build from source
