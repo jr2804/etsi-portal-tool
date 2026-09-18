@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"forge.etsi.org/reimes/etsi-portal-tool/internal/config"
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/portal"
 	"github.com/pterm/pterm"
 	"github.com/spf13/cobra"
@@ -53,8 +54,18 @@ Examples:
   etsi-portal-tool tdoc create \
     --meeting 82821 --tbid 275 --type 7 \
     --title "My New Draft" \
-    --source "HEAD acoustics GmbH" \
+    --source "ACME Corp" \
     --for discussion
+
+The source organisation and main contact have no built-in default. Supply
+them with --source/--contact, or set them once so they apply to every call:
+
+  environment      ETSI_SOURCE, ETSI_CONTACT
+  settings file    ~/.config/etsi-portal-tool/config.json
+                   {"source": "ACME Corp", "contact": "Jane Doe"}
+
+Precedence: flag, then environment, then settings file. Creating a TDoc with
+an unset source or contact is an error rather than a silent wrong attribution.
 `,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		meetingID, _ := cmd.Flags().GetInt("meeting")
@@ -78,15 +89,14 @@ Examples:
 			return fmt.Errorf("--title is required")
 		}
 
-		// Default values
-		if source == "" {
-			source = "HEAD acoustics GmbH"
+		// No built-in defaults: an unset source/contact is an error, not
+		// someone else's identity.
+		source, mainContact, err := resolveTDocIdentity(source, mainContact)
+		if err != nil {
+			return err
 		}
 		if contributionFor == "" {
 			contributionFor = "rbForDiscussion"
-		}
-		if mainContact == "" {
-			mainContact = "Jan Reimes - HEAD acoustics GmbH"
 		}
 
 		pc, err := newPortalClient()
@@ -351,9 +361,9 @@ func init() {
 	tdocCreateCmd.Flags().Int("type", 9, "Contribution type (1-10, default: 9=Other)")
 	tdocCreateCmd.Flags().String("title", "", "Document title (required)")
 	tdocCreateCmd.Flags().String("long-name", "", "Long file name (auto-generated if empty)")
-	tdocCreateCmd.Flags().String("source", "HEAD acoustics GmbH", "Source organisation")
+	tdocCreateCmd.Flags().String("source", "", "Source organisation (default: $ETSI_SOURCE or config.json)")
 	tdocCreateCmd.Flags().String("source-type", "", "Source type")
-	tdocCreateCmd.Flags().String("contact", "Jan Reimes - HEAD acoustics GmbH", "Main contact")
+	tdocCreateCmd.Flags().String("contact", "", "Main contact (default: $ETSI_CONTACT or config.json)")
 	tdocCreateCmd.Flags().String("for", "rbForDiscussion", "Contribution for (rbForDecision|rbForDiscussion|rbForInformation)")
 	tdocCreateCmd.Flags().String("abstract", "", "Abstract/description")
 	tdocCmd.AddCommand(tdocCreateCmd)
@@ -376,4 +386,50 @@ func init() {
 
 	// Add as root command
 	RootCmd.AddCommand(tdocCmd)
+}
+
+// Environment variables that supply the TDoc source/contact when the matching
+// flag is omitted.
+const (
+	envTDocSource  = "ETSI_SOURCE"
+	envTDocContact = "ETSI_CONTACT"
+)
+
+// resolveTDocIdentity resolves the source organisation and main contact for a
+// new TDoc, in order: the explicit flag, the environment variable, then the
+// settings file (config.SettingsFile).
+//
+// There is deliberately no built-in default — falling back to a hardcoded
+// organisation or person would attribute a contribution to whoever wrote the
+// binary. An unresolved value is an error.
+func resolveTDocIdentity(flagSource, flagContact string) (string, string, error) {
+	settings, err := config.Load()
+	if err != nil {
+		return "", "", err
+	}
+
+	source := firstNonEmpty(flagSource, os.Getenv(envTDocSource), settings.Source)
+	contact := firstNonEmpty(flagContact, os.Getenv(envTDocContact), settings.Contact)
+
+	switch {
+	case source == "":
+		return "", "", fmt.Errorf(
+			"no source organisation: pass --source, set %s, or add \"source\" to %s",
+			envTDocSource, config.SettingsPath())
+	case contact == "":
+		return "", "", fmt.Errorf(
+			"no main contact: pass --contact, set %s, or add \"contact\" to %s",
+			envTDocContact, config.SettingsPath())
+	}
+	return source, contact, nil
+}
+
+// firstNonEmpty returns the first non-blank argument, or "".
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if s := strings.TrimSpace(v); s != "" {
+			return s
+		}
+	}
+	return ""
 }

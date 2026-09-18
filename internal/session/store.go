@@ -1,9 +1,9 @@
 // Package session provides persistent cookie storage so the tool doesn't
 // need to re-authenticate on every invocation.
 //
-// Cookies are stored as JSON in ~/.etsi-portal-tool/session.json.
-// For production use with sensitive credentials, the session file should be
-// protected by filesystem permissions (0600) — it contains auth tickets.
+// Cookies are stored as JSON at ~/.config/etsi-portal-tool/session.json,
+// where the config directory is resolved by internal/config. The file holds
+// auth tickets, so it is written 0600 inside a 0700 directory.
 package session
 
 import (
@@ -12,8 +12,9 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"path/filepath"
 	"time"
+
+	"forge.etsi.org/reimes/etsi-portal-tool/internal/config"
 )
 
 // Store manages persistent session cookies.
@@ -21,18 +22,13 @@ type Store struct {
 	path string
 }
 
-// NewStore creates a session store at the default location
-// (~/.etsi-portal-tool/session.json).
+// NewStore creates a session store at ~/.config/etsi-portal-tool/session.json.
 func NewStore() (*Store, error) {
-	home, err := os.UserHomeDir()
+	path, err := config.File("session.json")
 	if err != nil {
-		return nil, fmt.Errorf("getting home dir: %w", err)
+		return nil, fmt.Errorf("resolving session path: %w", err)
 	}
-	dir := filepath.Join(home, ".etsi-portal-tool")
-	if err := os.MkdirAll(dir, 0700); err != nil {
-		return nil, fmt.Errorf("creating config dir: %w", err)
-	}
-	return &Store{path: filepath.Join(dir, "session.json")}, nil
+	return &Store{path: path}, nil
 }
 
 // cookieEntry is a serializable cookie representation.

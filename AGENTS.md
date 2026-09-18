@@ -73,13 +73,18 @@ docs unchanged, but the DOX pass still must happen.
 - **Script before manual edits.** Bulk or repetitive changes must be done via an
   idempotent script, not by hand.
 - **All Go code lives under `internal/`.** Public packages are not yet exported.
-- **Reuse the cached session** (`~/.etsi-portal-tool/session.json`); never
+- **Reuse the cached session** (`~/.config/etsi-portal-tool/session.json`); never
   re-login on every command — ETSI throttles logins per source IP.
 - **No secrets in files.** Provision credentials via **SecretSpec**
   (`secretspec.toml` at repo root + provider), or fall back to the encrypted
-  vault (`~/.etsi-portal-tool/vault.enc`). Pure `ETSI_USERNAME`/`ETSI_PASSWORD`
-  env-var reads were removed when SecretSpec was adopted — do not reintroduce
-  them. Never log passphrases or secret values.
+  vault (`~/.config/etsi-portal-tool/vault.enc`). Pure
+  `ETSI_USERNAME`/`ETSI_PASSWORD` env-var reads were removed when SecretSpec was
+  adopted — do not reintroduce them. Never log passphrases or secret values.
+- **Never hardcode a personal identity.** TDoc source/contact come from the
+  flag, `ETSI_SOURCE`/`ETSI_CONTACT`, or `~/.config/etsi-portal-tool/config.json`
+  — never from a literal in the source.
+- **Config paths live in `internal/config`** (`config.Dir()`); no other package
+  computes them. Layout is `~/.config` on every platform, Windows included.
 - **No new dependencies** without explicit instruction; the project is
   deliberately low-dep.
 - **Commits:** descriptive conventional messages, atomic, no `git add .`.
@@ -91,6 +96,7 @@ docs unchanged, but the DOX pass still must happen.
 | ------------------------------- | ---------------------- | ----------------------------------------------------------------------------------- |
 | `docs/AGENTS.md`                | `docs/`                | Portal protocol + reverse-engineering documentation contracts                       |
 | `internal/auth/AGENTS.md`       | `internal/auth/`       | EOL authentication against portal.etsi.org (LoginEOL.ashx)                          |
+| `internal/config/AGENTS.md`     | `internal/config/`     | Per-user config dir + settings file resolution                                      |
 | `internal/secretspec/AGENTS.md` | `internal/secretspec/` | SecretSpec Go SDK wrapper (credential resolution; build tag `embed_lib`)            |
 | `internal/vault/AGENTS.md`      | `internal/vault/`      | Argon2id + AES-256-GCM encrypted credential vault (fallback source)                 |
 | `internal/portal/AGENTS.md`     | `internal/portal/`     | High-level portal REST API + HTML scraping (meetings, TDocs)                        |

@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"forge.etsi.org/reimes/etsi-portal-tool/internal/config"
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/portal"
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/secretspec"
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/vault"
@@ -37,7 +38,7 @@ Chi + html/template + HTMX, served as an installable PWA. Defaults bind to
 
 Authentication flow:
 
-  1. The server reuses any cached session at ~/.etsi-portal-tool/session.json
+  1. The server reuses any cached session at ~/.config/etsi-portal-tool/session.json
      and verifies it via IsLoggedIn. If valid, the web UI is pre-authenticated.
 
   2. Otherwise, the /login form prompts for a vault service name (default
@@ -115,7 +116,7 @@ Security:
 // package never needs direct knowledge of the vault implementation.
 func buildVaultCallbacks() web.VaultCallbacks {
 	openVault := func() (*vault.Vault, error) {
-		configDir, err := vault.ConfigDir()
+		configDir, err := config.Dir()
 		if err != nil {
 			return nil, fmt.Errorf("finding config dir: %w", err)
 		}
@@ -209,7 +210,7 @@ func buildWebLoginFunc(pc *portal.Client) web.LoginFunc {
 		if service == "" {
 			service = "etsi"
 		}
-		configDir, err := vault.ConfigDir()
+		configDir, err := config.Dir()
 		if err != nil {
 			return "", fmt.Errorf("finding config dir: %w", err)
 		}

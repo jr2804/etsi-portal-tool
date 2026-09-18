@@ -83,7 +83,7 @@ etsi-portal-tool tc list
 etsi-portal-tool meetings list --tc STQ -r
 ```
 
-The session is cached at `~/.etsi-portal-tool/session.json` and reused by every
+The session is cached at `~/.config/etsi-portal-tool/session.json` and reused by every
 later command. ETSI throttles logins per source IP, so log in once — prefer
 `auth status` over `auth refresh`.
 
@@ -97,13 +97,41 @@ later command. ETSI throttles logins per source IP, so log in once — prefer
    provider (keyring, dotenv, 1Password, Vault, …) via `SECRETSPEC_PROVIDER` /
    `SECRETSPEC_PROFILE`. Compiled in only when building with `-tags
    embed_lib` **and** the native `libsecretspec_ffi` cdylib staged under `lib/`.
-2. **Encrypted vault** — `~/.etsi-portal-tool/vault.enc`, encrypted with
+2. **Encrypted vault** — `~/.config/etsi-portal-tool/vault.enc`, encrypted with
    Argon2id + AES-256-GCM. This is the source available in the standard
    pre-built binary.
 
 `ETSI_USERNAME` and `ETSI_PASSWORD` are **not** read from the environment.
 The only environment variables the tool reads are `ETSI_VAULT_PASSPHRASE` (the
 vault master passphrase, for headless/agent use) and the `SECRETSPEC_*` pair.
+
+### Configuration directory
+
+Everything per-user lives in `~/.config/etsi-portal-tool/` on every platform
+(Windows included — no `%AppData%` dig):
+
+```text
+~/.config/etsi-portal-tool/
+├── vault.enc      # encrypted credentials
+├── session.json   # cached login session
+└── config.json    # optional non-secret settings
+```
+
+Set `ETSI_PORTAL_TOOL_HOME` to relocate it (any platform), or
+`XDG_CONFIG_HOME` to follow the XDG convention.
+
+### Settings file
+
+`config.json` holds non-secret per-user defaults. Currently the TDoc source
+organisation and main contact, which have **no built-in default**:
+
+```json
+{ "source": "ACME Corp", "contact": "Jane Doe" }
+```
+
+`tdoc create` resolves each in order: the `--source`/`--contact` flag, then
+`ETSI_SOURCE`/`ETSI_CONTACT`, then `config.json`. If none is set the command
+errors out rather than attributing the contribution to someone else.
 
 ### Login modes
 
@@ -127,7 +155,7 @@ etsi-portal-tool auth login --browser
 ### Managing the vault
 
 ```bash
-etsi-portal-tool vault init          # create ~/.etsi-portal-tool/vault.enc
+etsi-portal-tool vault init          # create ~/.config/etsi-portal-tool/vault.enc
 etsi-portal-tool vault set etsi      # add/update a service (prompts for the password)
 etsi-portal-tool vault list
 etsi-portal-tool vault get etsi
@@ -209,10 +237,13 @@ etsi-portal-tool register person
 
 ```bash
 etsi-portal-tool tdoc create --meeting 82821 --tbid 275 \
-  --title "Report of STQ#81" --type 9
+  --title "Report of STQ#81" --type 9 --source "ACME Corp" --contact "Jane Doe"
 etsi-portal-tool tdoc upload <contribution-id> ./report.pdf
 etsi-portal-tool tdoc show <contribution-id>
 ```
+
+`--source` and `--contact` have no default — see
+[Settings file](#settings-file).
 
 ### Web GUI
 

@@ -87,7 +87,7 @@ etsi-portal-tool auth login --cookies "ASP.NET_SessionId=...; .DOTNETNUKE=..."
 
 ### Session management
 
-- Session is cached at `~/.etsi-portal-tool/session.json`
+- Session is cached at `~/.config/etsi-portal-tool/session.json`
 - Subsequent commands reuse the session automatically
 - Session expires after some hours; re-run `auth login` to refresh
 - Use `diagnose` to check full auth status
@@ -186,10 +186,13 @@ etsi-portal-tool tdoc show 339463
 etsi-portal-tool tdoc show 339463 --json
 
 # 2. Create a new TDoc
+#    --source/--contact have no default: pass them, set ETSI_SOURCE/ETSI_CONTACT,
+#    or put them in ~/.config/etsi-portal-tool/config.json
 etsi-portal-tool tdoc create \
   --meeting 82821 --tbid 275 --type 7 \
   --title "My New Draft" \
-  --source "HEAD acoustics GmbH" \
+  --source "ACME Corp" \
+  --contact "Jane Doe" \
   --abstract "Description of the contribution" \
   --for discussion
 

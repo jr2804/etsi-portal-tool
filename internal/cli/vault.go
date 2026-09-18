@@ -7,6 +7,7 @@ import (
 	"os"
 	"syscall"
 
+	"forge.etsi.org/reimes/etsi-portal-tool/internal/config"
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/vault"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
@@ -15,7 +16,7 @@ import (
 var vaultCmd = &cobra.Command{
 	Use:   "vault",
 	Short: "Manage the encrypted credential vault",
-	Long: `Manage the encrypted credential vault at ~/.etsi-portal-tool/vault.enc.
+	Long: `Manage the encrypted credential vault at ~/.config/etsi-portal-tool/vault.enc.
 
 Credentials are encrypted with AES-256-GCM, key derived via Argon2id from
 your master passphrase. Use ETSI_VAULT_PASSPHRASE env var for headless/agent
@@ -25,12 +26,12 @@ use, or omit it for interactive terminal prompt.`,
 var vaultInitCmd = &cobra.Command{
 	Use:   "init",
 	Short: "Create a new encrypted vault",
-	Long: `Create a new encrypted vault at ~/.etsi-portal-tool/vault.enc.
+	Long: `Create a new encrypted vault at ~/.config/etsi-portal-tool/vault.enc.
 
 You'll be prompted for a master passphrase (or use ETSI_VAULT_PASSPHRASE).
 WARNING: This will overwrite any existing vault!`,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		configDir, err := vault.ConfigDir()
+		configDir, err := config.Dir()
 		if err != nil {
 			return err
 		}
@@ -42,7 +43,7 @@ WARNING: This will overwrite any existing vault!`,
 		if v.Exists() {
 			overwrite, _ := cmd.Flags().GetBool("force")
 			if !overwrite {
-				return errors.New("vault already exists at ~/.etsi-portal-tool/vault.enc (use --force to overwrite)")
+				return errors.New("vault already exists at ~/.config/etsi-portal-tool/vault.enc (use --force to overwrite)")
 			}
 		}
 
@@ -54,7 +55,7 @@ WARNING: This will overwrite any existing vault!`,
 		if err := v.Init(passphrase); err != nil {
 			return fmt.Errorf("creating vault: %w", err)
 		}
-		fmt.Println("✓ Vault created at ~/.etsi-portal-tool/vault.enc")
+		fmt.Println("✓ Vault created at ~/.config/etsi-portal-tool/vault.enc")
 		return nil
 	},
 }
@@ -77,7 +78,7 @@ var vaultSetCmd = &cobra.Command{
 			fmt.Fprintln(os.Stderr)
 		}
 
-		configDir, err := vault.ConfigDir()
+		configDir, err := config.Dir()
 		if err != nil {
 			return err
 		}
@@ -104,7 +105,7 @@ var vaultGetCmd = &cobra.Command{
 		service := args[0]
 		showPassword, _ := cmd.Flags().GetBool("show-password")
 
-		configDir, err := vault.ConfigDir()
+		configDir, err := config.Dir()
 		if err != nil {
 			return err
 		}
@@ -135,7 +136,7 @@ var vaultListCmd = &cobra.Command{
 	Short: "List all services in the vault",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		configDir, err := vault.ConfigDir()
+		configDir, err := config.Dir()
 		if err != nil {
 			return err
 		}
@@ -169,7 +170,7 @@ var vaultRmCmd = &cobra.Command{
 	RunE: func(cmd *cobra.Command, args []string) error {
 		service := args[0]
 
-		configDir, err := vault.ConfigDir()
+		configDir, err := config.Dir()
 		if err != nil {
 			return err
 		}
@@ -193,7 +194,7 @@ var vaultPasswdCmd = &cobra.Command{
 	Short: "Change the vault master passphrase",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		configDir, err := vault.ConfigDir()
+		configDir, err := config.Dir()
 		if err != nil {
 			return err
 		}

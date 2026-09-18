@@ -305,20 +305,6 @@ func TestEncryptWrongKey(t *testing.T) {
 	}
 }
 
-func TestConfigDir(t *testing.T) {
-	dir, err := ConfigDir()
-	if err != nil {
-		t.Fatalf("ConfigDir: %v", err)
-	}
-	if dir == "" {
-		t.Fatal("ConfigDir returned empty path")
-	}
-	// Should be an absolute path under the user's home directory.
-	if !filepath.IsAbs(dir) {
-		t.Errorf("ConfigDir = %q, want absolute path", dir)
-	}
-}
-
 func TestEnvPassphrase(t *testing.T) {
 	const envName = "ETSI_VAULT_PASSPHRASE"
 	orig := os.Getenv(envName)

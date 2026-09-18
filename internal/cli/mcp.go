@@ -20,7 +20,7 @@ registration, session status) as typed MCP tools so AI agents can call them
 directly instead of shelling out to the CLI.
 
 Credentials/sessions follow the same rules as the CLI: cached session at
-~/.etsi-portal-tool/session.json, auto-login via SecretSpec or the encrypted
+~/.config/etsi-portal-tool/session.json, auto-login via SecretSpec or the encrypted
 vault for tools that require authentication. All logging goes to stderr;
 stdout carries only protocol traffic (do not attach a TUI).
 

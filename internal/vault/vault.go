@@ -1,6 +1,7 @@
 // Package vault provides an encrypted credential store using
 // Argon2id + AES-256-GCM. Credentials are stored as a JSON blob
-// encrypted at ~/.etsi-portal-tool/vault.enc.
+// encrypted at ~/.config/etsi-portal-tool/vault.enc, where the config
+// directory is resolved by internal/config.
 //
 // File format:
 //
@@ -334,15 +335,6 @@ func envPassphrase() (string, error) {
 		return p, nil
 	}
 	return "", errors.New("ETSI_VAULT_PASSPHRASE not set and no interactive prompt available")
-}
-
-// ConfigDir returns the default config directory (~/.etsi-portal-tool).
-func ConfigDir() (string, error) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", fmt.Errorf("getting home dir: %w", err)
-	}
-	return filepath.Join(home, ".etsi-portal-tool"), nil
 }
 
 // PromptPassphrase returns a passphrase-reading function that tries the env var

@@ -4,6 +4,7 @@ package cli
 import (
 	"fmt"
 
+	"forge.etsi.org/reimes/etsi-portal-tool/internal/config"
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/portal"
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/secretspec"
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/vault"
@@ -42,7 +43,7 @@ func tryLogin(pc *portal.Client) error {
 	}
 
 	// 2. Encrypted vault fallback.
-	configDir, err := vault.ConfigDir()
+	configDir, err := config.Dir()
 	if err == nil {
 		v, err := vault.Open(configDir)
 		if err == nil && v.Exists() {

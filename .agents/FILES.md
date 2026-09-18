@@ -16,10 +16,11 @@ Kept compact — agents hallucinate less when they know where definitions live.
 | SecretSpec declaration      | `secretspec.toml` (repo root, committed)       | `[secrets] ETSI_USERNAME`, `ETSI_PASSWORD`; provider/profile        |
 | SecretSpec Go SDK wrapper   | `internal/secretspec/`                         | `LoadETSI()`, `Credentials`, `ErrNotConfigured`, `ErrMissingSecret` |
 | SecretSpec native lib stage | `lib/` (gitignored)                            | `libsecretspec_ffi.{so,dylib,dll}`, build tag `-tags embed_lib`     |
-| Vault location / config dir | `internal/vault/vault.go`                      | `ConfigDir()`, `vault.enc`                                          |
+| Config dir + settings file | `internal/config/config.go`                | `Dir()`, `File()`, `Load()`, `Settings`; `EnvHome`, `SettingsFile`  |
+| Vault file                  | `internal/vault/vault.go`                      | `Open(configDir)`, `vault.enc`                                      |
 | Vault on-disk format        | `internal/vault/vault.go`                      | `[salt 32][nonce 12][ciphertext+tag]`, Argon2id params              |
 | Credential sources          | `internal/cli/auth.go` (`resolveCredentials`)  | SecretSpec → vault fallback; `ETSI_VAULT_PASSPHRASE` (vault only)   |
-| Session cache               | `internal/session/store.go`                    | `~/.etsi-portal-tool/session.json`                                  |
+| Session cache               | `internal/session/store.go`                    | `~/.config/etsi-portal-tool/session.json`                           |
 | TLS impersonation profiles  | `internal/tlsclient/tlsclient.go`              | SURF (Chrome/Firefox)                                               |
 | Portal REST endpoints       | `internal/portal/client.go`, `meetings.go`     | `Meetings.svc/GetMeetings`, `IsLoggedIn`                            |
 | Committee registry + TBIDs  | `internal/portal/committee.go`                 | `KnownCommittees`, `FetchCommittees()`                              |
@@ -31,6 +32,7 @@ Kept compact — agents hallucinate less when they know where definitions live.
 | Vendored web libs           | `internal/web/static/vendor/`                  | `pico.min.css` v2.0.6, `htmx.min.js` v2.0.4                         |
 | PWA assets                  | `internal/web/static/`                         | `manifest.webmanifest`, `sw.js`, `app.js`                           |
 | Cobra command tree          | `internal/cli/*.go`                            | root, auth, serve, meetings, tdoc, …                                |
+| TDoc identity defaults      | `internal/cli/tdoc.go` (`resolveTDocIdentity`) | flag → `ETSI_SOURCE`/`ETSI_CONTACT` → `config.json`; no built-in default |
 | Build/test tasks            | `.config/mise/conf.d/go.toml`                  | `mise run build\|vet\|test`                                         |
 | Release build + publish     | `scripts/release_build.sh`, `.github/workflows/publish_forge.py` | `mise run build-release\|publish-release\|release\|release-check`; `FORGE_TOKEN` |
 | Go module                   | `go.mod`                                       | `module forge.etsi.org/reimes/etsi-portal-tool`, Go 1.26.4          |

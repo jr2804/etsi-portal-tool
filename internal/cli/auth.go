@@ -26,6 +26,7 @@ import (
 	"path/filepath"
 
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/auth"
+	"forge.etsi.org/reimes/etsi-portal-tool/internal/config"
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/secretspec"
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/session"
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/vault"
@@ -59,7 +60,7 @@ Subcommands:
   refresh  re-authenticate using the same creds source
 
 This is a single-host tool (portal.etsi.org); there is no per-host switch.
-Sessions are cached at ~/.etsi-portal-tool/session.json — subsequent
+Sessions are cached at ~/.config/etsi-portal-tool/session.json — subsequent
 commands reuse them. ETSI throttles logins per source IP, so prefer
 ` + "`auth status`" + ` over ` + "`auth refresh`" + ` when possible.`,
 }
@@ -86,7 +87,7 @@ Modes (pick exactly one):
      vault, then POST to LoginEOL.ashx via SURF (Chrome fingerprint).
 
   --vault: read credentials from the encrypted vault at
-     ~/.etsi-portal-tool/vault.enc. Override the service name with --service
+     ~/.config/etsi-portal-tool/vault.enc. Override the service name with --service
      (default "etsi").
 
   --cookies "<header>": import a Cookie header captured from a successful
@@ -96,7 +97,7 @@ Modes (pick exactly one):
      extract all cookies including HttpOnly. Requires uv; the camoufox
      dependency is declared inline in the bridge script.
 
-The resulting session is cached at ~/.etsi-portal-tool/session.json so
+The resulting session is cached at ~/.config/etsi-portal-tool/session.json so
 subsequent commands don't need to re-authenticate.
 
 Add --verify to probe IsLoggedIn after authenticating.`,
@@ -231,7 +232,7 @@ func init() {
 var authLogoutCmd = &cobra.Command{
 	Use:   "logout",
 	Short: "Clear the cached ETSI portal session",
-	Long: `Remove the cached session file at ~/.etsi-portal-tool/session.json.
+	Long: `Remove the cached session file at ~/.config/etsi-portal-tool/session.json.
 
 This is a local operation — it does not revoke the server-side auth ticket.
 The ETSI portal expires the ticket on its own after a few hours; until
@@ -448,7 +449,7 @@ func resolveCredentials(service string) (*secretspec.Credentials, error) {
 	if service == "" {
 		service = "etsi"
 	}
-	configDir, err := vault.ConfigDir()
+	configDir, err := config.Dir()
 	if err != nil {
 		return nil, fmt.Errorf("finding config dir: %w", err)
 	}
@@ -473,7 +474,7 @@ func authLoginFromVault(client *auth.Client) error {
 		service = "etsi"
 	}
 
-	configDir, err := vault.ConfigDir()
+	configDir, err := config.Dir()
 	if err != nil {
 		return fmt.Errorf("finding config dir: %w", err)
 	}
