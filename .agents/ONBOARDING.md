@@ -37,18 +37,25 @@ No Makefile. Cross-compile via `GOOS= GOARCH= go build`.
 
 The forge (`forge.etsi.org`) **has no usable CI runner**: every pipeline job
 ends as `stuck_or_timeout_failure` (never picked up) or `canceled`. Releases are
-therefore built and published **locally**, not by CI — the forge has no
-`.gitlab-ci.yml` for that reason.
+therefore built and published **locally**, not by CI (hence no `.gitlab-ci.yml`).
 
 ```bash
 mise run release-check   # dry run: compute next CalVer + cross-compile into dist/
 mise run release         # main only: bump, test, tag, push, build, upload to forge
 ```
 
-`mise run release` requires `FORGE_TOKEN` (a forge GitLab PAT with `api` scope)
-and aborts before tagging if it is missing. `scripts/release_build.sh` owns the
-binary target list; `.github/workflows/publish_forge.py` uploads `dist/` via the
-project uploads endpoint and attaches the release asset links.
+`mise run release` requires `FORGE_TOKEN` (a forge GitLab PAT with `api` scope);
+it aborts before tagging when unset. `scripts/release_build.sh` owns the binary
+target list. `.github/workflows/publish_forge.py` uploads `dist/` to the
+project's **generic package registry** and attaches the release asset links.
+Two constraints, both verified against the live forge:
+
+- The release **asset links must use the API route**
+  (`/api/v4/projects/reimes%2Fetsi-portal-tool/packages/generic/...`): the web
+  route `/-/packages/generic/...` 302s to `/users/sign_in` even though the
+  project is public, so it cannot serve anonymous downloads.
+- The project **uploads endpoint cannot be used** (`POST /projects/:id/uploads`):
+  it rejects the ~40 MB binaries with `HTTP 413 entity is too large`.
 
 ## Secrets / credentials
 

@@ -2,14 +2,28 @@
 """Publish built artifacts to ETSI Forge as a GitLab release.
 
 Usage: publish_forge.py <tag>
-Env: FORGE_TOKEN (GitLab PAT with api scope).
+Env: FORGE_TOKEN (GitLab PAT with api scope, or write_registry).
 
-forge.etsi.org has NO generic package registry (the packages API returns
-404 instance-wide). Binaries are therefore uploaded via the project
-upload endpoint (POST /projects/:id/uploads, multipart) and attached to
-the release as direct asset links. Idempotent-ish: re-uploads orphan old
-files but always produce fresh working URLs; an existing release (409)
-gets the new links added individually.
+Binaries go to the project's **generic package registry**
+(PUT /projects/:id/packages/generic/:name/:version/:file) and are attached
+to the release as asset links pointing at the registry's download URL.
+
+Asset links use the **API route** (`/api/v4/projects/<path>/packages/generic/
+...`), not the web route (`/<ns>/<proj>/-/packages/generic/...`). Verified on
+this forge: the web route 302s to /users/sign_in even though the project is
+public, so it is useless as a public download link; the API route serves the
+file anonymously (HTTP 200, Content-Disposition: attachment).
+
+Note on the alternatives, both verified dead ends on forge.etsi.org:
+  - POST /projects/:id/uploads (project uploads endpoint) returns
+    HTTP 413 "entity is too large" for the ~40 MB binaries: the instance's
+    attachment size limit is a few MB.
+  - Release assets uploaded through the CLI/API's own asset-upload use the
+    generic package registry anyway, so going direct is equivalent and
+    skips a size check.
+
+Re-running is safe: re-uploading an identical file for the same version is
+reported by the API as a duplicate and treated as success here.
 """
 import json
 import os
@@ -21,6 +35,14 @@ BASE = "https://forge.etsi.org/rep/api/v4"
 ROOT = "https://forge.etsi.org/rep"
 PROJECT = "970"
 PROJECT_PATH = "reimes/etsi-portal-tool"
+PACKAGE = "etsi-portal-tool"
+# Path form for URLs; the numeric PROJECT is used for API calls.
+PROJECT_REF = "reimes%2Fetsi-portal-tool"
+
+# Files that make up a release. release_build.sh produces the binaries plus
+# SHA256SUMS.txt; a missing checksum file is not fatal (older tags used
+# "checksums.txt").
+REQUIRED_PREFIX = "etsi-portal-tool-"
 
 
 def http_req(method, path, token, body=None, content_type=None):
@@ -41,91 +63,86 @@ def http_req(method, path, token, body=None, content_type=None):
         return e.code, e.read().decode(errors="replace")[:300]
 
 
-def head_ok(url):
-    req = urllib.request.Request(url, method="HEAD")
-    try:
-        with urllib.request.urlopen(req) as r:
-            return r.status == 200
-    except Exception:
-        return False
+def upload_package_file(tag, filename, path, token):
+    """PUT one file into the generic package registry. Returns (ok, message)."""
+    with open(path, "rb") as fh:
+        data = fh.read()
+    status, body = http_req(
+        "PUT",
+        f"/projects/{PROJECT}/packages/generic/{PACKAGE}/{tag}/{filename}",
+        token,
+        body=data,
+        content_type="application/octet-stream",
+    )
+    if status in (200, 201):
+        return True, f"HTTP {status}"
+    # Re-publishing the same version+filename is rejected as a duplicate;
+    # that is the desired state, so treat it as success.
+    if "Duplicate" in str(body) or "already exists" in str(body):
+        return True, "already present"
+    return False, f"HTTP {status}: {body}"
 
 
-def multipart_upload(field, filename, data):
-    boundary = "hermes" + filename.replace(".", "").replace("-", "")[:20] + "7dA"
-    parts = [
-        (f"--{boundary}\r\n"
-         f'Content-Disposition: form-data; name="{field}"; '
-         f'filename="{filename}"\r\n'
-         f"Content-Type: application/octet-stream\r\n\r\n").encode(),
-        data,
-        f"\r\n--{boundary}--\r\n".encode(),
-    ]
-    return b"".join(parts), f"multipart/form-data; boundary={boundary}"
-
-
-def resolve_url(rel):
-    """Find the absolute URL form that actually serves the upload."""
-    for cand in dict.fromkeys([f"{ROOT}{rel}", f"{ROOT}/{PROJECT_PATH}{rel}"]):
-        if head_ok(cand):
-            return cand
-    return f"{ROOT}{rel}"  # fallback: first candidate
+def download_url(tag, filename):
+    """Public download URL: the API route serves the file anonymously, the
+    web route (/<ns>/<proj>/-/packages/generic/...) redirects to sign-in."""
+    return f"{BASE}/projects/{PROJECT_REF}/packages/generic/{PACKAGE}/{tag}/{filename}"
 
 
 def main():
-    tag = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("TAG", "")
-    if not tag.startswith("v"):
-        sys.exit(f"ERROR: bad tag {tag!r}")
-    token = os.environ["FORGE_TOKEN"]
-    files = sorted(
-        f for f in os.listdir("dist")
-        if f.startswith("etsi-portal-tool-") or f == "SHA256SUMS.txt"
-    )
-    if len(files) < 6:
-        sys.exit(f"ERROR: expected >=6 artifacts, found {files}")
+    if len(sys.argv) < 2 or not sys.argv[1].startswith("v"):
+        sys.exit(f"usage: {sys.argv[0]} <tag>  (tag must start with 'v')")
+    tag = sys.argv[1]
+    token = os.environ.get("FORGE_TOKEN")
+    if not token:
+        sys.exit("ERROR: FORGE_TOKEN is not set")
 
-    # 1. upload binaries via project uploads endpoint
+    if not os.path.isdir("dist"):
+        sys.exit("ERROR: ./dist not found - run `mise run build-release` first")
+
+    names = sorted(os.listdir("dist"))
+    files = [f for f in names if f.startswith(REQUIRED_PREFIX)]
+    checksums = [f for f in names if f in ("SHA256SUMS.txt", "checksums.txt")]
+    if len(files) < 5:
+        sys.exit(f"ERROR: expected >=5 binaries in ./dist, found {files}")
+    files += checksums
+
+    # 1. upload to the generic package registry
     links = []
-    for f in files:
-        raw = open(os.path.join("dist", f), "rb").read()
-        body, ctype = multipart_upload("file", f, raw)
-        status, up = http_req("POST", f"/projects/{PROJECT}/uploads", token,
-                              body=body, content_type=ctype)
-        print(f"upload {f} -> HTTP {status}")
-        if status != 201:
-            sys.exit(f"upload failed: {up}")
-        rel = up.get("url")
-        if not rel:
-            sys.exit(f"upload response missing url: {up}")
-        url = resolve_url(rel)
-        print(f"  asset link: {url}")
-        links.append({"name": f, "url": url, "direct_asset_link": True})
-
-    # 2. create the release with those links
-    notes_path = os.path.join("dist", "NOTES.md")
-    notes = open(notes_path).read() if os.path.exists(notes_path) else f"Release {tag}"
-    status, rel_body = http_req("POST", f"/projects/{PROJECT}/releases", token, body=json.dumps({
-        "tag_name": tag,
-        "name": tag,
-        "description": notes,
-        "assets": {"links": links},
-    }).encode())
-    print(f"release create -> HTTP {status}")
-
-    # 3. existing release -> attach links individually
-    if status == 409:
-        print("release exists; adding asset links individually")
-        ok = True
-        for l in links:
-            s, b = http_req(
-                "POST", f"/projects/{PROJECT}/releases/{tag}/assets/links", token,
-                body=json.dumps(l).encode())
-            print(f"link {l['name']} -> HTTP {s}")
-            ok = ok and s == 201
+    for filename in files:
+        ok, msg = upload_package_file(tag, filename, os.path.join("dist", filename), token)
+        print(f"  {filename:<40} {msg}")
         if not ok:
-            sys.exit("adding links to existing release failed")
+            sys.exit(f"ERROR: uploading {filename} failed: {msg}")
+        links.append({"name": filename, "url": download_url(tag, filename), "direct_asset_link": True})
 
-    elif status != 201:
-        sys.exit(f"release failed: {rel_body}")
+    # 2. create (or update) the release with those asset links
+    description = (
+        f"Cross-platform `etsi-portal-tool` {tag}.\n\n"
+        "Binaries for linux/darwin (amd64, arm64) and windows-amd64, plus "
+        "`SHA256SUMS.txt` for verifying the downloads."
+    )
+    status, body = http_req(
+        "POST",
+        f"/projects/{PROJECT}/releases",
+        token,
+        body=json.dumps(
+            {"tag_name": tag, "name": tag, "description": description, "assets": {"links": links}}
+        ).encode(),
+    )
+    if status == 409:
+        # Release already exists: add any missing asset links one by one.
+        print("release already exists; adding asset links individually")
+        for link in links:
+            st, bd = http_req(
+                "POST", f"/projects/{PROJECT}/releases/{tag}/assets/links", token,
+                body=json.dumps(link).encode(),
+            )
+            print(f"  link {link['name']:<40} HTTP {st}" + ("" if st in (200, 201) else f" {bd}"))
+    elif status not in (200, 201):
+        sys.exit(f"release creation failed: HTTP {status}: {body}")
+    else:
+        print(f"release created (HTTP {status})")
 
     print(f"DONE: {ROOT}/{PROJECT_PATH}/-/releases/{tag}")
 
