@@ -71,3 +71,4 @@ CLAUDE.md
 
 # Beads / Dolt files (added by bd init)
 .beads/proxieddb/
+/skills-lock.json
