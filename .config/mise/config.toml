@@ -2,14 +2,13 @@
 # Task definitions are in conf.d/*.toml files (automatically loaded by mise)
 [tools]
 # basic frameworks that should always be available
-node = "latest"
 bun = "latest"
 
 # go.mod requires <=1.26.x: enetx/http2 v1.0.26 is incompatible with Go 1.27+
 go = "1.26.4"
 
 # publish_forge.py (release asset upload) runs locally, not only on GH runners
-python = "3.14.4"
+python = "latest"
 
 # Linter/formatter/type checker tools
 "ruff" = "latest"
@@ -20,9 +19,6 @@ python = "3.14.4"
 
 # helper tool for bypassing bot detection on websites during development
 "pipx:cloverlabs-camoufox" = "latest"
-
-# coding agent tools
-"pipx:graphifyy" = { version = "latest", extras = ["mcp"] }
 
 # beads + database
 "github:gastownhall/beads" = "latest"
