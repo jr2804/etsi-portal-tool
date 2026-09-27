@@ -358,3 +358,6 @@ digit. State lives under `~/.config/etsi-portal-tool/<profile>/`.
 - `etsi-basics` — ETSI organisation, deliverable types, committee structure
 - `etsi-drafting` — ETSI deliverable drafting conventions, style names
 - `etsi-portal-authentication` — EOL auth flow, session management
+- `etsi-meeting-report` — prepare / conduct / document ETSI TC meetings;
+  drafts the meeting report (agenda + schedule + per-document statuses)
+  by composing this skill's commands with `officecli-docx`
