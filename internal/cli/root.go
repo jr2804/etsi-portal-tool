@@ -2,6 +2,7 @@
 package cli
 
 import (
+	"fmt"
 	"os"
 	"strings"
 
@@ -12,11 +13,12 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// activeProfile is the profile selected by -p/--profile, $ETSI_PORTAL_TOOL_PROFILE,
-// or (by default) the OS login name. Resolved (and validated) once in
-// PersistentPreRunE, then read by every command: the profile selects the config
-// directory, so the vault, the cached session and the settings file are all
-// per-profile.
+// activeProfile is the profile selected by -p/--profile or
+// $ETSI_PORTAL_TOOL_PROFILE. There is NO implicit default — when neither is
+// set, the variable stays empty and PersistentPreRunE fails the command with
+// an actionable error. Resolved (and validated) once in PersistentPreRunE,
+// then read by every command: the profile selects the config directory, so
+// the vault, the cached session and the settings file are all per-profile.
 var activeProfile = config.DefaultProfileName()
 
 // RootCmd is the root command for etsi-portal-tool.
@@ -30,14 +32,18 @@ Single-binary, cross-platform tool for ETSI members.
 
 Each profile (-p, --profile) keeps its own vault, cached session and settings
 under ~/.config/etsi-portal-tool/<profile>/, so several accounts can be used
-without logging in and out. The default profile is your OS login name (override
-with --profile or ETSI_PORTAL_TOOL_PROFILE).`,
+without logging in and out. A profile is required — pass -p or set
+ETSI_PORTAL_TOOL_PROFILE. The OS / Windows login name is never used as a
+profile (ETSI login names have no relation to the local account).`,
 	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
 		// Disable pterm styling when output is piped.
 		if !isatty.IsTerminal(os.Stdout.Fd()) && !isatty.IsCygwinTerminal(os.Stdout.Fd()) {
 			pterm.DisableStyling()
 		}
-		activeProfile = resolveProfile(cmd.Flags().Changed("profile"), activeProfile)
+		activeProfile = resolveProfile(cmd.Flags().Changed("profile"))
+		if activeProfile == "" {
+			return fmt.Errorf("no profile set — pass -p <profile> or set %s", config.EnvProfile)
+		}
 		// The profile becomes a path component; reject anything unsafe before
 		// any command touches the filesystem.
 		if err := config.ValidateProfile(activeProfile); err != nil {
@@ -48,20 +54,22 @@ with --profile or ETSI_PORTAL_TOOL_PROFILE).`,
 }
 
 // resolveProfile applies the profile precedence: the -p/--profile flag, then
-// $ETSI_PORTAL_TOOL_PROFILE, then loginName (the flag's default, i.e. the OS
-// login name).
-func resolveProfile(flagChanged bool, loginName string) string {
+// $ETSI_PORTAL_TOOL_PROFILE. There is no further fallback — when neither is
+// set, resolveProfile returns "" and the caller (PersistentPreRunE) reports
+// the actionable "no profile set" error.
+func resolveProfile(flagChanged bool) string {
 	if flagChanged {
-		return loginName
+		return activeProfile
 	}
 	if env := strings.TrimSpace(os.Getenv(config.EnvProfile)); env != "" {
 		return env
 	}
-	return loginName
+	return ""
 }
 
 func init() {
 	// Persistent flags
 	RootCmd.PersistentFlags().StringVarP(&activeProfile, "profile", "p", config.DefaultProfileName(),
-		"Profile name: separate vault, session and settings (default: OS login name; env: "+config.EnvProfile+")")
+		"Profile name: separate vault, session and settings (required unless "+
+			config.EnvProfile+" is set; env: "+config.EnvProfile+")")
 }

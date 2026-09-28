@@ -7,43 +7,48 @@ import (
 )
 
 func TestResolveProfilePrecedence(t *testing.T) {
-	const loginName = "jan.reimes"
+	// Stub activeProfile via the package var. resolveProfile reads it when
+	// the flag has changed, so set it directly to simulate the cobra binding
+	// having populated the value from the -p/--profile flag.
+	setProfile := func(s string) { activeProfile = s }
 
 	t.Run("flag wins over env", func(t *testing.T) {
+		setProfile("from-flag")
 		t.Setenv(config.EnvProfile, "from-env")
-		if got := resolveProfile(true, "from-flag"); got != "from-flag" {
+		if got := resolveProfile(true); got != "from-flag" {
 			t.Errorf("got %q, want the flag value", got)
 		}
 	})
 
-	t.Run("env wins over login name", func(t *testing.T) {
+	t.Run("env wins when flag not set", func(t *testing.T) {
+		setProfile("")
 		t.Setenv(config.EnvProfile, "from-env")
-		if got := resolveProfile(false, loginName); got != "from-env" {
+		if got := resolveProfile(false); got != "from-env" {
 			t.Errorf("got %q, want the env value", got)
 		}
 	})
 
-	t.Run("login name is the fallback", func(t *testing.T) {
+	t.Run("neither flag nor env yields empty (no implicit default)", func(t *testing.T) {
+		setProfile("")
 		t.Setenv(config.EnvProfile, "")
-		if got := resolveProfile(false, loginName); got != loginName {
-			t.Errorf("got %q, want %q", got, loginName)
+		if got := resolveProfile(false); got != "" {
+			t.Errorf("got %q, want empty (the OS / Windows login name must NEVER be used as an implicit profile default)", got)
 		}
 	})
 
-	t.Run("blank env is ignored", func(t *testing.T) {
+	t.Run("blank env is treated as unset", func(t *testing.T) {
+		setProfile("")
 		t.Setenv(config.EnvProfile, "   ")
-		if got := resolveProfile(false, loginName); got != loginName {
-			t.Errorf("got %q, want %q", got, loginName)
+		if got := resolveProfile(false); got != "" {
+			t.Errorf("got %q, want empty (blank env must not be treated as a value)", got)
 		}
 	})
 }
 
-// The resolved default must always be usable as a directory component.
-func TestDefaultProfileIsLoginNameAndValid(t *testing.T) {
-	if got := config.DefaultProfileName(); got != config.ProfileNameFromLogin(config.CurrentLoginName()) {
-		t.Errorf("DefaultProfileName = %q, want it derived from the login name", got)
-	}
-	if err := config.ValidateProfile(config.DefaultProfileName()); err != nil {
-		t.Errorf("default profile %q is invalid: %v", config.DefaultProfileName(), err)
+// The default-profile hook must be empty: there is no implicit default. The
+// CLI's PersistentPreRunE reports an actionable error when this stays empty.
+func TestDefaultProfileNameIsEmpty(t *testing.T) {
+	if got := config.DefaultProfileName(); got != "" {
+		t.Errorf("DefaultProfileName = %q, want \"\" (no implicit default — the OS login name must never leak in)", got)
 	}
 }

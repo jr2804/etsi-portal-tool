@@ -1,0 +1,29 @@
+{
+  "skill_name": "etsi-meeting-report",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "i'm chairing stq#83 in aachen oct 19-23. help me prep — pull all the tdocs, lay out the schedule (single room), draft the agenda. our usual pattern is plenary morning + parallel work in the afternoon. use the stq#82 report (assets/example-report.docx) as the structural baseline.",
+      "expected_output": "Phase 1 (prepare): meetings get 82822 (or the right id) for STQ#83, download meeting -t stq --extract for all TDocs, workitems list --tc STQ for the open work items. Phase 2 (draft): a single-room schedule matrix (per references/schedule-table.md — morning plenary / afternoon work pattern, 30-min slots) and an agenda list keyed off the work-items. References the STQ#82 prior report for section order. Phase 3/4 deferred until the template + chair sign-off.",
+      "files": ["assets/example-report.docx"]
+    },
+    {
+      "id": 2,
+      "prompt": "stq#82 just wrapped this morning. here's the report template (assets/meeting-report.docx) and last cycle's report (assets/example-report.docx) as the structural baseline. build me the stq#82 meeting report — fill agenda, schedule matrix, and per-doc decisions table. i'll paste the chair's discussion notes next.",
+      "expected_output": "Phase 2 draft + phase 3 render: open assets/meeting-report.docx with officecli, read the STQ#82 TDocs (already on disk from phase 1), build the agenda block + the schedule matrix + the decisions table per references/report-structure.md and references/status-vocabulary.md, save a draft .docx alongside the template. Phase 4 (publish) deferred until chair confirms.",
+      "files": ["assets/meeting-report.docx", "assets/example-report.docx"]
+    },
+    {
+      "id": 3,
+      "prompt": "during stq#82 plenary just now: STQ(26)082015 agreed, STQ(26)082017 noted, STQ(26)082018 postponed to stq#83. also agreed that STQ(26)082021 needs revision (revised version by next call). update the in-progress report draft and re-upload the .docx to the portal as v2.",
+      "expected_output": "Phase 5 conduct/revise: update the decisions table with the four statuses (per references/status-vocabulary.md: agreed / noted / postponed / revised — and the postponed entry gets a target meeting), re-render the .docx (officecli), tdoc upload the revised file to the existing report TDoc (tdoc edit + tdoc upload). Confirms the portal write via the CLI (MCP can't upload yet).",
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "our meeting is 3GPP SA WG4 style — 3 parallel rooms (Room D, AB, C), 30-min slots, Mon-Fri, with a trailing work-item legend. can this skill produce that schedule matrix in Word, or is it single-room ETSI TCs only? if it can, point me at the recipe.",
+      "expected_output": "Yes — the schedule matrix pattern is generic (per references/schedule-table.md, verified from the 3GPP S4-260870 xlsx). The Word recipe covers N room columns: merged day header → room sub-header → time column → session cells, with merged break rows and a separate legend table. Confirms the skill handles multi-room and points to the SA4 example as a worked reference.",
+      "files": []
+    }
+  ]
+}
