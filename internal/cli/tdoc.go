@@ -54,7 +54,7 @@ Examples:
   etsi-portal-tool tdoc create \
     --meeting 82821 --tbid 275 --type 7 \
     --title "My New Draft" \
-    --source "ACME Corp" \
+    --source "<your-org>" \
     --for discussion
 
 The source organisation and main contact have no built-in default. Supply
@@ -62,7 +62,7 @@ them with --source/--contact, or set them once so they apply to every call:
 
   environment      ETSI_SOURCE, ETSI_CONTACT
   settings file    ~/.config/etsi-portal-tool/<profile>/config.json
-                   {"source": "ACME Corp", "contact": "Jane Doe"}
+                   {"source": "<your-org>", "contact": "<your-name>"}
 
 Precedence: flag, then environment, then settings file. Creating a TDoc with
 an unset source or contact is an error rather than a silent wrong attribution.

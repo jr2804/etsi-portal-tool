@@ -66,8 +66,8 @@ etsi-portal-tool auth login --vault
 ### 2. Environment variables (quick)
 
 ```bash
-export ETSI_USERNAME=reimes
-export ETSI_PASSWORD=your-password
+export ETSI_USERNAME=<your-username>
+export ETSI_PASSWORD=<your-password>
 etsi-portal-tool auth login --verify
 ```
 
@@ -191,8 +191,8 @@ etsi-portal-tool tdoc show 339463 --json
 etsi-portal-tool tdoc create \
   --meeting 82821 --tbid 275 --type 7 \
   --title "My New Draft" \
-  --source "ACME Corp" \
-  --contact "Jane Doe" \
+  --source "<your-org>" \
+  --contact "<your-name>" \
   --abstract "Description of the contribution" \
   --for discussion
 

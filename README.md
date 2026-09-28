@@ -113,7 +113,7 @@ platform (Windows included — no `%AppData%` dig), in one directory per
 
 ```text
 ~/.config/etsi-portal-tool/
-├── jan.reimes/        # default profile = your OS login name
+├── <profile>/        # any name you choose (required; no implicit default)
 │   ├── vault.enc      # encrypted credentials
 │   ├── session.json   # cached login session
 │   └── config.json    # optional non-secret settings
@@ -160,7 +160,7 @@ before anything touches disk).
 organisation and main contact, which have **no built-in default**:
 
 ```json
-{ "source": "ACME Corp", "contact": "Jane Doe" }
+{ "source": "<your-org>", "contact": "<your-name>" }
 ```
 
 `tdoc create` resolves each in order: the `--source`/`--contact` flag, then
@@ -271,7 +271,7 @@ etsi-portal-tool register person
 
 ```bash
 etsi-portal-tool tdoc create --meeting 82821 --tbid 275 \
-  --title "Report of STQ#81" --type 9 --source "ACME Corp" --contact "Jane Doe"
+  --title "Report of STQ#81" --type 9 --source "<your-org>" --contact "<your-name>"
 etsi-portal-tool tdoc upload <contribution-id> ./report.pdf
 etsi-portal-tool tdoc show <contribution-id>
 ```

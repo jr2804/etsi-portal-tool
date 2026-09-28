@@ -60,10 +60,48 @@ WARNING: This will overwrite any existing vault!`,
 	},
 }
 
+// validateVaultSetArgs is a custom cobra.Args validator for vault set that
+// produces an actionable error when the user gets the -p / positional
+// ordering wrong. Cobra consumes persistent flags after positional args
+// silently, so 'vault set etsi -p <profile>' parses with only one positional
+// (etsi) and fails RangeArgs(2,3) with the cryptic 'accepts between 2
+// and 3 arg(s), received 1'. This validator detects that case and tells
+// the user what to do.
+func validateVaultSetArgs(cmd *cobra.Command, args []string) error {
+	if len(args) >= 2 && len(args) <= 3 {
+		return nil
+	}
+	return fmt.Errorf(
+			"vault set needs 2 or 3 positional arguments: <service> <username> [password] (received %d)\n"+
+			"\n"+
+			"Hint: -p/--profile is a global flag. Cobra consumes it wherever it\n"+
+			"appears, so 'vault set etsi -p <profile>' silently becomes 1 positional\n"+
+			"arg (etsi) and the flag value. Put -p BEFORE the positional\n"+
+			"arguments, or after [password] as the last token.\n"+
+			"\n"+
+			"  vault set -p <profile> etsi <username>\n"+
+			"  vault set etsi <username> -p <profile>\n",
+			len(args))
+}
+
 var vaultSetCmd = &cobra.Command{
 	Use:   "set <service> <username> [password]",
 	Short: "Add or update credentials for a service",
-	Args:  cobra.RangeArgs(2, 3),
+	Long: `Add or update credentials for a service in the encrypted vault.
+
+If [password] is omitted, the password is read interactively (use
+ETSI_VAULT_PASSPHRASE for headless/agent use).
+
+Examples:
+
+  vault set -p <profile> etsi <username>                # password prompted
+  vault set -p <profile> etsi <username> <password>     # password on the CLI
+  vault set etsi <username> -p <profile>                # same, flag after positionals
+
+Note: -p/--profile is a global flag (defined on the root command). Place it
+BEFORE the positional arguments or as the last token, otherwise cobra will
+consume it and leave too few positionals for this command.`,
+	Args: validateVaultSetArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		service := args[0]
 		username := args[1]
