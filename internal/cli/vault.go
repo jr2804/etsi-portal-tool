@@ -63,7 +63,7 @@ WARNING: This will overwrite any existing vault!`,
 // validateVaultSetArgs is a custom cobra.Args validator for vault set that
 // produces an actionable error when the user gets the -p / positional
 // ordering wrong. Cobra consumes persistent flags after positional args
-// silently, so 'vault set etsi -p reimes' parses with only one positional
+// silently, so 'vault set etsi -p <profile>' parses with only one positional
 // (etsi) and fails RangeArgs(2,3) with the cryptic 'accepts between 2
 // and 3 arg(s), received 1'. This validator detects that case and tells
 // the user what to do.
@@ -75,12 +75,12 @@ func validateVaultSetArgs(cmd *cobra.Command, args []string) error {
 			"vault set needs 2 or 3 positional arguments: <service> <username> [password] (received %d)\n"+
 			"\n"+
 			"Hint: -p/--profile is a global flag. Cobra consumes it wherever it\n"+
-			"appears, so 'vault set etsi -p reimes' silently becomes 1 positional\n"+
-			"arg (etsi) and the flag value (reimes). Put -p BEFORE the positional\n"+
+			"appears, so 'vault set etsi -p <profile>' silently becomes 1 positional\n"+
+			"arg (etsi) and the flag value. Put -p BEFORE the positional\n"+
 			"arguments, or after [password] as the last token.\n"+
 			"\n"+
-			"  vault set -p reimes etsi myuser\n"+
-			"  vault set etsi myuser -p reimes\n",
+			"  vault set -p <profile> etsi <username>\n"+
+			"  vault set etsi <username> -p <profile>\n",
 			len(args))
 }
 
@@ -94,9 +94,9 @@ ETSI_VAULT_PASSPHRASE for headless/agent use).
 
 Examples:
 
-  vault set -p reimes etsi myuser                       # password prompted
-  vault set -p reimes etsi myuser mypass               # password on the CLI
-  vault set etsi myuser -p reimes                      # same, flag after positionals
+  vault set -p <profile> etsi <username>                # password prompted
+  vault set -p <profile> etsi <username> <password>     # password on the CLI
+  vault set etsi <username> -p <profile>                # same, flag after positionals
 
 Note: -p/--profile is a global flag (defined on the root command). Place it
 BEFORE the positional arguments or as the last token, otherwise cobra will
