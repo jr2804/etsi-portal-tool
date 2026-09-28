@@ -1,57 +1,106 @@
-# Report structure — TODO
+# Report structure
 
-> **TODO: verify against `assets/example-report.docx`.**
->
-> This file ships as a stub because the ground-truth artifact (a real prior
-> ETSI meeting report) has not been provided yet. See bd issue `etsi-5xo`
-> (comment "Verified ground truth + design refinements") for context.
+Verified against `assets/example-report.docx` (STQ#82, June 2026). ETSI
+TC meeting reports follow a de-facto section order. The exact section
+titles vary by TC; the *pattern* is stable. The agent must produce all
+sections the chair's notes imply, even if some are "N/A" — leaving them
+out is a deliverable gap.
 
-## What this reference will contain
+## Section order (verified)
 
-Once `assets/example-report.docx` is available, this file will lock down the
-**anatomy** of an ETSI meeting report:
+| # | Section | Purpose | Where the agent's input lands |
+|---|---|---|---|
+| 1 | **Title block** | TC name · TDoc UID · meeting number · dates · location · source / TO | Header from meeting metadata + `tdoc create --source` flag |
+| 2 | **Opening / Agenda** | Reference to the agenda items handled this meeting | Pulled from `documents list -m <id> -t <tc> --type Agenda` |
+| 3 | **Meeting schedule** | Time-slot × day matrix: which TDoc handled in which slot | `references/schedule-table.md` |
+| 4 | **Per-TDoc decisions** | One paragraph group per TDoc: presenter, outcome, next steps | Chair's notes (free text) → parsed via `references/status-vocabulary.md` |
+| 5 | **Open Work Items' status** | Heading + narrative intro referencing ETSI Directives 1.6.5 | Static boilerplate from the chair / ETSI Directives |
+| 6 | **WI status key** | Small table mapping the lifecycle codes (`0a`/`1`/`2`/…/`12`) to stages | Read from the report itself (varies per TC) |
+| 7 | **WI tracking table** | One row per active WI: ETSI number · title · rapporteur · last-draft + status · planned approval · notes | Chair-supplied; mostly copied from the previous report with updates |
+| 8 | **Wrap-up and closure** | Sub-sections: Any Other Business · Approvals · Final drafts · LSs OUT · STF/TTF Reports · New WIs · Stopped WIs · Future Meetings | Per-sub-section: chair's notes (paragraph form) or `N/A` |
+| 9 | **Closure** | One line: chair closes at HH:MM TZ on date | Static from the chair's call |
 
-1. **Section order** (top-level headings, in the order they appear).
-   Working hypothesis to verify:
+Sections 1–4 are mandatory. Sections 5–9 are mandatory *if* the meeting
+addresses them; render each one, defaulting to `N/A` if the chair had
+nothing to report.
 
-   1. Meeting metadata (TC, location, dates, chair, vice-chair, secretary)
-   2. Agenda (numbered list of agenda items)
-   3. Meeting schedule (the time × rooms matrix from
-      `references/schedule-table.md`)
-   4. Decisions (TDoc UID → status table; vocabulary from
-      `references/status-vocabulary.md`)
-   5. Actions (who does what by when)
-   6. AOB (any other business)
-   7. Annexes (attendees list, contribution list, …)
+## Title block — exact fields
 
-2. **Per-block structure** — for each section above:
+From the verified report:
 
-   - heading style and level
-   - table layout (column headers, formatting)
-   - cross-references to other blocks (e.g. "see §X.Y" in the agenda
-     pointing at the corresponding TDoc row in the decisions table)
+```text
+ETSI TC STQ                                              STQ(26)082003r1
+Report for STQ#82 (22-24 June 2026)            ETSI Sophia Antipolis, France
+Source: ETSI Secretariat, TO Antoine Burckard
+```
 
-3. **Required boilerplate** — meeting metadata fields the template must
-   carry (location, dates, chair's name, etc.) and where each comes from
-   (CLI / config / chair's input).
+Fields:
+- TC name + TDoc display UID on the first line, separated by tabs to
+  align right vs left.
+- Meeting number + date range + location on the second line.
+- `Source:` line naming the responsible organisation and TO.
 
-## How to fill it (one-time procedure)
+The TDoc display UID is the same one used to publish the report
+(`STQ(YY)MMDDXX[rev]`), accessible via `documents list -m <id>`.
 
-1. Drop a real prior report at `assets/example-report.docx`.
-2. Inspect its heading hierarchy and tables with `officecli-docx`:
+## Per-TDoc paragraph shape
 
-   ```bash
-   officecli open assets/example-report.docx
-   officecli query assets/example-report.docx "heading"
-   officecli query assets/example-report.docx "table"
-   ```
+From the verified report (rendered with bullet markers):
 
-3. From the heading order, lock the section sequence.
-4. For each top-level section, capture the heading level + table layout.
-5. Lock the boilerplate field list.
-6. Update `SKILL.md` pointers and the DoD checklist on `etsi-5xo`.
-7. Commit.
+```text
+STQ(26)082024 Draft – DTS/STQ-332 v0.0.1 (TSD 104 650) "Immersive Sound
+Field Reproduction" — HEAD acoustics GmbH
 
-Until then, the skill treats the report as a flexible Word document and
-follows whatever structure the template (`assets/meeting-report.docx`)
-already has — without claiming it's the ETSI standard.
+Jan Reimes presented the first draft for TS 104 650. The contribution
+is Noted as agreed for basis for further work.
+```
+
+Each paragraph carries:
+- TDoc UID + title + contributing organisation (header line, bold).
+- Presenter name + outcome sentence (one to three lines).
+- Sometimes a "Schedule is updated as follows: ..." line.
+- Sometimes a "Decision: ..." prefix for formal approvals.
+
+The agent's draft step parses each paragraph into:
+- `uid`, `title`, `organisation`, `presenter`, `outcome` (status),
+  `next_step`, `decision?`.
+
+## Wrap-up sub-section order
+
+These eight sub-headings appear in this order under "Wrap-up and
+closure", each either filled by the chair's notes or marked `N/A`:
+
+1. Any Other Business
+2. Approvals
+3. Final drafts
+4. LSs OUT
+5. STF/TTF Reports
+6. New WIs
+7. Stopped WIs
+8. Future Meetings / Events
+
+The "LSs OUT" sub-section is the most decision-dense — each LS gets a
+"Decision: TC STQ approved the LSout in <uid>" sentence. The agent must
+surface every LS with its disposition.
+
+## Future Meetings sub-section shape
+
+From the verified report:
+
+```text
+STQ#83   Mon 19 to Wed 21 Oct. 2026 (starting 13:00 first day,
+         ending 17:00 last day) in Aachen, Germany
+STQ MOBILE#83   Tue 20 to Wed 21 Oct. 2026 (starting 10:00 first day,
+         ending 13:00 last day) in Aachen, Germany tbc
+```
+
+Fields per line: meeting name · date range · daily start/end times ·
+location.
+
+## Putting it together
+
+The skill's phase-3 render step writes the Word document in the section
+order above. Phase 2's draft step collects the inputs (chair's notes,
+agenda, previous report, WI tracking table) and maps each one to a
+target section. Per-TDoc decisions are the most structured — they map to
+section 4 — and the most variable — every paragraph has its own shape.
