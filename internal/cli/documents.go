@@ -215,10 +215,16 @@ The UID can be the display UID (e.g. STQ(26)082029) or the numeric ID
 (e.g. 339450). No --meeting-id or --tc flags needed — the UID alone
 is sufficient; the tool searches all committees' meetings to find it.
 
+The -m/--meeting-id and -t/--tc flags are accepted (parity with
+'documents list') but ignored: the UID resolution searches all
+committees, so passing them is harmless. They are kept so muscle
+memory from 'documents list -m <id> -t <tc>' works here too.
+
 Examples:
 
   etsi-portal-tool documents download 339450
   etsi-portal-tool documents download STQ(26)082029
+  etsi-portal-tool documents download 339450 -m 82821 -t stq   # -m/-t ignored
   etsi-portal-tool download 339450 --output report.pdf
 `,
 	Args: cobra.ExactArgs(1),
@@ -376,6 +382,12 @@ func init() {
 
 	// documents download flags
 	documentsDownloadCmd.Flags().StringVarP(&docOutput, "output", "o", "", "Output file path (default: auto)")
+	// -m/--meeting-id and -t/--tc are accepted but ignored on download
+	// (the UID resolution searches all committees). Kept for muscle-memory
+	// parity with `documents list -m <id> -t <tc>`.
+	documentsDownloadCmd.Flags().StringVarP(&docMeetingID, "meeting-id", "m", "", "Ignored — UID alone is sufficient (kept for parity with `documents list`)")
+	documentsDownloadCmd.Flags().StringVarP(&docTC, "tc", "t", "", "Ignored — UID alone is sufficient (kept for parity with `documents list`)")
+	documentsDownloadCmd.Flags().MarkHidden("meeting-id")
 
 	// documents url flags — no longer needed, UID is self-resolving
 
