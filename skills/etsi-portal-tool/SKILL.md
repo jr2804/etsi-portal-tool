@@ -52,7 +52,7 @@ identical to the CLI (cached session, SecretSpec, vault fallback).
 etsi-portal-tool vault init
 
 # Store ETSI credentials
-etsi-portal-tool vault set etsi <username>
+etsi-portal-tool vault set <username>
 # Prompts for password interactively
 
 # Login from vault
@@ -302,12 +302,13 @@ State lives under `~/.config/etsi-portal-tool/<profile>/`.
 ```bash
 # Default profile (your OS login name)
 etsi-portal-tool vault init
-etsi-portal-tool vault set etsi alice
+etsi-portal-tool vault set alice
+etsi-portal-tool vault get
 etsi-portal-tool auth login --vault
 
 # Account 2, same binary, separate vault and session
 etsi-portal-tool -p acct2 vault init
-etsi-portal-tool -p acct2 vault set etsi bob
+etsi-portal-tool -p acct2 vault set bob
 etsi-portal-tool -p acct2 auth login --vault
 
 etsi-portal-tool -p acct2 meetings list --tc STQ -r   # acts as bob
