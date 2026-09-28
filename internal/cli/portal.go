@@ -48,8 +48,8 @@ func tryLogin(pc *portal.Client) error {
 		v, err := vault.Open(configDir)
 		if err == nil && v.Exists() {
 			if err := v.Open(); err == nil {
-				entry, err := v.Get("etsi")
-				if err == nil && entry != nil {
+				entry, err := v.Get()
+				if err == nil && !entry.IsZero() {
 					err = pc.Login(entry.Username, entry.Password)
 					if err == nil {
 						_ = pc.SaveSession()

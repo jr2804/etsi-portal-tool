@@ -9,9 +9,15 @@
 //	[32:44]   AES-256-GCM nonce (random, per-write)
 //	[44:]     AES-256-GCM ciphertext + 16-byte auth tag
 //
-// Ciphertext decrypts to JSON:
+// Ciphertext decrypts to JSON (version 2):
 //
-//	{"version":1,"entries":{"service":{"username":"u","password":"p"}}}
+//	{"version":2,"username":"...","password":"..."}
+//
+// The vault stores exactly one ETSI credential pair — there is only one
+// service (the ETSI portal), so the previous per-service entries map was
+// dead complexity. Version 1 vaults (with an entries map) are detected at
+// load time and rejected with an actionable error pointing at
+// `vault init --force`.
 //
 // No CGO required — pure Go via golang.org/x/crypto.
 package vault
@@ -25,7 +31,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"sync"
 
@@ -49,27 +54,42 @@ const (
 	argon2Memory = 64 * 1024
 	// argon2Threads is the Argon2id parallelism.
 	argon2Threads = 4
+
+	// currentVersion is the on-disk format version written by this package.
+	currentVersion = 2
 )
 
-// Entry holds credentials for a single service.
+// ErrOutdatedFormat is returned when the on-disk vault uses the version 1
+// per-service entries map. It is a sentinel so callers can detect and
+// report the migration path clearly.
+var ErrOutdatedFormat = errors.New("vault is in the outdated version 1 format (per-service entries); re-create it with `vault init --force -p <profile>`")
+
+// Entry holds a single username/password pair. It is the return type of
+// Get and the input type of Set, keeping the API symmetric.
 type Entry struct {
 	Username string `json:"username"`
 	Password string `json:"password"`
 }
 
+// IsZero reports whether the entry has no credentials stored.
+func (e Entry) IsZero() bool {
+	return e.Username == "" && e.Password == ""
+}
+
 // vaultData is the on-disk JSON structure (encrypted).
 type vaultData struct {
-	Version int                `json:"version"`
-	Entries map[string]*Entry  `json:"entries"`
+	Version  int    `json:"version"`
+	Username string `json:"username,omitempty"`
+	Password string `json:"password,omitempty"`
 }
 
 // Vault manages the encrypted credential store.
 type Vault struct {
-	mu       sync.Mutex
-	path     string // path to vault.enc
+	mu             sync.Mutex
+	path           string // path to vault.enc
 	passphraseFunc func() (string, error)
-	data     *vaultData
-	dirty    bool
+	data           *vaultData
+	dirty          bool
 }
 
 // Option configures the vault.
@@ -86,7 +106,7 @@ func WithPassphraseFunc(fn func() (string, error)) Option {
 // If the vault file doesn't exist yet, call Init() to create it.
 func Open(configDir string, opts ...Option) (*Vault, error) {
 	v := &Vault{
-		path: filepath.Join(configDir, vaultFile),
+		path:           filepath.Join(configDir, vaultFile),
 		passphraseFunc: envPassphrase,
 	}
 	for _, o := range opts {
@@ -112,10 +132,7 @@ func (v *Vault) Init(passphrase string) error {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 
-	v.data = &vaultData{
-		Version: 1,
-		Entries: make(map[string]*Entry),
-	}
+	v.data = &vaultData{Version: currentVersion}
 	if err := v.writeLocked(passphrase); err != nil {
 		return fmt.Errorf("writing initial vault: %w", err)
 	}
@@ -140,61 +157,52 @@ func (v *Vault) Open() error {
 	return v.OpenWithPassphrase(passphrase)
 }
 
-// Get returns a credential entry by service name.
-func (v *Vault) Get(service string) (*Entry, error) {
+// Get returns the stored credential entry. If the entry has never been
+// set (Username and Password are both empty), returns ErrNotSet so callers
+// can distinguish "no credential" from a real read error.
+func (v *Vault) Get() (Entry, error) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 
 	if v.data == nil {
-		return nil, errors.New("vault not opened")
+		return Entry{}, errors.New("vault not opened")
 	}
-	e, ok := v.data.Entries[service]
-	if !ok {
-		return nil, fmt.Errorf("no entry for service %q", service)
+	if v.data.Username == "" && v.data.Password == "" {
+		return Entry{}, ErrNotSet
 	}
-	return &Entry{Username: e.Username, Password: e.Password}, nil
+	return Entry{Username: v.data.Username, Password: v.data.Password}, nil
 }
 
-// Set adds or updates a credential entry.
-func (v *Vault) Set(service, username, password string) error {
+// ErrNotSet is returned by Get when the vault has no credential stored.
+var ErrNotSet = errors.New("no credential stored in vault (run `vault set <username>`)")
+
+// Set stores the credential pair, replacing any previous value.
+func (v *Vault) Set(username, password string) error {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 
 	if v.data == nil {
 		return errors.New("vault not opened")
 	}
-	v.data.Entries[service] = &Entry{Username: username, Password: password}
+	v.data.Username = username
+	v.data.Password = password
 	v.dirty = true
 	return v.flushLocked()
 }
 
-// Delete removes a credential entry.
-func (v *Vault) Delete(service string) error {
+// Clear removes the stored credential pair. The vault file is rewritten
+// without it. The vault itself is not deleted; passwd / re-init still work.
+func (v *Vault) Clear() error {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 
 	if v.data == nil {
 		return errors.New("vault not opened")
 	}
-	delete(v.data.Entries, service)
+	v.data.Username = ""
+	v.data.Password = ""
 	v.dirty = true
 	return v.flushLocked()
-}
-
-// List returns all service names stored in the vault.
-func (v *Vault) List() ([]string, error) {
-	v.mu.Lock()
-	defer v.mu.Unlock()
-
-	if v.data == nil {
-		return nil, errors.New("vault not opened")
-	}
-	services := make([]string, 0, len(v.data.Entries))
-	for s := range v.data.Entries {
-		services = append(services, s)
-	}
-	sort.Strings(services)
-	return services, nil
 }
 
 // ChangePassphrase re-encrypts the vault with a new master passphrase.
@@ -247,15 +255,25 @@ func (v *Vault) readLocked(passphrase string) error {
 		return fmt.Errorf("decrypting vault (wrong passphrase?): %w", err)
 	}
 
+	// First decode into a generic shape so we can detect the version 1
+	// per-service entries map and reject it with a clear migration path.
+	var probe struct {
+		Version int             `json:"version"`
+		Entries map[string]any  `json:"entries"`
+	}
+	if err := json.Unmarshal(plaintext, &probe); err != nil {
+		return fmt.Errorf("parsing vault data: %w", err)
+	}
+	if probe.Version == 1 && probe.Entries != nil {
+		return fmt.Errorf("%w (current version is %d)", ErrOutdatedFormat, currentVersion)
+	}
+
 	var vd vaultData
 	if err := json.Unmarshal(plaintext, &vd); err != nil {
 		return fmt.Errorf("parsing vault data: %w", err)
 	}
-	if vd.Version != 1 {
-		return fmt.Errorf("unknown vault version %d", vd.Version)
-	}
-	if vd.Entries == nil {
-		vd.Entries = make(map[string]*Entry)
+	if vd.Version != currentVersion {
+		return fmt.Errorf("unknown vault version %d (this build expects %d)", vd.Version, currentVersion)
 	}
 	v.data = &vd
 	return nil

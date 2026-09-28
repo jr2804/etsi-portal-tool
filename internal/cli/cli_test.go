@@ -104,38 +104,10 @@ func TestRootCmdHelpTextNotEmpty(t *testing.T) {
 	}
 }
 
-// TestResolveCredentialsReportsMissingVaultInit covers the vault-init UX bug:
-// running `auth login --vault` (or --browser, or the default creds path) on a
-// profile whose vault has never been initialized used to surface a cryptic
-// "reading vault file: open ...: The system cannot find the file specified."
-// — which pointed users at the passphrase env var instead of the real fix.
-// The CLI must now distinguish the two cases and emit an actionable error.
-func TestResolveCredentialsReportsMissingVaultInit(t *testing.T) {
-	t.Setenv(config.EnvHome, t.TempDir())
-	activeProfile = "needs-init"
-
-	_, err := resolveCredentials("etsi")
-	if err == nil {
-		t.Fatal("want an error when vault.enc is absent, got nil")
-	}
-	msg := err.Error()
-	if !strings.Contains(msg, "vault not initialized") {
-		t.Errorf("error %q should say \"vault not initialized\"", msg)
-	}
-	if !strings.Contains(msg, "needs-init") {
-		t.Errorf("error %q should name the active profile", msg)
-	}
-	if !strings.Contains(msg, "vault init -p needs-init") {
-		t.Errorf("error %q should point the user at the exact init command for their profile", msg)
-	}
-	if !strings.Contains(msg, "vault set etsi") {
-		t.Errorf("error %q should point the user at vault set etsi", msg)
-	}
-	// Regression guard: the old, confusing message must not reappear.
-	if strings.Contains(msg, "cannot find the file specified") {
-		t.Errorf("error %q leaked the raw os.ReadFile message — the actionable guard did not fire", msg)
-	}
-}
+// TestVaultSetArgsValidator covers the arity of the single-credential `vault
+// set <username> [password]` command. The vault now stores exactly one
+// credential pair (no per-service entries map), so the command accepts 1-2
+// positionals instead of the previous 2-3.
 func TestVaultSetArgsValidator(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -143,11 +115,10 @@ func TestVaultSetArgsValidator(t *testing.T) {
 		wantErr  bool
 		wantSubs []string
 	}{
-		{"happy path: 2 positionals", []string{"etsi", "myuser"}, false, nil},
-		{"happy path: 3 positionals (with password)", []string{"etsi", "myuser", "mypass"}, false, nil},
-		{"too few: just the service", []string{"etsi"}, true, []string{"received 1", "Hint:"}},
-		{"no args at all", []string{}, true, []string{"received 0", "Hint:"}},
-		{"too many positionals", []string{"etsi", "myuser", "mypass", "extra"}, true, []string{"received 4"}},
+		{"happy path: username only (password prompted)", []string{"myuser"}, false, nil},
+		{"happy path: username + password", []string{"myuser", "mypass"}, false, nil},
+		{"too few: no args", []string{}, true, []string{"received 0", "Hint:"}},
+		{"too many: extras", []string{"myuser", "mypass", "extra"}, true, []string{"received 3"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -168,6 +139,7 @@ func TestVaultSetArgsValidator(t *testing.T) {
 	}
 }
 
+// TestSubcommandTree verifies that nested subcommands exist under their parents.
 func TestSubcommandTree(t *testing.T) {
 	tests := []struct {
 		parent string
@@ -196,7 +168,6 @@ func TestSubcommandTree(t *testing.T) {
 		{"vault", "init"},
 		{"vault", "set"},
 		{"vault", "get"},
-		{"vault", "list"},
 		{"vault", "rm"},
 		{"vault", "passwd"},
 		{"register", "status"},

@@ -114,6 +114,11 @@ Security:
 // buildVaultCallbacks returns the callback bundle used by the /vault web UI.
 // Each operation re-opens the vault using ETSI_VAULT_PASSPHRASE so the web
 // package never needs direct knowledge of the vault implementation.
+//
+// The vault stores exactly one ETSI credential pair (no per-service entries
+// anymore). The web layer's callback signatures still take a `service`
+// parameter for backwards compatibility with the web UI's form fields, but
+// it is ignored — there is exactly one stored credential per profile.
 func buildVaultCallbacks() web.VaultCallbacks {
 	openVault := func() (*vault.Vault, error) {
 		configDir, err := config.Dir(activeProfile)
@@ -131,53 +136,54 @@ func buildVaultCallbacks() web.VaultCallbacks {
 	}
 
 	return web.VaultCallbacks{
+		// List returns at most one entry (the single stored credential). If
+		// nothing is set, returns an empty slice. The web layer's `Service`
+		// field is hard-coded to "etsi" — the only service that exists.
 		List: func() ([]web.VaultEntry, error) {
 			v, err := openVault()
 			if err != nil {
 				return nil, err
 			}
-			services, err := v.List()
+			entry, err := v.Get()
 			if err != nil {
+				if errors.Is(err, vault.ErrNotSet) {
+					return nil, nil
+				}
 				return nil, err
 			}
-			entries := make([]web.VaultEntry, 0, len(services))
-			for _, service := range services {
-				entry, err := v.Get(service)
-				if err != nil {
-					return nil, err
-				}
-				entries = append(entries, web.VaultEntry{
-					Service:  service,
-					Username: entry.Username,
-					Password: entry.Password,
-				})
-			}
-			return entries, nil
+			return []web.VaultEntry{{
+				Service:  "etsi",
+				Username: entry.Username,
+				Password: entry.Password,
+			}}, nil
 		},
-		Get: func(service string) (web.VaultEntry, error) {
+		// Get ignores the service parameter — there is only one entry.
+		Get: func(_ string) (web.VaultEntry, error) {
 			v, err := openVault()
 			if err != nil {
 				return web.VaultEntry{}, err
 			}
-			entry, err := v.Get(service)
+			entry, err := v.Get()
 			if err != nil {
 				return web.VaultEntry{}, err
 			}
-			return web.VaultEntry{Service: service, Username: entry.Username, Password: entry.Password}, nil
+			return web.VaultEntry{Service: "etsi", Username: entry.Username, Password: entry.Password}, nil
 		},
-		Upsert: func(service, username, password string) error {
+		// Upsert ignores the service parameter; stores the single entry.
+		Upsert: func(_ string, username, password string) error {
 			v, err := openVault()
 			if err != nil {
 				return err
 			}
-			return v.Set(service, username, password)
+			return v.Set(username, password)
 		},
-		Delete: func(service string) error {
+		// Delete (clear) ignores the service parameter; clears the entry.
+		Delete: func(_ string) error {
 			v, err := openVault()
 			if err != nil {
 				return err
 			}
-			return v.Delete(service)
+			return v.Clear()
 		},
 		ChangePassphrase: func(newPassphrase string) error {
 			v, err := openVault()
@@ -207,9 +213,6 @@ func buildWebLoginFunc(pc *portal.Client) web.LoginFunc {
 		}
 
 		// 2. Vault fallback.
-		if service == "" {
-			service = "etsi"
-		}
 		configDir, err := config.Dir(activeProfile)
 		if err != nil {
 			return "", fmt.Errorf("finding config dir: %w", err)
@@ -221,9 +224,9 @@ func buildWebLoginFunc(pc *portal.Client) web.LoginFunc {
 		if err := v.Open(); err != nil {
 			return "", fmt.Errorf("unlocking vault (set ETSI_VAULT_PASSPHRASE): %w", err)
 		}
-		entry, err := v.Get(service)
+		entry, err := v.Get()
 		if err != nil {
-			return "", fmt.Errorf("no credentials for service %q: %w", service, err)
+			return "", fmt.Errorf("no credential in vault: %w", err)
 		}
 		if err := pc.Login(entry.Username, entry.Password); err != nil {
 			return "", fmt.Errorf("portal login (vault): %w", err)
