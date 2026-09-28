@@ -18,6 +18,7 @@ var vaultCmd = &cobra.Command{
 	Short: "Manage the encrypted credential vault",
 	Long: `Manage the encrypted credential vault at ~/.config/etsi-portal-tool/<profile>/vault.enc.
 
+The vault stores exactly one ETSI credential pair (username + password).
 Credentials are encrypted with AES-256-GCM, key derived via Argon2id from
 your master passphrase. Use ETSI_VAULT_PASSPHRASE env var for headless/agent
 use, or omit it for interactive terminal prompt.`,
@@ -29,7 +30,9 @@ var vaultInitCmd = &cobra.Command{
 	Long: `Create a new encrypted vault at ~/.config/etsi-portal-tool/<profile>/vault.enc.
 
 You'll be prompted for a master passphrase (or use ETSI_VAULT_PASSPHRASE).
-WARNING: This will overwrite any existing vault!`,
+WARNING: This will overwrite any existing vault!
+
+If an old version 1 vault is detected, re-run with --force to recreate it.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		configDir, err := config.Dir(activeProfile)
 		if err != nil {
@@ -61,15 +64,23 @@ WARNING: This will overwrite any existing vault!`,
 }
 
 var vaultSetCmd = &cobra.Command{
-	Use:   "set <service> <username> [password]",
-	Short: "Add or update credentials for a service",
-	Args:  cobra.RangeArgs(2, 3),
+	Use:   "set <username> [password]",
+	Short: "Store the ETSI credential pair in the vault",
+	Long: `Store the ETSI credential pair in the encrypted vault.
+
+If [password] is omitted, the password is read interactively (use
+ETSI_VAULT_PASSPHRASE for headless/agent use).
+
+Examples:
+
+  etsi-portal-tool -p <profile> vault set <username>            # password prompted
+  etsi-portal-tool -p <profile> vault set <username> <password> # password on the CLI`,
+	Args: validateVaultSetArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		service := args[0]
-		username := args[1]
+		username := args[0]
 		password := ""
-		if len(args) == 3 {
-			password = args[2]
+		if len(args) == 2 {
+			password = args[1]
 		}
 		if password == "" {
 			fmt.Fprint(os.Stderr, "Password: ")
@@ -92,20 +103,23 @@ var vaultSetCmd = &cobra.Command{
 		if err := v.Open(); err != nil {
 			return fmt.Errorf("opening vault: %w", err)
 		}
-		if err := v.Set(service, username, password); err != nil {
+		if err := v.Set(username, password); err != nil {
 			return err
 		}
-		fmt.Printf("✓ Credentials for %q saved\n", service)
+		fmt.Println("✓ Credential saved")
 		return nil
 	},
 }
 
 var vaultGetCmd = &cobra.Command{
-	Use:   "get <service>",
-	Short: "Retrieve credentials for a service",
-	Args:  cobra.ExactArgs(1),
+	Use:   "get",
+	Short: "Retrieve the stored ETSI credential",
+	Long: `Retrieve the stored ETSI credential.
+
+By default the password is masked. Pass --show-password to display it in
+cleartext (useful for debugging; avoid in shared terminals).`,
+	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		service := args[0]
 		showPassword, _ := cmd.Flags().GetBool("show-password")
 
 		configDir, err := config.Dir(activeProfile)
@@ -119,11 +133,13 @@ var vaultGetCmd = &cobra.Command{
 		if err := v.Open(); err != nil {
 			return fmt.Errorf("opening vault: %w", err)
 		}
-		entry, err := v.Get(service)
+		entry, err := v.Get()
 		if err != nil {
+			if errors.Is(err, vault.ErrNotSet) {
+				return fmt.Errorf("no credential stored in vault (run `vault set <username>`)")
+			}
 			return err
 		}
-		fmt.Printf("Service:  %s\n", service)
 		fmt.Printf("Username: %s\n", entry.Username)
 		if showPassword {
 			fmt.Printf("Password: %s\n", entry.Password)
@@ -134,45 +150,15 @@ var vaultGetCmd = &cobra.Command{
 	},
 }
 
-var vaultListCmd = &cobra.Command{
-	Use:   "list",
-	Short: "List all services in the vault",
-	Args:  cobra.NoArgs,
-	RunE: func(cmd *cobra.Command, args []string) error {
-		configDir, err := config.Dir(activeProfile)
-		if err != nil {
-			return err
-		}
-		v, err := vault.Open(configDir)
-		if err != nil {
-			return err
-		}
-		if err := v.Open(); err != nil {
-			return fmt.Errorf("opening vault: %w", err)
-		}
-		services, err := v.List()
-		if err != nil {
-			return err
-		}
-		if len(services) == 0 {
-			fmt.Println("Vault is empty (no services stored)")
-			return nil
-		}
-		fmt.Println("Services in vault:")
-		for _, s := range services {
-			fmt.Printf("  - %s\n", s)
-		}
-		return nil
-	},
-}
-
 var vaultRmCmd = &cobra.Command{
-	Use:   "rm <service>",
-	Short: "Remove credentials for a service",
-	Args:  cobra.ExactArgs(1),
-	RunE: func(cmd *cobra.Command, args []string) error {
-		service := args[0]
+	Use:   "rm",
+	Short: "Remove the stored credential",
+	Long: `Remove the stored credential from the vault.
 
+The vault file is rewritten without the credential; the master passphrase
+is unchanged.`,
+	Args: cobra.NoArgs,
+	RunE: func(cmd *cobra.Command, args []string) error {
 		configDir, err := config.Dir(activeProfile)
 		if err != nil {
 			return err
@@ -184,10 +170,10 @@ var vaultRmCmd = &cobra.Command{
 		if err := v.Open(); err != nil {
 			return fmt.Errorf("opening vault: %w", err)
 		}
-		if err := v.Delete(service); err != nil {
+		if err := v.Clear(); err != nil {
 			return err
 		}
-		fmt.Printf("✓ Removed credentials for %q\n", service)
+		fmt.Println("✓ Credential removed")
 		return nil
 	},
 }
@@ -228,10 +214,32 @@ func init() {
 	vaultCmd.AddCommand(vaultInitCmd)
 	vaultCmd.AddCommand(vaultSetCmd)
 	vaultCmd.AddCommand(vaultGetCmd)
-	vaultCmd.AddCommand(vaultListCmd)
 	vaultCmd.AddCommand(vaultRmCmd)
 	vaultCmd.AddCommand(vaultPasswdCmd)
 	RootCmd.AddCommand(vaultCmd)
+}
+
+// validateVaultSetArgs is a custom cobra.Args validator for `vault set
+// <username> [password]`. The vault stores a single credential pair
+// (no per-service entries), so the command accepts 1-2 positionals. The
+// custom validator produces an actionable error when the user gets the
+// flag/positional ordering wrong (cobra silently consumes -p wherever it
+// appears).
+func validateVaultSetArgs(cmd *cobra.Command, args []string) error {
+	if len(args) >= 1 && len(args) <= 2 {
+		return nil
+	}
+	return fmt.Errorf(
+			"vault set needs 1 or 2 positional arguments: <username> [password] (received %d)\n"+
+			"\n"+
+			"Hint: -p/--profile is a global flag. Cobra consumes it wherever it\n"+
+			"appears, so put -p BEFORE the positional arguments or as the last\n"+
+			"token — otherwise cobra will consume it as the flag value and leave\n"+
+			"too few positionals for this command.\n"+
+			"\n"+
+			"  vault set -p <profile> <username>\n"+
+			"  vault set -p <profile> <username> <password>\n",
+			len(args))
 }
 
 // readPassphraseTwice prompts for a passphrase and confirmation.

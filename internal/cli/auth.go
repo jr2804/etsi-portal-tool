@@ -38,7 +38,6 @@ var (
 	authLoginCookies string
 	authLoginBrowser bool
 	authLoginVault   bool
-	authLoginService string
 
 	// auth login + refresh.
 	authVerify bool
@@ -87,8 +86,7 @@ Modes (pick exactly one):
      vault, then POST to LoginEOL.ashx via SURF (Chrome fingerprint).
 
   --vault: read credentials from the encrypted vault at
-     ~/.config/etsi-portal-tool/<profile>/vault.enc. Override the service name with --service
-     (default "etsi").
+     ~/.config/etsi-portal-tool/<profile>/vault.enc.
 
   --cookies "<header>": import a Cookie header captured from a successful
      browser login (DevTools → Network → request → Headers → Cookie).
@@ -140,11 +138,13 @@ Add --verify to probe IsLoggedIn after authenticating.`,
 			}
 
 		case authModeCreds:
-			creds, err := resolveCredentials(authLoginService)
+			creds, err := resolveCredentials()
 			if err != nil {
-				return errors.New("no credentials available: configure SecretSpec " +
-					"(secretspec.toml) or store credentials in the vault with " +
-					"'vault set etsi <username>' (or use --cookies / --browser)")
+				// Surface the underlying error (e.g. "no credential stored in
+				// vault — run `vault set <username>`") rather than a canned
+				// generic string that hides the real reason.
+				return fmt.Errorf("resolving credentials: %w "+
+					"(configure SecretSpec or use --cookies / --browser)", err)
 			}
 			if err := client.Login(creds.Username, creds.Password); err != nil {
 				fmt.Fprintf(os.Stderr, "Direct login failed: %v\n", err)
@@ -221,8 +221,6 @@ func init() {
 		"Authenticate via Camoufox browser (bypasses rate limiting)")
 	authLoginCmd.Flags().BoolVar(&authLoginVault, "vault", false,
 		"Read credentials from encrypted vault")
-	authLoginCmd.Flags().StringVar(&authLoginService, "service", "etsi",
-		"Vault service name to use (default: etsi)")
 	authLoginCmd.Flags().BoolVar(&authVerify, "verify", false,
 		"Verify the session against a protected page after login")
 }
@@ -386,10 +384,12 @@ re-resolve) and the command exits with an informational message.`,
 			}
 
 		case authModeCreds:
-			creds, err := resolveCredentials(authLoginService)
+			creds, err := resolveCredentials()
 			if err != nil {
-				return errors.New("no credentials available: configure SecretSpec " +
-					"or store credentials in the vault with 'vault set etsi <username>'")
+				// Surface the underlying error so SecretSpec-misconfiguration
+				// and vault-not-initialized diagnostics both reach the user.
+				return fmt.Errorf("resolving credentials: %w "+
+					"(configure SecretSpec or use --cookies / --browser)", err)
 			}
 			if err := client.Login(creds.Username, creds.Password); err != nil {
 				return err
@@ -418,8 +418,6 @@ func init() {
 		"Refresh via Camoufox browser (bypasses rate limiting)")
 	authRefreshCmd.Flags().BoolVar(&authLoginVault, "vault", false,
 		"Refresh using credentials from the encrypted vault")
-	authRefreshCmd.Flags().StringVar(&authLoginService, "service", "etsi",
-		"Vault service name to use (default: etsi)")
 	authRefreshCmd.Flags().BoolVar(&authVerify, "verify", false,
 		"Verify the session against a protected page after refresh")
 }
@@ -434,7 +432,7 @@ func init() {
 // The pure ETSI_USERNAME/ETSI_PASSWORD env-var path was removed when SecretSpec
 // was adopted; users who previously relied on env vars should provision them
 // through a SecretSpec provider (e.g. dotenv or env) instead.
-func resolveCredentials(service string) (*secretspec.Credentials, error) {
+func resolveCredentials() (*secretspec.Credentials, error) {
 	// 1. SecretSpec.
 	if creds, err := secretspec.LoadETSI(); err == nil {
 		return creds, nil
@@ -446,9 +444,6 @@ func resolveCredentials(service string) (*secretspec.Credentials, error) {
 	}
 
 	// 2. Encrypted vault fallback.
-	if service == "" {
-		service = "etsi"
-	}
 	configDir, err := config.Dir(activeProfile)
 	if err != nil {
 		return nil, fmt.Errorf("finding config dir: %w", err)
@@ -460,20 +455,21 @@ func resolveCredentials(service string) (*secretspec.Credentials, error) {
 	if err := v.Open(); err != nil {
 		return nil, fmt.Errorf("opening vault: %w", err)
 	}
-	entry, err := v.Get(service)
+	entry, err := v.Get()
 	if err != nil {
-		return nil, fmt.Errorf("no credentials for service %q in vault: %w", service, err)
+		if errors.Is(err, vault.ErrNotSet) {
+			return nil, fmt.Errorf("no credential stored in vault (run `vault set <username>`)")
+		}
+		if errors.Is(err, vault.ErrOutdatedFormat) {
+			return nil, fmt.Errorf("vault is in the outdated version 1 format — run `vault init --force -p %s` to recreate it", activeProfile)
+		}
+		return nil, fmt.Errorf("reading vault: %w", err)
 	}
 	return &secretspec.Credentials{Username: entry.Username, Password: entry.Password}, nil
 }
 
 // authLoginFromVault reads credentials from the vault and authenticates.
 func authLoginFromVault(client *auth.Client) error {
-	service := authLoginService
-	if service == "" {
-		service = "etsi"
-	}
-
 	configDir, err := config.Dir(activeProfile)
 	if err != nil {
 		return fmt.Errorf("finding config dir: %w", err)
@@ -489,9 +485,15 @@ func authLoginFromVault(client *auth.Client) error {
 		return fmt.Errorf("opening vault (set ETSI_VAULT_PASSPHRASE or use --browser/--cookies): %w", err)
 	}
 
-	entry, err := v.Get(service)
+	entry, err := v.Get()
 	if err != nil {
-		return fmt.Errorf("no credentials for service %q in vault; use 'vault set %s <username>'", service, service)
+		if errors.Is(err, vault.ErrNotSet) {
+			return fmt.Errorf("no credential stored in vault (run `vault set <username>`)")
+		}
+		if errors.Is(err, vault.ErrOutdatedFormat) {
+			return fmt.Errorf("vault is in the outdated version 1 format — run `vault init --force -p %s` to recreate it", activeProfile)
+		}
+		return err
 	}
 
 	if err := client.Login(entry.Username, entry.Password); err != nil {
@@ -505,7 +507,7 @@ func authLoginFromVault(client *auth.Client) error {
 
 // authLoginViaBrowser shells out to the camoufox_login.py script.
 func authLoginViaBrowser() (string, error) {
-	creds, err := resolveCredentials(authLoginService)
+	creds, err := resolveCredentials()
 	if err != nil {
 		return "", fmt.Errorf("resolving credentials for browser login: %w "+
 			"(configure SecretSpec or store credentials in the vault with "+

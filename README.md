@@ -12,6 +12,37 @@ Ships as a single static Go binary with no runtime dependencies.
 [![forge.etsi.org](https://img.shields.io/badge/hosted-forge.etsi.org-blueviolet)](https://forge.etsi.org/rep/reimes/etsi-portal-tool)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
+## Quickstart
+
+The fastest way to log in: store your ETSI credentials in the encrypted
+vault, then log in with `--vault`. All commands require `-p <profile>` (or
+`ETSI_PORTAL_TOOL_PROFILE`); there is no implicit default.
+
+```bash
+# 1. Pick a profile name and create the vault
+etsi-portal-tool -p mywork vault init
+# (prompts for a master passphrase twice — remember it)
+
+# 2. Store your ETSI login (password is prompted, never echoed)
+etsi-portal-tool -p mywork vault set <your-username>
+
+# 3. Log in (master passphrase is prompted)
+etsi-portal-tool -p mywork auth login --vault
+# Session is cached at ~/.config/etsi-portal-tool/mywork/session.json —
+# subsequent commands reuse it without re-authenticating.
+```
+
+If you'd rather not store credentials anywhere, log in interactively via
+Camoufox (anti-detect Firefox). Your username and password are typed into
+the browser and never stored on disk:
+
+```bash
+etsi-portal-tool -p mywork auth login --browser
+```
+
+Headless / CI variant: set `ETSI_VAULT_PASSPHRASE` (and
+`ETSI_SOURCE`/`ETSI_CONTACT` for TDoc writes) to skip the prompts.
+
 ## Why
 
 The ETSI portal is a hybrid ASP.NET (DotNetNuke) + Classic ASP site with no
@@ -25,7 +56,7 @@ scripted instead of clicked.
 | Area | Commands |
 |------|----------|
 | Authentication | `auth login`, `auth logout`, `auth status`, `auth refresh`, `diagnose` |
-| Credentials | `vault init`, `vault set`, `vault get`, `vault list`, `vault rm`, `vault passwd` |
+| Credentials | `vault init`, `vault set <username> [password]`, `vault get`, `vault rm`, `vault passwd` |
 | Committees | `tc list`, `tc get` |
 | Meetings | `meetings list` (date range, limit, recursive), `meetings get` |
 | Documents | `documents list`, `documents get`, `documents download`, `documents url` |
@@ -174,7 +205,7 @@ Pick exactly one mode per `auth login` call:
 | Mode | Flag | Use when |
 |------|------|----------|
 | Credentials | *(default)* | SecretSpec or the vault is configured |
-| Vault | `--vault` | Read credentials from the encrypted vault (`--service` picks the service name, default `etsi`) |
+| Vault | `--vault` | Read credentials from the encrypted vault |
 | Cookies | `--cookies "<header>"` | Your network's WAF blocks programmatic login — paste a `Cookie:` header from a working browser session |
 | Browser | `--browser` | Same problem, automated: launches Camoufox (anti-detect Firefox) to log in and harvest all cookies, including HttpOnly |
 

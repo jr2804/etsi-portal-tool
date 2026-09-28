@@ -1,6 +1,8 @@
 package vault
 
 import (
+	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -58,11 +60,11 @@ func TestSetAndGet(t *testing.T) {
 		t.Fatalf("OpenWithPassphrase: %v", err)
 	}
 
-	if err := v.Set("etsi", "myuser", "mypassword"); err != nil {
+	if err := v.Set("myuser", "mypassword"); err != nil {
 		t.Fatalf("Set: %v", err)
 	}
 
-	entry, err := v.Get("etsi")
+	entry, err := v.Get()
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
@@ -74,7 +76,35 @@ func TestSetAndGet(t *testing.T) {
 	}
 }
 
-func TestGetNonexistent(t *testing.T) {
+func TestSetReplaces(t *testing.T) {
+	v := newTestVault(t)
+	if err := v.Init(testPassphrase); err != nil {
+		t.Fatalf("Init: %v", err)
+	}
+	if err := v.OpenWithPassphrase(testPassphrase); err != nil {
+		t.Fatalf("OpenWithPassphrase: %v", err)
+	}
+
+	if err := v.Set("first", "p1"); err != nil {
+		t.Fatalf("Set first: %v", err)
+	}
+	if err := v.Set("second", "p2"); err != nil {
+		t.Fatalf("Set second: %v", err)
+	}
+
+	entry, err := v.Get()
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if entry.Username != "second" {
+		t.Errorf("Username = %q, want %q (Set must replace, not append)", entry.Username, "second")
+	}
+	if entry.Password != "p2" {
+		t.Errorf("Password = %q, want %q", entry.Password, "p2")
+	}
+}
+
+func TestGetNotSet(t *testing.T) {
 	v := newTestVault(t)
 
 	if err := v.Init(testPassphrase); err != nil {
@@ -84,16 +114,16 @@ func TestGetNonexistent(t *testing.T) {
 		t.Fatalf("OpenWithPassphrase: %v", err)
 	}
 
-	_, err := v.Get("nonexistent")
-	if err == nil {
-		t.Fatal("expected error when getting nonexistent service")
+	_, err := v.Get()
+	if !errors.Is(err, ErrNotSet) {
+		t.Fatalf("Get with no credential: err = %v, want ErrNotSet", err)
 	}
 }
 
 func TestGetBeforeOpen(t *testing.T) {
 	v := newTestVault(t)
 
-	_, err := v.Get("etsi")
+	_, err := v.Get()
 	if err == nil {
 		t.Fatal("expected error when getting before Open")
 	}
@@ -102,13 +132,13 @@ func TestGetBeforeOpen(t *testing.T) {
 func TestSetBeforeOpen(t *testing.T) {
 	v := newTestVault(t)
 
-	err := v.Set("etsi", "u", "p")
+	err := v.Set("u", "p")
 	if err == nil {
 		t.Fatal("expected error when setting before Open")
 	}
 }
 
-func TestDelete(t *testing.T) {
+func TestClear(t *testing.T) {
 	v := newTestVault(t)
 
 	if err := v.Init(testPassphrase); err != nil {
@@ -117,75 +147,96 @@ func TestDelete(t *testing.T) {
 	if err := v.OpenWithPassphrase(testPassphrase); err != nil {
 		t.Fatalf("OpenWithPassphrase: %v", err)
 	}
-
-	v.Set("a", "u1", "p1")
-	v.Set("b", "u2", "p2")
-
-	if err := v.Delete("a"); err != nil {
-		t.Fatalf("Delete: %v", err)
+	if err := v.Set("u", "p"); err != nil {
+		t.Fatalf("Set: %v", err)
 	}
 
-	_, err := v.Get("a")
+	if err := v.Clear(); err != nil {
+		t.Fatalf("Clear: %v", err)
+	}
+
+	_, err := v.Get()
+	if !errors.Is(err, ErrNotSet) {
+		t.Errorf("Get after Clear: err = %v, want ErrNotSet", err)
+	}
+}
+
+func TestClearBeforeOpen(t *testing.T) {
+	v := newTestVault(t)
+
+	err := v.Clear()
 	if err == nil {
-		t.Fatal("expected error for deleted service")
+		t.Fatal("expected error when clearing before Open")
+	}
+}
+
+func TestEntryIsZero(t *testing.T) {
+	var zero Entry
+	if !zero.IsZero() {
+		t.Error("zero Entry should report IsZero")
+	}
+	filled := Entry{Username: "u", Password: "p"}
+	if filled.IsZero() {
+		t.Error("populated Entry should not report IsZero")
+	}
+	partial := Entry{Username: "u"}
+	if partial.IsZero() {
+		t.Error("Entry with only Username should not report IsZero (still has data)")
+	}
+}
+
+// TestOutdatedFormatRejected is the regression guard for the v1 → v2
+// migration: a vault written by the old per-service code must be detected
+// and refused with ErrOutdatedFormat, not silently parsed as empty.
+func TestOutdatedFormatRejected(t *testing.T) {
+	v := newTestVault(t)
+
+	// Write a version 1 vault directly (the old format).
+	if err := os.WriteFile(v.path, buildOldFormatVault(t), 0600); err != nil {
+		t.Fatalf("writing old-format vault: %v", err)
 	}
 
-	// b should still be there.
-	entry, err := v.Get("b")
+	err := v.OpenWithPassphrase(testPassphrase)
+	if !errors.Is(err, ErrOutdatedFormat) {
+		t.Fatalf("OpenWithPassphrase on old vault: err = %v, want ErrOutdatedFormat", err)
+	}
+}
+
+// buildOldFormatVault encrypts the v1 per-service JSON layout with the
+// test passphrase so the test can probe readLocked's migration detection.
+func buildOldFormatVault(t *testing.T) []byte {
+	t.Helper()
+	salt := make([]byte, saltLen)
+	for i := range salt {
+		salt[i] = byte(i)
+	}
+	key := deriveKey(testPassphrase, salt)
+	nonce := make([]byte, nonceLen)
+	for i := range nonce {
+		nonce[i] = byte(i)
+	}
+	old := struct {
+		Version int               `json:"version"`
+		Entries map[string]*Entry `json:"entries"`
+	}{
+		Version: 1,
+		Entries: map[string]*Entry{
+			"etsi": {Username: "old-user", Password: "old-pass"},
+		},
+	}
+	plaintext, err := marshalForTest(old)
 	if err != nil {
-		t.Fatalf("Get b after delete: %v", err)
+		t.Fatalf("marshal: %v", err)
 	}
-	if entry.Username != "u2" {
-		t.Errorf("Username = %q, want %q", entry.Username, "u2")
-	}
-}
-
-func TestDeleteBeforeOpen(t *testing.T) {
-	v := newTestVault(t)
-
-	err := v.Delete("etsi")
-	if err == nil {
-		t.Fatal("expected error when deleting before Open")
-	}
-}
-
-func TestList(t *testing.T) {
-	v := newTestVault(t)
-
-	if err := v.Init(testPassphrase); err != nil {
-		t.Fatalf("Init: %v", err)
-	}
-	if err := v.OpenWithPassphrase(testPassphrase); err != nil {
-		t.Fatalf("OpenWithPassphrase: %v", err)
-	}
-
-	v.Set("b", "u1", "p1")
-	v.Set("a", "u2", "p2")
-	v.Set("c", "u3", "p3")
-
-	services, err := v.List()
+	ciphertext, err := encryptAESGCM(key, nonce, plaintext)
 	if err != nil {
-		t.Fatalf("List: %v", err)
+		t.Fatalf("encrypt: %v", err)
 	}
-
-	want := []string{"a", "b", "c"}
-	if len(services) != len(want) {
-		t.Fatalf("List = %v, want %v", services, want)
-	}
-	for i, s := range services {
-		if s != want[i] {
-			t.Errorf("List[%d] = %q, want %q", i, s, want[i])
-		}
-	}
-}
-
-func TestListBeforeOpen(t *testing.T) {
-	v := newTestVault(t)
-
-	_, err := v.List()
-	if err == nil {
-		t.Fatal("expected error when listing before Open")
-	}
+	out := make([]byte, 0, saltLen+nonceLen+len(ciphertext))
+	out = append(out, salt...)
+	out = append(out, nonce...)
+	out = append(out, ciphertext...)
+	return out
 }
 
 func TestChangePassphrase(t *testing.T) {
@@ -198,12 +249,8 @@ func TestChangePassphrase(t *testing.T) {
 	if err := v.OpenWithPassphrase(testPassphrase); err != nil {
 		t.Fatalf("OpenWithPassphrase: %v", err)
 	}
-	v.Set("etsi", "user", "pass")
+	v.Set("user", "pass")
 
-	// Reconfigure passphrase func for flush (called during Set → flushLocked).
-	// It currently calls passphraseFunc to re-encrypt. We need it to keep
-	// returning the current passphrase during Set, then after ChangePassphrase
-	// the new one should work.
 	if err := v.ChangePassphrase(newPass); err != nil {
 		t.Fatalf("ChangePassphrase: %v", err)
 	}
@@ -219,7 +266,7 @@ func TestChangePassphrase(t *testing.T) {
 		t.Fatalf("OpenWithPassphrase with new passphrase: %v", err)
 	}
 
-	entry, err := v2.Get("etsi")
+	entry, err := v2.Get()
 	if err != nil {
 		t.Fatalf("Get after ChangePassphrase: %v", err)
 	}
@@ -228,9 +275,7 @@ func TestChangePassphrase(t *testing.T) {
 	}
 
 	// Old passphrase should no longer work.
-	v3 := &Vault{
-		path: v.path,
-	}
+	v3 := &Vault{path: v.path}
 	if err := v3.OpenWithPassphrase(testPassphrase); err == nil {
 		t.Fatal("expected error opening with old passphrase")
 	}
@@ -305,12 +350,14 @@ func TestEncryptWrongKey(t *testing.T) {
 	}
 }
 
-func TestEnvPassphrase(t *testing.T) {
-	const envName = "ETSI_VAULT_PASSPHRASE"
-	orig := os.Getenv(envName)
-	defer os.Setenv(envName, orig)
+// marshalForTest is a test helper around json.Marshal — local to the test
+// file so production code stays free of the dep.
+func marshalForTest(v any) ([]byte, error) {
+	return json.Marshal(v)
+}
 
-	t.Setenv(envName, "from-env")
+func TestEnvPassphrase(t *testing.T) {
+	t.Setenv("ETSI_VAULT_PASSPHRASE", "from-env")
 	p, err := envPassphrase()
 	if err != nil {
 		t.Fatalf("envPassphrase: %v", err)
@@ -321,11 +368,7 @@ func TestEnvPassphrase(t *testing.T) {
 }
 
 func TestEnvPassphraseNotSet(t *testing.T) {
-	const envName = "ETSI_VAULT_PASSPHRASE"
-	orig := os.Getenv(envName)
-	defer os.Setenv(envName, orig)
-
-	os.Unsetenv(envName)
+	os.Unsetenv("ETSI_VAULT_PASSPHRASE")
 	_, err := envPassphrase()
 	if err == nil {
 		t.Fatal("expected error when ETSI_VAULT_PASSPHRASE is not set")

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"strings"
 	"testing"
 
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/config"
@@ -103,6 +104,41 @@ func TestRootCmdHelpTextNotEmpty(t *testing.T) {
 	}
 }
 
+// TestVaultSetArgsValidator covers the arity of the single-credential `vault
+// set <username> [password]` command. The vault now stores exactly one
+// credential pair (no per-service entries map), so the command accepts 1-2
+// positionals instead of the previous 2-3.
+func TestVaultSetArgsValidator(t *testing.T) {
+	cases := []struct {
+		name     string
+		args     []string
+		wantErr  bool
+		wantSubs []string
+	}{
+		{"happy path: username only (password prompted)", []string{"myuser"}, false, nil},
+		{"happy path: username + password", []string{"myuser", "mypass"}, false, nil},
+		{"too few: no args", []string{}, true, []string{"received 0", "Hint:"}},
+		{"too many: extras", []string{"myuser", "mypass", "extra"}, true, []string{"received 3"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := validateVaultSetArgs(vaultSetCmd, tc.args)
+			if tc.wantErr {
+				if err == nil {
+					t.Fatalf("want error, got nil")
+				}
+				for _, sub := range tc.wantSubs {
+					if !strings.Contains(err.Error(), sub) {
+						t.Errorf("error %q should contain %q", err, sub)
+					}
+				}
+			} else if err != nil {
+				t.Errorf("want nil, got %v", err)
+			}
+		})
+	}
+}
+
 // TestSubcommandTree verifies that nested subcommands exist under their parents.
 func TestSubcommandTree(t *testing.T) {
 	tests := []struct {
@@ -132,7 +168,6 @@ func TestSubcommandTree(t *testing.T) {
 		{"vault", "init"},
 		{"vault", "set"},
 		{"vault", "get"},
-		{"vault", "list"},
 		{"vault", "rm"},
 		{"vault", "passwd"},
 		{"register", "status"},
