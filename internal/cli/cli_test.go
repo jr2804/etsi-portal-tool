@@ -196,3 +196,27 @@ func TestSubcommandTree(t *testing.T) {
 		}
 	}
 }
+
+// TestDocumentsDownloadAcceptsIgnoredMT guards the muscle-memory parity
+// fix: 'documents download' must accept -m/--meeting-id and -t/--tc
+// without erroring, even though the UID resolution does not use them.
+// Before the fix, the command rejected these flags and the user had to
+// learn two different invocations for list vs download.
+func TestDocumentsDownloadAcceptsIgnoredMT(t *testing.T) {
+	cmd := documentsDownloadCmd
+
+	for _, name := range []string{"meeting-id", "tc"} {
+		f := cmd.Flags().Lookup(name)
+		if f == nil {
+			t.Errorf("documents download should accept --%s (muscle-memory parity with documents list)", name)
+			continue
+		}
+	}
+	// And the shorthand -m / -t must exist.
+	if cmd.Flags().ShorthandLookup("m") == nil {
+		t.Error("documents download should have -m shorthand for --meeting-id")
+	}
+	if cmd.Flags().ShorthandLookup("t") == nil {
+		t.Error("documents download should have -t shorthand for --tc")
+	}
+}
