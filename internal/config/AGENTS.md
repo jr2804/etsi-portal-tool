@@ -9,7 +9,7 @@ Layout — identical on every platform, one directory per profile:
 
 ```text
 <config root>/etsi-portal-tool/
-├── jan.reimes/              (default profile = the OS login name)
+├── <profile>/               (selected by -p / $ETSI_PORTAL_TOOL_PROFILE; NO implicit default)
 │   ├── vault.enc            (0600, internal/vault)
 │   ├── session.json         (0600, internal/session)
 │   └── config.json          (0600, optional, Settings)
@@ -26,12 +26,16 @@ Layout — identical on every platform, one directory per profile:
 - **Profile = a complete isolated identity.** Its own vault, session and
   settings. That isolation is the feature: several accounts stay logged in
   simultaneously. Never share state across profiles.
-- **The default profile is the OS login name**, not a fixed literal:
-  `DefaultProfileName()` → `ProfileNameFromLogin(CurrentLoginName())`, with
-  `DefaultProfile` ("default") only as the fallback when the login name is
-  unavailable or unsanitizable. Resolution precedence lives in the CLI:
-  `-p/--profile` flag → `$ETSI_PORTAL_TOOL_PROFILE` → login name
-  (`resolveProfile` in `internal/cli/root.go`).
+- **There is NO implicit default profile.** The OS / Windows login name is
+  never used as a profile. ETSI assigns login names that have no relation
+  to the local account, so silently picking the OS login would leak a
+  personal identity into the vault directory name and mask the fact that
+  the user never chose one. `DefaultProfileName()` returns `""` — a single
+  hook for "no profile set." A command run without `-p` or
+  `$ETSI_PORTAL_TOOL_PROFILE` fails with an actionable error. Resolution
+  precedence lives in the CLI: `-p/--profile` flag → `$ETSI_PORTAL_TOOL_PROFILE`
+  → empty (CLI errors). See `internal/cli/root.go` (`resolveProfile`,
+  `PersistentPreRunE`).
 - **The profile is a directory component, validated first.** `ValidateProfile`
   rejects empty, `.`/`..`, separators, >64 chars, and anything outside
   `[A-Za-z0-9._-]` (must start with a letter or digit). Root's
@@ -65,6 +69,8 @@ Layout — identical on every platform, one directory per profile:
   traversal — update it with any change to `Dir` or `ValidateProfile`.
 - The CLI flag lives in `internal/cli/root.go` (`activeProfile`, `resolveProfile`);
   it is the only place the profile is read from argv or the environment.
-- `config_test.go` covers `ProfileNameFromLogin` (Windows `DOMAIN\user`, replaced
-  characters, leading punctuation, empty → fallback, truncation); `profile_test.go`
-  in `internal/cli` covers the flag/env/login-name precedence.
+- `config_test.go` covers `ValidateProfile` (path-traversal rejection,
+  valid characters) and asserts `DefaultProfileName()` returns `""` (no
+  implicit default); `profile_test.go` in `internal/cli` covers the
+  flag / env / empty precedence and that `activeProfile` stays empty when
+  neither is set.

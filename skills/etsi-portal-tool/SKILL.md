@@ -293,8 +293,11 @@ etsi-portal-tool tdoc show 339463 --json
 
 A profile is a complete isolated identity — its own encrypted vault, cached
 session and settings — so several accounts coexist without logging out. The
-profile name defaults to your OS login name, and can be set with `-p, --profile`
-or `$ETSI_PORTAL_TOOL_PROFILE`:
+profile is **required**: pass `-p, --profile` or set `$ETSI_PORTAL_TOOL_PROFILE`.
+There is NO implicit default — the OS / Windows login name is never used
+(ETSI login names have no relation to the local account, so silently picking
+the OS login would leak a personal identity into the vault directory name).
+State lives under `~/.config/etsi-portal-tool/<profile>/`.
 
 ```bash
 # Default profile (your OS login name)

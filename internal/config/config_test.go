@@ -193,62 +193,14 @@ func TestDirRejectsTraversal(t *testing.T) {
 	}
 }
 
-func TestProfileNameFromLogin(t *testing.T) {
-	cases := map[string]string{
-		"jan.reimes": "jan.reimes",
-		"Jan.Reimes": "Jan.Reimes",
-		"jdoe":       "jdoe",
-		// Windows reports DOMAIN\user (and sometimes MACHINE\user).
-		`CORP\jdoe`: "jdoe",
-		`CORP/jdoe`: "jdoe",
-		// Unusable characters are replaced, not dropped, so distinct logins
-		// stay distinct.
-		"jan@corp.example": "jan-corp.example",
-		"jan+corp":         "jan-corp",
-		"jan corp":         "jan-corp",
-		// Leading non-alphanumerics are trimmed, so the accent is dropped too.
-		"\u00e9lodie": "lodie",
-		// A profile must start alphanumerically.
-		".hidden": "hidden",
-		"_svc":    "svc",
-		"-flag":   "flag",
-		// Nothing usable -> the fallback.
-		"":      DefaultProfile,
-		"..":    DefaultProfile,
-		`CORP\`: DefaultProfile,
-		"@":     DefaultProfile,
-	}
-	for login, want := range cases {
-		if got := ProfileNameFromLogin(login); got != want {
-			t.Errorf("ProfileNameFromLogin(%q) = %q, want %q", login, got, want)
-		}
-	}
-}
-
-func TestProfileNameFromLoginTruncatesAndStaysValid(t *testing.T) {
-	long := strings.Repeat("a", maxProfileLen+20)
-	got := ProfileNameFromLogin(long)
-	if len(got) != maxProfileLen {
-		t.Errorf("len = %d, want %d", len(got), maxProfileLen)
-	}
-	if err := ValidateProfile(got); err != nil {
-		t.Errorf("truncated name is invalid: %v", err)
-	}
-}
-
-func TestProfileNameFromLoginIsAlwaysValid(t *testing.T) {
-	for _, login := range []string{"a", "Z9", "x.y_z-1", `A\B`, "%%%", "0", strings.Repeat(".", 5)} {
-		if got := ProfileNameFromLogin(login); ValidateProfile(got) != nil {
-			t.Errorf("ProfileNameFromLogin(%q) = %q, which ValidateProfile rejects", login, got)
-		}
-	}
-}
-
-func TestCurrentLoginNameIsUsable(t *testing.T) {
-	if got := CurrentLoginName(); got == "" {
-		t.Error("CurrentLoginName returned empty")
-	}
-	if name := DefaultProfileName(); ValidateProfile(name) != nil {
-		t.Errorf("DefaultProfileName = %q, which ValidateProfile rejects", name)
+// DefaultProfileName is the single hook the CLI uses for "no profile set".
+// It MUST return the empty string: there is no implicit default, and the
+// OS / Windows login name must never leak into the vault directory name. If
+// this test ever fails, an attacker (or a careless refactor) has re-introduced
+// the implicit-default bug. The CLI's PersistentPreRunE then emits the
+// actionable "no profile set" error pointing the user at -p / ETSI_PORTAL_TOOL_PROFILE.
+func TestDefaultProfileNameIsEmpty(t *testing.T) {
+	if got := DefaultProfileName(); got != "" {
+		t.Fatalf("DefaultProfileName = %q, want \"\" (no implicit default)", got)
 	}
 }

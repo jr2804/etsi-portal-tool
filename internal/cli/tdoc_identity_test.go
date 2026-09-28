@@ -10,10 +10,13 @@ import (
 )
 
 // writeSettings points the config dir at a temp dir and optionally seeds
-// config.json. Returns nothing; the dir is under t.TempDir().
+// config.json. It also sets activeProfile to a fixed test name (mirroring
+// what -p would do at runtime — there is no implicit default profile
+// anymore, so tests that touch the filesystem must set one explicitly).
 func writeSettings(t *testing.T, body string) {
 	t.Helper()
 	t.Setenv(config.EnvHome, t.TempDir())
+	activeProfile = "test"
 	if body != "" {
 		path := config.SettingsPath(activeProfile)
 		if err := os.WriteFile(path, []byte(body), 0600); err != nil {
@@ -105,7 +108,10 @@ func TestTDocCreateFlagsHaveNoPersonalDefaults(t *testing.T) {
 			t.Errorf("--%s default = %q, want empty", name, f.DefValue)
 		}
 	}
-	if path := config.SettingsPath(activeProfile); !strings.HasSuffix(path, filepath.Join(".config", config.DirName, config.DefaultProfileName(), config.SettingsFile)) {
-		t.Errorf("SettingsPath = %q, want it under ~/.config/%s/<profile>", path, config.DirName)
+	t.Setenv(config.EnvHome, "")
+	t.Setenv("XDG_CONFIG_HOME", "")
+	activeProfile = "test"
+	if path := config.SettingsPath(activeProfile); !strings.HasSuffix(path, filepath.Join(".config", config.DirName, activeProfile, config.SettingsFile)) {
+		t.Errorf("SettingsPath = %q, want it under ~/.config/%s/%s", path, config.DirName, activeProfile)
 	}
 }

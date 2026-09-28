@@ -40,13 +40,14 @@ func TestRootCmdHasPersistentFlags(t *testing.T) {
 	if flag == nil {
 		t.Fatal("persistent flag 'profile' not found")
 	}
-	// The default is the OS login name, so it varies by machine — the contract
-	// is that it is a valid profile name and matches the resolver.
+	// There is NO implicit default profile (the OS / Windows login name must
+	// never be used). The flag's default value is the empty string; the CLI's
+	// PersistentPreRunE reports an actionable error when it stays empty.
 	if want := config.DefaultProfileName(); flag.DefValue != want {
-		t.Errorf("profile default = %q, want %q (the login name)", flag.DefValue, want)
+		t.Errorf("profile default = %q, want %q (no implicit default — empty is intentional)", flag.DefValue, want)
 	}
-	if err := config.ValidateProfile(flag.DefValue); err != nil {
-		t.Errorf("profile default %q is not a valid profile name: %v", flag.DefValue, err)
+	if flag.DefValue != "" {
+		t.Errorf("profile default %q must be empty (the OS / Windows login name must NEVER leak in as a default)", flag.DefValue)
 	}
 	if flag.Shorthand != "p" {
 		t.Errorf("profile shorthand = %q, want %q", flag.Shorthand, "p")
