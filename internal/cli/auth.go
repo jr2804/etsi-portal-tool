@@ -142,9 +142,11 @@ Add --verify to probe IsLoggedIn after authenticating.`,
 		case authModeCreds:
 			creds, err := resolveCredentials(authLoginService)
 			if err != nil {
-				return errors.New("no credentials available: configure SecretSpec " +
-					"(secretspec.toml) or store credentials in the vault with " +
-					"'vault set etsi <username>' (or use --cookies / --browser)")
+				// Surface the underlying error (e.g. "vault not initialized
+				// for profile X — run vault init …") rather than a canned
+				// generic string that hides the real reason.
+				return fmt.Errorf("resolving credentials: %w "+
+					"(configure SecretSpec or use --cookies / --browser)", err)
 			}
 			if err := client.Login(creds.Username, creds.Password); err != nil {
 				fmt.Fprintf(os.Stderr, "Direct login failed: %v\n", err)
@@ -457,6 +459,10 @@ func resolveCredentials(service string) (*secretspec.Credentials, error) {
 	if err != nil {
 		return nil, fmt.Errorf("opening vault: %w", err)
 	}
+	if !v.Exists() {
+		return nil, fmt.Errorf("vault not initialized for profile %q — run `vault init -p %s` then `vault set etsi <username>`",
+			activeProfile, activeProfile)
+	}
 	if err := v.Open(); err != nil {
 		return nil, fmt.Errorf("opening vault: %w", err)
 	}
@@ -482,6 +488,11 @@ func authLoginFromVault(client *auth.Client) error {
 	v, err := vault.Open(configDir)
 	if err != nil {
 		return fmt.Errorf("opening vault: %w", err)
+	}
+
+	if !v.Exists() {
+		return fmt.Errorf("vault not initialized for profile %q — run `vault init -p %s` then `vault set etsi <username>`",
+			activeProfile, activeProfile)
 	}
 
 	// Try ETSI_VAULT_PASSPHRASE env var first, then prompt.

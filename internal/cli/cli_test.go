@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"strings"
 	"testing"
 
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/config"
@@ -103,7 +104,38 @@ func TestRootCmdHelpTextNotEmpty(t *testing.T) {
 	}
 }
 
-// TestSubcommandTree verifies that nested subcommands exist under their parents.
+// TestResolveCredentialsReportsMissingVaultInit covers the vault-init UX bug:
+// running `auth login --vault` (or --browser, or the default creds path) on a
+// profile whose vault has never been initialized used to surface a cryptic
+// "reading vault file: open ...: The system cannot find the file specified."
+// — which pointed users at the passphrase env var instead of the real fix.
+// The CLI must now distinguish the two cases and emit an actionable error.
+func TestResolveCredentialsReportsMissingVaultInit(t *testing.T) {
+	t.Setenv(config.EnvHome, t.TempDir())
+	activeProfile = "needs-init"
+
+	_, err := resolveCredentials("etsi")
+	if err == nil {
+		t.Fatal("want an error when vault.enc is absent, got nil")
+	}
+	msg := err.Error()
+	if !strings.Contains(msg, "vault not initialized") {
+		t.Errorf("error %q should say \"vault not initialized\"", msg)
+	}
+	if !strings.Contains(msg, "needs-init") {
+		t.Errorf("error %q should name the active profile", msg)
+	}
+	if !strings.Contains(msg, "vault init -p needs-init") {
+		t.Errorf("error %q should point the user at the exact init command for their profile", msg)
+	}
+	if !strings.Contains(msg, "vault set etsi") {
+		t.Errorf("error %q should point the user at vault set etsi", msg)
+	}
+	// Regression guard: the old, confusing message must not reappear.
+	if strings.Contains(msg, "cannot find the file specified") {
+		t.Errorf("error %q leaked the raw os.ReadFile message — the actionable guard did not fire", msg)
+	}
+}
 func TestSubcommandTree(t *testing.T) {
 	tests := []struct {
 		parent string
