@@ -6,7 +6,7 @@ bun = "latest"
 
 # enetx/* dropped (bogdanfinn/tls-client swap unblocked 1.27); keep pin exact
 # until a release genuinely needs newer, then bump deliberately
-go = "1.27.1"
+go = "latest"
 
 # publish_forge.py (release asset upload) runs locally, not only on GH runners
 python = "latest"
