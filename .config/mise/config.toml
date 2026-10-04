@@ -4,8 +4,9 @@
 # basic frameworks that should always be available
 bun = "latest"
 
-# go.mod requires <=1.26.x: enetx/http2 v1.0.26 is incompatible with Go 1.27+
-go = "1.26.4"
+# enetx/* dropped (bogdanfinn/tls-client swap unblocked 1.27); keep pin exact
+# until a release genuinely needs newer, then bump deliberately
+go = "1.27.1"
 
 # publish_forge.py (release asset upload) runs locally, not only on GH runners
 python = "latest"

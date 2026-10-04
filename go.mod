@@ -1,6 +1,6 @@
 module forge.etsi.org/reimes/etsi-portal-tool
 
-go 1.26.4
+go 1.27.1
 
 require (
 	github.com/PuerkitoBio/goquery v1.12.0
