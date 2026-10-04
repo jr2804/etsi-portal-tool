@@ -28,6 +28,7 @@ package. They run via `uv` with PEP 723 inline dependencies (no project-level
 | RE probe: capture exact `GetMeetings` request body + headers via route interception (headless) | `intercept_meetings.py` |
 | Go side that locates and invokes the bridge script | `internal/cli/auth.go` → `authLoginViaBrowser()` / `resolveScript()` |
 | Release cross-compile step (owns the target platform list) | `release_build.sh` |
+| Release changelog generator (deterministic, conventional-commit → Markdown) | `release_notes.py` |
 | Committee-registry generator: parses tb.aspx TB selector → Go literals | `gen_committees.go.js` (node, stdin→stdout) |
 
 ## Local Contracts
@@ -51,7 +52,14 @@ package. They run via `uv` with PEP 723 inline dependencies (no project-level
 - **Cross-platform paths:** use `tempfile.gettempdir()`, never hardcoded
   `/tmp/...` (breaks on Windows). All scripts already follow this.
 - **stdout discipline:** bridge/consumed scripts keep stdout machine-readable;
-  everything human-facing goes to stderr.
+  everything human-facing goes to stderr. (`release_notes.py` is an exception
+  on purpose: its stdout IS the product — the Markdown changelog the release
+  task redirects into the notes file.)
+- **Encoding on Windows:** scripts that touch git output or non-ASCII text
+  must pin `encoding="utf-8"` on subprocess pipes AND
+  `sys.stdout.reconfigure(encoding="utf-8")` — cp1252 mangles emoji/dashes in
+  commit subjects both coming in and going out (verified:
+  `release_notes.py` initially crashed on `🔧`/`—` bytes).
 - **Node maintenance scripts** (e.g. `gen_committees.go.js`) read stdin and
   write Go source to stdout — run them with `node`, no project dependencies.
   They regenerate data blocks embedded in `internal/`; re-run them when the

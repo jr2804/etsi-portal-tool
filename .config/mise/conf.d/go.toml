@@ -39,13 +39,16 @@ python .github/workflows/publish_forge.py "{{usage.tag}}"
 '''
 
 # Release automation: CalVer versioning (YYYY.M.N; N increments per release,
-# resets to 1 each new month). Bumps the in-tree constant, runs tests, then
-# commits/tags/pushes to ETSI Forge and cross-compiles the release binaries
-# locally and uploads them to the forge release (the forge has no CI runners,
+# resets to 1 each new month). Syncs with origin (pushes unpushed main
+# commits, aborts if behind), bumps the in-tree constant, runs tests, then
+# commits/tags/pushes to ETSI Forge, cross-compiles the release binaries
+# locally, uploads them to the forge release with a deterministic
+# conventional-commit changelog as the description, and verifies one
+# anonymous download against SHA256SUMS.txt (the forge has no CI runners,
 # and the GitHub mirror is not set up). Requires FORGE_TOKEN.
 # Dry-run first: `mise run release-check`.
 [tasks.release]
-description = "Cut a release: bump CalVer, test, tag, push, build binaries, publish to forge"
+description = "Cut a release: sync main, bump CalVer, changelog, test, tag, push, build binaries, publish + verify"
 shell = "bash -c"
 run = '''
 set -euo pipefail
@@ -55,7 +58,21 @@ cd "$(git rev-parse --show-toplevel)"
 [ -z "$(git status --porcelain)" ] || { echo "ERROR: working tree not clean"; exit 1; }
 [ -n "${FORGE_TOKEN:-}" ] || { echo "ERROR: FORGE_TOKEN not set (GitLab PAT with api scope) - cannot publish binaries"; exit 1; }
 
-subjects=$(git log "$(git describe --tags --abbrev=0)"..HEAD --pretty=%s)
+# Sync with origin BEFORE anything is tagged: if local main has unpushed
+# commits, push them now (a push failure after commit+tag would orphan the
+# tag locally). If origin/main has commits local lacks, abort - rebase first.
+git fetch origin main
+if [ "$(git rev-parse main)" != "$(git rev-parse origin/main)" ]; then
+  if git merge-base --is-ancestor origin/main main; then
+    echo "== pushing local main commits =="
+    git push origin main
+  else
+    echo "ERROR: origin/main has commits local main lacks - pull/rebase first"; exit 1
+  fi
+fi
+
+prev_tag="$(git describe --tags --abbrev=0)"
+subjects=$(git log "$prev_tag"..HEAD --pretty=%s)
 [ -n "$subjects" ] || { echo "ERROR: no commits since last tag"; exit 1; }
 
 # CalVer YYYY.M.N: N increments within the current month, resets otherwise
@@ -68,6 +85,13 @@ else
 fi
 next="$year.$month.$n"
 tag="v$next"; echo "== version: $next =="
+
+# Deterministic changelog from conventional commits (no LLM, no network).
+notes_file="$(mktemp)"
+trap 'rm -f "$notes_file"' EXIT
+python scripts/release_notes.py "$prev_tag" > "$notes_file"
+echo "== release notes ($prev_tag..HEAD) =="
+cat "$notes_file"
 
 sed -i "s|const Version = \".*\"|const Version = \"$next\"|" internal/version/version.go
 
@@ -88,7 +112,19 @@ git push origin main "$tag"
 # Build + publish locally: the forge has no CI runners (pipelines are created
 # but never picked up), so nothing is compiled server-side.
 bash scripts/release_build.sh
-python .github/workflows/publish_forge.py "$tag"
+python .github/workflows/publish_forge.py "$tag" --notes "$notes_file"
+
+# Post-publish verification: anonymously download one binary through the
+# same public link shape the release exposes and match its SHA-256 against
+# SHA256SUMS.txt (automates the manual check used when the registry route
+# was introduced).
+echo "== verifying anonymous download =="
+reg_base="https://forge.etsi.org/rep/api/v4/projects/reimes%2Fetsi-portal-tool/packages/generic/etsi-portal-tool"
+first_bin="$(ls dist/etsi-portal-tool-* | head -n1 | xargs basename)"
+expected="$(awk -v f="$first_bin" '$2==f {print $1}' dist/SHA256SUMS.txt)"
+got="$(curl -fsSL "$reg_base/$tag/$first_bin" | sha256sum | cut -d' ' -f1)"
+[ "$got" = "$expected" ] || { echo "ERROR: published $first_bin hash mismatch (expected $expected, got $got)"; exit 1; }
+echo "  $first_bin verified ($got)"
 
 # Optional: if a GitHub mirror remote exists, mirror the tag too (its
 # build-release workflow publishes a second, equivalent set of links).
@@ -101,12 +137,13 @@ echo "== released $tag =="
 # Same pipeline as `release` through the artifact build — no version bump on
 # disk, no commit/tag/push/publish.
 [tasks.release-check]
-description = "Dry-run the release: compute next CalVer + cross-compile all targets into dist/ (no push)"
+description = "Dry-run the release: compute next CalVer + changelog preview + cross-compile all targets into dist/ (no push)"
 shell = "bash -c"
 run = '''
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
-subjects=$(git log "$(git describe --tags --abbrev=0)"..HEAD --pretty=%s)
+prev_tag="$(git describe --tags --abbrev=0)"
+subjects=$(git log "$prev_tag"..HEAD --pretty=%s)
 [ -n "$subjects" ] || { echo "no commits since last tag"; exit 1; }
 year=$(date +%Y); month=$(date +%-m)
 last_cal=$(git tag --list 'v2*' --sort=-v:refname | head -1)
@@ -117,6 +154,8 @@ else
 fi
 next="$year.$month.$n"
 echo "== dry-run: next version v$next =="
+echo "== changelog preview ($prev_tag..HEAD) =="
+python scripts/release_notes.py "$prev_tag"
 bash scripts/release_build.sh
 echo "== dry-run ok (nothing pushed, nothing published) =="
 '''

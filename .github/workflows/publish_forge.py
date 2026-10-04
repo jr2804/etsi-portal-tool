@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Publish built artifacts to ETSI Forge as a GitLab release.
 
-Usage: publish_forge.py <tag>
+Usage: publish_forge.py <tag> [--notes <file>]
 Env: FORGE_TOKEN (GitLab PAT with api scope, or write_registry).
 
 Binaries go to the project's **generic package registry**
@@ -90,9 +90,15 @@ def download_url(tag, filename):
 
 
 def main():
-    if len(sys.argv) < 2 or not sys.argv[1].startswith("v"):
-        sys.exit(f"usage: {sys.argv[0]} <tag>  (tag must start with 'v')")
-    tag = sys.argv[1]
+    args = sys.argv[1:]
+    if not args or not args[0].startswith("v"):
+        sys.exit(f"usage: {sys.argv[0]} <tag> [--notes <file>]  (tag must start with 'v')")
+    tag = args[0]
+    notes_path = None
+    if len(args) == 3 and args[1] == "--notes":
+        notes_path = args[2]
+    elif len(args) != 1:
+        sys.exit(f"unexpected arguments: {args}")
     token = os.environ.get("FORGE_TOKEN")
     if not token:
         sys.exit("ERROR: FORGE_TOKEN is not set")
@@ -116,12 +122,21 @@ def main():
             sys.exit(f"ERROR: uploading {filename} failed: {msg}")
         links.append({"name": filename, "url": download_url(tag, filename), "direct_asset_link": True})
 
-    # 2. create (or update) the release with those asset links
-    description = (
+    # 2. create (or update) the release with those asset links. With
+    # --notes, the deterministic changelog (scripts/release_notes.py)
+    # becomes the description header; without it, the static fallback
+    # keeps the old single-arg call shape (e.g. GitHub workflow) working.
+    boilerplate = (
         f"Cross-platform `etsi-portal-tool` {tag}.\n\n"
         "Binaries for linux/darwin (amd64, arm64) and windows-amd64, plus "
         "`SHA256SUMS.txt` for verifying the downloads."
     )
+    if notes_path:
+        with open(notes_path, encoding="utf-8") as fh:
+            notes = fh.read().strip()
+        description = f"{notes}\n\n---\n\n{boilerplate}"
+    else:
+        description = boilerplate
     status, body = http_req(
         "POST",
         f"/projects/{PROJECT}/releases",

@@ -40,13 +40,16 @@ ends as `stuck_or_timeout_failure` (never picked up) or `canceled`. Releases are
 therefore built and published **locally**, not by CI (hence no `.gitlab-ci.yml`).
 
 ```bash
-mise run release-check   # dry run: compute next CalVer + cross-compile into dist/
-mise run release         # main only: bump, test, tag, push, build, upload to forge
+mise run release-check   # dry run: next CalVer + changelog preview + cross-compile into dist/
+mise run release         # main only: sync origin, bump, changelog, test, tag, push, build, upload + verify
 ```
 
 `mise run release` requires `FORGE_TOKEN` (a forge GitLab PAT with `api` scope);
 it aborts before tagging when unset. `scripts/release_build.sh` owns the binary
-target list. `.github/workflows/publish_forge.py` uploads `dist/` to the
+target list. `scripts/release_notes.py` renders the deterministic
+conventional-commit changelog that becomes the release description
+(grouped by type; merge commits excluded; no LLM, no network).
+`.github/workflows/publish_forge.py` uploads `dist/` to the
 project's **generic package registry** and attaches the release asset links.
 Two constraints, both verified against the live forge:
 
