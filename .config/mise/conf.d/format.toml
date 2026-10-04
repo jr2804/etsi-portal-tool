@@ -6,3 +6,14 @@ run = ""
 [tasks.format-md]
 description = "Lint and reformat Markdown files with rumdl"
 run = "rumdl fmt --config .config/rumdl.toml docs/ scripts/ internal/ cmd/ ./"
+
+# pyreorder — structural sorter for Python modules (replaces clean-sort / csort).
+# Scoped to scripts/ since that is the only Python in this Go project.
+# Config: pyreorder.toml at the repo root.
+[tasks.pyreorder-check]
+description = "Verify scripts/*.py are structurally sorted (pyreorder check; exit 1 on any unsorted file)"
+run = "pyreorder check --config pyreorder.toml scripts/"
+
+[tasks.pyreorder-run]
+description = "Sort scripts/*.py in place using pyreorder (replaces the legacy clean-sort run)"
+run = "pyreorder run --config pyreorder.toml scripts/"

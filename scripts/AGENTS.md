@@ -84,6 +84,11 @@ package. They run via `uv` with PEP 723 inline dependencies (no project-level
 
 - `uv run scripts/<name>.py` runs (dependencies auto-install on first run).
 - `uv run python -m py_compile scripts/*.py` — syntax check without a browser.
+- `mise run pyreorder-check` — structural sort gate (exits 1 on any unsorted
+  file). Replaces the legacy `clean-sort check` / `csort check` workflow;
+  config lives at `pyreorder.toml` at the repo root, with `stepdown` strategy
+  for functions/classes and `alpha` for enums.
+- `mise run pyreorder-run` — apply structural sorting in place.
 - Go build is unaffected by edits here: `go build ./...` (the bridge is
   invoked at runtime via `exec`, never compiled in).
 

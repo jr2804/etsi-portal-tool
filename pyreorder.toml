@@ -1,0 +1,41 @@
+# pyreorder — structural Python module sorter.
+# Replaces the legacy clean-sort / csort pin in .config/mise/config.toml
+# (see .agents/HISTORY.md for the migration rationale). Run via:
+#
+#   mise run pyreorder-check      # CI gate — exit 1 on any unsorted file
+#   mise run pyreorder-run        # apply: sort scripts/*.py in place
+#
+# Scripts under scripts/ are the only Python in this repo (Go is the
+# primary language; see scripts/AGENTS.md). Strategy: stepdown for
+# functions/classes so the public entry point appears first and helpers
+# follow — matches the order the existing scripts already follow.
+
+[module]
+# Match pyreorder defaults; the sections list is explicit so a future
+# pyreorder default change does not silently reorder this repo.
+sections = [
+    "imports",
+    "typing_imports",
+    "module_constants",
+    "enums",
+    "dataclasses",
+    "classes",
+    "functions",
+    "dunder_exports",
+    "main_block",
+]
+
+[strategy]
+# stepdown = caller before callee (top-down narrative). Safe here: scripts/
+# functions call a small, well-known set of helpers and have no cross-script
+# forward references.
+functions = "stepdown"
+classes = "stepdown"
+enums = "alpha"
+
+[class_methods]
+# Undersort-style ordering: public -> protected -> private,
+# instance -> class -> static.
+enabled = true
+order = ["public", "protected", "private"]
+method_type_order = ["instance", "class", "static"]

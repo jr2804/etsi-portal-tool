@@ -15,7 +15,7 @@ python = "latest"
 "ruff" = "latest"
 "ty" = "latest"
 "rumdl" = "latest"
-"pipx:git+https://codeberg.org/jr2804/clean-sort.git" = "latest"
+"pypi:pyreorder" = "latest"     # structural Python module sorter (was clean-sort/csort)
 "pipx:codespell" = "latest"
 
 # helper tool for bypassing bot detection on websites during development

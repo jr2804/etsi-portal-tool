@@ -46,20 +46,6 @@ LEADING_NOISE = re.compile(r"^[^\w()\[\]]+")
 SUBJECT_RE = re.compile(r"^(?P<type>[a-z][a-z0-9_-]*)(\((?P<scope>[^)]*)\))?(?P<bang>!)?:\s+(?P<desc>.+)$")
 
 
-def classify(subject: str) -> tuple[str, str, bool, str]:
-    """Return (group, scope, breaking, description) for one subject line."""
-    cleaned = LEADING_NOISE.sub("", subject).strip()
-    m = SUBJECT_RE.match(cleaned)
-    if not m:
-        return ("Other", "", False, subject.strip())
-    typ = m.group("type").lower()
-    breaking = bool(m.group("bang")) or typ == "break"
-    for group, types in GROUPS:
-        if typ in types:
-            return (group, m.group("scope") or "", breaking, m.group("desc"))
-    return ("Other", "", breaking, cleaned)
-
-
 def main() -> None:
     # UTF-8 both ways: git subjects contain emoji/dashes, and Windows consoles
     # and pipes default to cp1252 which mangles them.
@@ -98,6 +84,20 @@ def main() -> None:
     if not any(entries.values()):
         print("_No changes._")
         print()
+
+
+def classify(subject: str) -> tuple[str, str, bool, str]:
+    """Return (group, scope, breaking, description) for one subject line."""
+    cleaned = LEADING_NOISE.sub("", subject).strip()
+    m = SUBJECT_RE.match(cleaned)
+    if not m:
+        return ("Other", "", False, subject.strip())
+    typ = m.group("type").lower()
+    breaking = bool(m.group("bang")) or typ == "break"
+    for group, types in GROUPS:
+        if typ in types:
+            return (group, m.group("scope") or "", breaking, m.group("desc"))
+    return ("Other", "", breaking, cleaned)
 
 
 if __name__ == "__main__":
