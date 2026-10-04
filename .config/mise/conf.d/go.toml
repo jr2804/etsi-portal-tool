@@ -141,7 +141,10 @@ python .github/workflows/publish_forge.py "$tag" --notes "$notes_file"
 echo "== verifying anonymous download =="
 reg_base="https://forge.etsi.org/rep/api/v4/projects/reimes%2Fetsi-portal-tool/packages/generic/etsi-portal-tool"
 first_bin="$(ls dist/etsi-portal-tool-* | head -n1 | xargs basename)"
-expected="$(awk -v f="$first_bin" '$2==f {print $1}' dist/SHA256SUMS.txt)"
+# MSYS/Git-Bash sha256sum writes binary-mode markers ("hash *filename");
+# strip a leading '*' from the filename field before comparing.
+expected="$(awk -v f="$first_bin" '{ fn=$2; sub(/^\*/, "", fn) } fn==f {print $1}' dist/SHA256SUMS.txt)"
+[ -n "$expected" ] || { echo "ERROR: no SHA256SUMS.txt entry for $first_bin"; exit 1; }
 got="$(curl -fsSL "$reg_base/$tag/$first_bin" | sha256sum | cut -d' ' -f1)"
 [ "$got" = "$expected" ] || { echo "ERROR: published $first_bin hash mismatch (expected $expected, got $got)"; exit 1; }
 echo "  $first_bin verified ($got)"
