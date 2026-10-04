@@ -21,7 +21,9 @@ Always applicable. Boundaries, priorities, verification, checklist.
   `git push --force`) without explicit confirmation.
 - NEVER delete or move files without explicit instruction.
 - NEVER create temp files in project root. Use dedicated temp dir.
-- NEVER commit to `main`. Create a feature branch first.
+- NEVER commit to `main` **without judgment**: substantial or multi-commit work
+  needs a feature branch (`--no-ff` merge); trivial fixes, docs, and config
+  tweaks may land directly on main (relaxed 2026-10-04 by owner).
 - NEVER log or print vault passphrases or plaintext passwords.
 
 ## Change constraints

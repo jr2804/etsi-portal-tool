@@ -68,8 +68,10 @@ docs unchanged, but the DOX pass still must happen.
 - **Verify every change:** `mise run build && mise run vet && mise run test`
   (`go build ./...`, `go vet ./...`, `go test ./...`) must pass before declaring
   work done.
-- **Never commit to `main`.** Check `git status`/`git branch` first; create a
-  feature branch.
+- **Branch for substantial work; small changes may land directly on `main`.**
+  Check `git status`/`git branch` first. Use a feature branch (`--no-ff` merge) for
+  anything multi-commit, risky, or worth reviewing as a unit; trivial fixes,
+  docs, and config tweaks may be committed straight to main.
 - **Script before manual edits.** Bulk or repetitive changes must be done via an
   idempotent script, not by hand.
 - **All Go code lives under `internal/`.** Public packages are not yet exported.
