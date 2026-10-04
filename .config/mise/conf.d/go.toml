@@ -27,15 +27,35 @@ shell = "bash -c"
 run = "bash scripts/release_build.sh"
 
 [tasks.publish-release]
-description = "Upload dist/ artifacts to the forge release for a tag (needs ETSI_FORGE_TOKEN)"
+description = "Upload dist/ artifacts to the forge release (arg: tag, 'auto' = tag at HEAD only, 'check' = preview; needs ETSI_FORGE_TOKEN)"
 usage = '''
-arg "<tag>" help="Release tag to publish, e.g. v2026.9.1"
+arg "<tag>" default="auto" help="Release tag, or 'auto' (used only when HEAD is exactly on a tag) or 'check' (auto + preview, no upload)"
 '''
 shell = "bash -c"
 run = '''
 set -euo pipefail
-[ -n "${ETSI_FORGE_TOKEN:-}" ] || { echo "ERROR: ETSI_FORGE_TOKEN not set (GitLab PAT with api scope)"; exit 1; }
-python .github/workflows/publish_forge.py "{{usage.tag}}"
+tag="{{usage.tag}}"
+preview=0
+if [ "$tag" = "check" ]; then preview=1; tag=auto; fi
+if [ "$tag" = "auto" ]; then
+  if tag="$(git describe --tags --exact-match HEAD 2>/dev/null)"; then
+    echo "== tag: $tag (HEAD is exactly on the tag)"
+  else
+    nearest="$(git describe --tags --abbrev=0 2>/dev/null)" || { echo "ERROR: no tags found - pass a tag explicitly" >&2; exit 1; }
+    ahead="$(git rev-list --count "$nearest"..HEAD)"
+    { echo "ERROR: HEAD is not on a tag (nearest: $nearest, $ahead commit(s) ahead)";
+      echo "ERROR: auto-publish refused - dist/ may have been built from HEAD, not from $nearest";
+      echo "ERROR: use 'mise run release' to cut a new release, or pass an explicit tag to re-publish an existing one"; } >&2
+    exit 1
+  fi
+fi
+[ -n "${ETSI_FORGE_TOKEN:-}" ] || { echo "ERROR: ETSI_FORGE_TOKEN not set (GitLab PAT with api scope)" >&2; exit 1; }
+if [ "$preview" = "1" ]; then
+  echo "== PREVIEW: would publish tag $tag with:"
+  ls -l dist | tail -n +2
+  exit 0
+fi
+python .github/workflows/publish_forge.py "$tag"
 '''
 
 # Release automation: CalVer versioning (YYYY.M.N; N increments per release,
