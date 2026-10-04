@@ -2,7 +2,7 @@
 """Publish built artifacts to ETSI Forge as a GitLab release.
 
 Usage: publish_forge.py <tag> [--notes <file>]
-Env: FORGE_TOKEN (GitLab PAT with api scope, or write_registry).
+Env: ETSI_FORGE_TOKEN (GitLab PAT with api scope, or write_registry).
 
 Binaries go to the project's **generic package registry**
 (PUT /projects/:id/packages/generic/:name/:version/:file) and are attached
@@ -99,9 +99,9 @@ def main():
         notes_path = args[2]
     elif len(args) != 1:
         sys.exit(f"unexpected arguments: {args}")
-    token = os.environ.get("FORGE_TOKEN")
+    token = os.environ.get("ETSI_FORGE_TOKEN")
     if not token:
-        sys.exit("ERROR: FORGE_TOKEN is not set")
+        sys.exit("ERROR: ETSI_FORGE_TOKEN is not set")
 
     if not os.path.isdir("dist"):
         sys.exit("ERROR: ./dist not found - run `mise run build-release` first")

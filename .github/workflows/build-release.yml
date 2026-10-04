@@ -99,6 +99,6 @@ jobs:
 
       - name: Publish release to ETSI Forge
         env:
-          FORGE_TOKEN: ${{ secrets.FORGE_TOKEN }}
+          ETSI_FORGE_TOKEN: ${{ secrets.ETSI_FORGE_TOKEN }}
         # run from repo root: the script expects ./dist and lives under .github/
         run: python3 .github/workflows/publish_forge.py "$GITHUB_REF_NAME"

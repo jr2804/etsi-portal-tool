@@ -27,14 +27,14 @@ shell = "bash -c"
 run = "bash scripts/release_build.sh"
 
 [tasks.publish-release]
-description = "Upload dist/ artifacts to the forge release for a tag (needs FORGE_TOKEN)"
+description = "Upload dist/ artifacts to the forge release for a tag (needs ETSI_FORGE_TOKEN)"
 usage = '''
 arg "<tag>" help="Release tag to publish, e.g. v2026.9.1"
 '''
 shell = "bash -c"
 run = '''
 set -euo pipefail
-[ -n "${FORGE_TOKEN:-}" ] || { echo "ERROR: FORGE_TOKEN not set (GitLab PAT with api scope)"; exit 1; }
+[ -n "${ETSI_FORGE_TOKEN:-}" ] || { echo "ERROR: ETSI_FORGE_TOKEN not set (GitLab PAT with api scope)"; exit 1; }
 python .github/workflows/publish_forge.py "{{usage.tag}}"
 '''
 
@@ -45,7 +45,7 @@ python .github/workflows/publish_forge.py "{{usage.tag}}"
 # locally, uploads them to the forge release with a deterministic
 # conventional-commit changelog as the description, and verifies one
 # anonymous download against SHA256SUMS.txt (the forge has no CI runners,
-# and the GitHub mirror is not set up). Requires FORGE_TOKEN.
+# and the GitHub mirror is not set up). Requires ETSI_FORGE_TOKEN.
 # Dry-run first: `mise run release-check`.
 [tasks.release]
 description = "Cut a release: sync main, bump CalVer, changelog, test, tag, push, build binaries, publish + verify"
@@ -56,7 +56,7 @@ cd "$(git rev-parse --show-toplevel)"
 
 [ "$(git rev-parse --abbrev-ref HEAD)" = "main" ] || { echo "ERROR: release runs on main only"; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "ERROR: working tree not clean"; exit 1; }
-[ -n "${FORGE_TOKEN:-}" ] || { echo "ERROR: FORGE_TOKEN not set (GitLab PAT with api scope) - cannot publish binaries"; exit 1; }
+[ -n "${ETSI_FORGE_TOKEN:-}" ] || { echo "ERROR: ETSI_FORGE_TOKEN not set (GitLab PAT with api scope) - cannot publish binaries"; exit 1; }
 
 # Sync with origin BEFORE anything is tagged: if local main has unpushed
 # commits, push them now (a push failure after commit+tag would orphan the

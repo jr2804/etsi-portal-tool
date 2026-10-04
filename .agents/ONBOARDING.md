@@ -44,7 +44,7 @@ mise run release-check   # dry run: next CalVer + changelog preview + cross-comp
 mise run release         # main only: sync origin, bump, changelog, test, tag, push, build, upload + verify
 ```
 
-`mise run release` requires `FORGE_TOKEN` (a forge GitLab PAT with `api` scope);
+`mise run release` requires `ETSI_FORGE_TOKEN` (a forge GitLab PAT with `api` scope);
 it aborts before tagging when unset. `scripts/release_build.sh` owns the binary
 target list. `scripts/release_notes.py` renders the deterministic
 conventional-commit changelog that becomes the release description

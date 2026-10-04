@@ -381,7 +381,7 @@ mise run release-check   # dry run: next CalVer + changelog preview + cross-comp
 mise run release         # sync, bump, changelog, test, tag, push, build, upload + verify
 ```
 
-`FORGE_TOKEN` (forge GitLab PAT, `api` scope) must be set — `release` aborts
+`ETSI_FORGE_TOKEN` (forge GitLab PAT, `api` scope) must be set — `release` aborts
 before tagging if it is missing. The task syncs with `origin/main` first
 (pushes unpushed local commits, aborts when behind), renders a deterministic
 conventional-commit changelog (`scripts/release_notes.py`) as the release
