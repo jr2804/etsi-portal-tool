@@ -54,7 +54,7 @@ Examples:
     --meeting 82821 --tbid 275 --type 7 \
     --title "My New Draft" \
     --source "<your-org>" \
-    --for discussion
+    --for rbForDiscussion
 
 The source organisation and main contact have no built-in default. Supply
 them with --source/--contact, or set them once so they apply to every call:
