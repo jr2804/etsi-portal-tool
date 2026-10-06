@@ -36,6 +36,16 @@ Always applicable. Boundaries, priorities, verification, checklist.
 - Bulk/repetitive changes must be done via a script, not by hand. Scripts must
   be idempotent (check state before mutating) and followed by a verification run.
 
+## Feature-surface alignment
+
+- **CLI, web GUI/HTTP API, and MCP tools must always align.** Every portal
+  capability lives in `internal/portal` as the single core; CLI, web GUI, and
+  MCP tools are surfaces over that core. A feature landing in one surface must
+  be wired into the others in the same change — or the deviation is recorded
+  in the owning `AGENTS.md` with a reason.
+- Feature-parity gaps discovered later are filed as `bd` issues immediately,
+  not left as silent drift.
+
 ## Code quality
 
 Universal defaults. Project-specific standards live in child `AGENTS.md`.
