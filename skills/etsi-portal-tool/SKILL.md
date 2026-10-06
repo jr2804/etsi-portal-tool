@@ -25,7 +25,7 @@ meeting registration, and TDoc write operations (create, edit, upload).
 | Auth          | `auth login`, `auth status`, `auth logout`, `auth refresh`, `diagnose`, `vault`                                   | No (creates session)                |
 | Committees    | `tc list`, `tc get`                                                                                               | No                                  |
 | Meetings      | `meetings list`, `meetings get`                                                                                   | No                                  |
-| Documents     | `documents list`, `documents get`, `documents url`, `documents download`                                          | No (list/get/url-numeric), rest yes |
+| Documents     | `documents list`, `documents get`, `documents url`, `documents download`                                          | No (list, get); Yes (download, url)
 | Bulk download | `download meeting`, `download extract`, `download list`, `download open`                                          | Yes                                 |
 | Registration  | `register status`, `register signup`, `register cancel`, `register person`, `register roles`, `register whoami`, `register permissions` | Yes                     |
 | TDoc ops      | `tdoc create`, `tdoc edit`, `tdoc show`, `tdoc upload`                                                            | Yes (+ write permission)            |
@@ -40,22 +40,22 @@ meeting registration, and TDoc write operations (create, edit, upload).
 CLI when operating as an AI agent — typed tool schemas, no pterm parsing.
 The authoritative tool list is always `tools/list` on a live server.
 
-Read-only tools: `etsi_committees`, `etsi_meetings_list`,
-`etsi_meeting_get`, `etsi_tdoc_list`, `etsi_tdoc_get`, `etsi_tdoc_show`,
-`etsi_documents_url`, `etsi_documents_download` (writes a file, does not
-mutate the portal), `etsi_workitems`, `etsi_meeting_roles`,
+Public tools (no login required): `etsi_committees`, `etsi_meetings_list`,
+`etsi_meeting_get`, `etsi_tdoc_list`, `etsi_tdoc_get`.
+
+Authenticated, read-only (require login, do not modify the portal):
+`etsi_documents_url`, `etsi_documents_download` (writes the file to
+disk), `etsi_tdoc_show`, `etsi_workitems`, `etsi_meeting_roles`,
 `etsi_meeting_permissions`, `etsi_auth_status`, `etsi_whoami`,
 `etsi_registration_status`.
 
-Mutating tools: `etsi_tdoc_create`, `etsi_tdoc_edit`, `etsi_tdoc_upload`
-(all gated on the portal-reported write permission — they fail with
+Mutating: `etsi_tdoc_create`, `etsi_tdoc_edit`, `etsi_tdoc_upload` (all
+three gated on the portal-reported write permission — they fail with
 `no write permission for meeting N` without it), `etsi_registration_signup`,
 `etsi_registration_cancel`.
 
-Public tools (no login): committees, meetings, tdoc list/get/show,
-documents url (numeric ID). Everything else requires an authenticated
-session, resolved exactly like the CLI (cached session → SecretSpec →
-vault).
+Auth for authenticated tools is resolved exactly like the CLI (cached
+session → SecretSpec → vault).
 
 ## Authentication
 
