@@ -313,12 +313,6 @@ func DownloadURL(uid string) string {
 	return ContributionViewerURL(uid)
 }
 
-// FetchPage fetches a URL using the authenticated HTTP client.
-// Exported so CLI commands can use it for custom pages.
-func (s *DocumentService) FetchPage(url string) ([]byte, error) {
-	return s.fetchPage(url)
-}
-
 // DumpContributionHTML fetches the raw HTML of the contribution portlet
 // for debugging purposes. Uses plain HTTP (no browser needed).
 func (s *DocumentService) DumpContributionHTML(tbid int, meetingID string) (string, error) {

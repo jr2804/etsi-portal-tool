@@ -64,6 +64,11 @@ func (c *Client) Documents() *DocumentService {
 	return &DocumentService{client: c}
 }
 
+// WorkItems returns the WorkItemService for this client.
+func (c *Client) WorkItems() *WorkItemService {
+	return &WorkItemService{client: c}
+}
+
 // VerifySession checks if the current session is still valid.
 func (c *Client) VerifySession() error {
 	return c.auth.VerifySession()
