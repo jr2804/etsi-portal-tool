@@ -56,14 +56,21 @@ Layout — identical on every platform, one directory per profile:
   contact). Credentials belong to SecretSpec or the vault.
 - **Missing settings file is not an error.** `Load()` returns the zero
   `Settings`; callers must not substitute a default identity — an unset value is
-  an error at the call site (see `resolveTDocIdentity`).
+  an error at the call site (`ResolveTDocIdentity` is that call site for TDoc
+  source/contact).
+- **One TDoc-identity resolver.** `ResolveTDocIdentity(profile, flagSource,
+  flagContact)` owns the flag → `EnvTDocSource`/`EnvTDocContact` → settings
+  precedence and its error messages; surfaces that need an identity (CLI now,
+  MCP tools later) call it instead of reimplementing the chain.
 
 ## When Touching This
 
-- New setting: add the field to `Settings` and the resolution chain in its
-  consumer (e.g. `internal/cli/tdoc.go`); keep flag → env → file precedence.
-- The env var name lives here (`EnvHome`); the per-setting env var names live
-  with their consumer (e.g. `envTDocSource` in `internal/cli/tdoc.go`).
+- New setting: add the field to `Settings` and the resolution chain with its
+  consumer (for TDoc source/contact the chain is `ResolveTDocIdentity` here);
+  keep flag → env → file precedence.
+- The config-root env var name lives here (`EnvHome`), and so are the TDoc
+  identity env names (`EnvTDocSource`, `EnvTDocContact`) next to their
+  resolver; other per-setting env var names live with their consumer.
 - `config_test.go` asserts the resolution order, the cross-platform `~/.config`
   layout, per-profile isolation, and that `ValidateProfile` rejects path
   traversal — update it with any change to `Dir` or `ValidateProfile`.

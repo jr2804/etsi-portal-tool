@@ -91,7 +91,7 @@ an unset source or contact is an error rather than a silent wrong attribution.
 
 		// No built-in defaults: an unset source/contact is an error, not
 		// someone else's identity.
-		source, mainContact, err := resolveTDocIdentity(source, mainContact)
+		source, mainContact, err := config.ResolveTDocIdentity(activeProfile, source, mainContact)
 		if err != nil {
 			return err
 		}
@@ -386,50 +386,4 @@ func init() {
 
 	// Add as root command
 	RootCmd.AddCommand(tdocCmd)
-}
-
-// Environment variables that supply the TDoc source/contact when the matching
-// flag is omitted.
-const (
-	envTDocSource  = "ETSI_SOURCE"
-	envTDocContact = "ETSI_CONTACT"
-)
-
-// resolveTDocIdentity resolves the source organisation and main contact for a
-// new TDoc, in order: the explicit flag, the environment variable, then the
-// settings file (config.SettingsFile).
-//
-// There is deliberately no built-in default — falling back to a hardcoded
-// organisation or person would attribute a contribution to whoever wrote the
-// binary. An unresolved value is an error.
-func resolveTDocIdentity(flagSource, flagContact string) (string, string, error) {
-	settings, err := config.Load(activeProfile)
-	if err != nil {
-		return "", "", err
-	}
-
-	source := firstNonEmpty(flagSource, os.Getenv(envTDocSource), settings.Source)
-	contact := firstNonEmpty(flagContact, os.Getenv(envTDocContact), settings.Contact)
-
-	switch {
-	case source == "":
-		return "", "", fmt.Errorf(
-			"no source organisation: pass --source, set %s, or add \"source\" to %s",
-			envTDocSource, config.SettingsPath(activeProfile))
-	case contact == "":
-		return "", "", fmt.Errorf(
-			"no main contact: pass --contact, set %s, or add \"contact\" to %s",
-			envTDocContact, config.SettingsPath(activeProfile))
-	}
-	return source, contact, nil
-}
-
-// firstNonEmpty returns the first non-blank argument, or "".
-func firstNonEmpty(vals ...string) string {
-	for _, v := range vals {
-		if s := strings.TrimSpace(v); s != "" {
-			return s
-		}
-	}
-	return ""
 }
