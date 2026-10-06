@@ -91,7 +91,13 @@ if [ "$(git rev-parse main)" != "$(git rev-parse origin/main)" ]; then
   fi
 fi
 
-prev_tag="$(git describe --tags --abbrev=0)"
+# Previous release tag -> changelog range prev_tag..HEAD. With no tags at all
+# (very first release, or tags wiped) fall back to the initial commit so the
+# notes still cover the full history instead of dying under `set -e`.
+if ! prev_tag="$(git describe --tags --abbrev=0 2>/dev/null)"; then
+  prev_tag="$(git rev-list --max-parents=0 HEAD | tail -n1)"
+  echo "== no previous tag: changelog covers all history (since ${prev_tag:0:12}) =="
+fi
 subjects=$(git log "$prev_tag"..HEAD --pretty=%s)
 [ -n "$subjects" ] || { echo "ERROR: no commits since last tag"; exit 1; }
 
@@ -165,7 +171,13 @@ shell = "bash -c"
 run = '''
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
-prev_tag="$(git describe --tags --abbrev=0)"
+# Previous release tag -> changelog range prev_tag..HEAD. With no tags at all
+# (very first release, or tags wiped) fall back to the initial commit so the
+# notes still cover the full history instead of dying under `set -e`.
+if ! prev_tag="$(git describe --tags --abbrev=0 2>/dev/null)"; then
+  prev_tag="$(git rev-list --max-parents=0 HEAD | tail -n1)"
+  echo "== no previous tag: changelog covers all history (since ${prev_tag:0:12}) =="
+fi
 subjects=$(git log "$prev_tag"..HEAD --pretty=%s)
 [ -n "$subjects" ] || { echo "no commits since last tag"; exit 1; }
 year=$(date +%Y); month=$(date +%-m)
