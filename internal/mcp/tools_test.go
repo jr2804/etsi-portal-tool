@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"reflect"
 	"sort"
 	"strings"
@@ -63,13 +65,25 @@ type stubDeps struct {
 const meetingsSvc = "/webservices/Rest/Meetings.svc"
 
 // newStubDeps builds Deps whose portal client is redirected to a stub server.
-// The stub serves canned success responses for every JSON endpoint the tools
-// use; HTML endpoints (tdoc list/resolve) are left unregistered so those
-// handlers exercise their 404 error paths. Individual tests may override
-// d.portal.handlers entries before invoking tools.
+// The stub serves canned success responses for every endpoint the tools use.
+// The contribution portlet branches by query: searchText requests (UID
+// resolution) get a one-row result table; MeetingID requests (tdoc list,
+// which needs an ASP.NET postback flow) get a 404 so those handlers keep
+// their error-path coverage. Individual tests may override d.portal.handlers
+// entries before invoking tools.
 func newStubDeps(t *testing.T) *stubDeps {
 	t.Helper()
 	t.Setenv(config.EnvHome, t.TempDir())
+
+	// portletResultHTML is a contribution-portlet result table resolving the
+	// display UID STQ(26)082029 to numeric ID 339450 (viewContribution regex).
+	portletResultHTML := `<table><tr class="oddrow">` +
+		`<td class="colUID">STQ(26)082029</td>` +
+		`<td class="colTYPE">Report</td>` +
+		`<td class="colTITLE">Test contribution title</td>` +
+		`<td class="colSTATUS">Available</td>` +
+		`<td><span onclick="viewContribution(339450);">view</span></td>` +
+		`</tr></table>`
 
 	d := &stubDeps{portal: &stubPortal{handlers: map[string]http.HandlerFunc{
 		meetingsSvc + "/GetMeetings": func(w http.ResponseWriter, r *http.Request) {
@@ -98,6 +112,28 @@ func newStubDeps(t *testing.T) *stubDeps {
 		meetingsSvc + "/GetPermissions": func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			fmt.Fprint(w, `{"d":[{"ItemID":1,"CanWrite":true,"CanSharepointWrite":false,"SharepointWriteStatus":"Active"}]}`)
+		},
+		meetingsSvc + "/GetRoles": func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			fmt.Fprint(w, `[{"Code":"D","Key":1,"Name":"Delegate","Selected":false},{"Code":"CH","Key":2,"Name":"Chair","Selected":false}]`)
+		},
+		"/ngppapp/ContributionPortlet.aspx": func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Query().Has("MeetingID") {
+				// tdoc list flow (ASP.NET postback) stays on its error path.
+				http.Error(w, "list flow not stubbed", http.StatusNotFound)
+				return
+			}
+			w.Header().Set("Content-Type", "text/html")
+			fmt.Fprint(w, portletResultHTML)
+		},
+		"/ngppapp/ContributionCreation.aspx": func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/html")
+			fmt.Fprint(w, `<a id="Tabs_TabGeneral_hlinkFile" href="https://docbox.etsi.org/docbox/tdoc-339450.pdf">file</a>`)
+		},
+		"/docbox/tdoc-339450.pdf": func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/pdf")
+			w.Header().Set("Content-Disposition", `attachment; filename="STQ-26-082029.pdf"`)
+			fmt.Fprint(w, "%PDF-1.4 fake tdoc bytes")
 		},
 	}}}
 
@@ -161,6 +197,9 @@ var knownTools = []string{
 	"etsi_registration_signup",
 	"etsi_registration_cancel",
 	"etsi_meeting_permissions",
+	"etsi_documents_url",
+	"etsi_documents_download",
+	"etsi_meeting_roles",
 }
 
 func TestKnownToolsPresent(t *testing.T) {
@@ -241,8 +280,8 @@ func TestPublicToolsDoNotEnsureSession(t *testing.T) {
 		{"etsi_committees", `{}`, false},
 		{"etsi_meetings_list", `{"tc":"STQ"}`, false},
 		{"etsi_meeting_get", `{"tc":"STQ","meeting_id":82821}`, true}, // GetMeetings stub returns [] → not found
-		{"etsi_tdoc_list", `{"tc":"STQ","meeting_id":1}`, true},       // tb.aspx unstubbed → 404
-		{"etsi_tdoc_get", `{"uid":"S4-260123"}`, true},                // ContributionPortlet.aspx unstubbed → 404
+		{"etsi_tdoc_list", `{"tc":"STQ","meeting_id":1}`, true},       // portlet stub 404s the list flow
+		{"etsi_tdoc_get", `{"uid":"S4-260123"}`, true},                // stub row is STQ(26)082029 → UID mismatch
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -266,20 +305,29 @@ func TestPublicToolsDoNotEnsureSession(t *testing.T) {
 // EnsureSession exactly once per call (before the portal call) and return
 // their documented JSON results against the stub portal.
 func TestAuthToolsEnsureSessionThenSucceed(t *testing.T) {
+	const viewerURL = `"url":"https://portal.etsi.org/ngppapp/ContributionCreation.aspx?primarykeys=339450"`
 	tests := []struct {
 		name       string
 		args       string
 		wantSubstr string
+		chdir      bool // chdir to a temp dir first (tools writing default-path files)
 	}{
-		{"etsi_auth_status", `{}`, `"logged_in":true`},
-		{"etsi_whoami", `null`, `"PersonID":7`},
-		{"etsi_registration_status", `{"meeting_id":1}`, `"Registered":true`},
-		{"etsi_registration_signup", `{"meeting_id":1}`, `"registered":true`},
-		{"etsi_registration_cancel", `{"meeting_id":1}`, `"cancelled":true`},
-		{"etsi_meeting_permissions", `{"meeting_id":1}`, `"CanWrite":true`},
+		{"etsi_auth_status", `{}`, `"logged_in":true`, false},
+		{"etsi_whoami", `null`, `"PersonID":7`, false},
+		{"etsi_registration_status", `{"meeting_id":1}`, `"Registered":true`, false},
+		{"etsi_registration_signup", `{"meeting_id":1}`, `"registered":true`, false},
+		{"etsi_registration_cancel", `{"meeting_id":1}`, `"cancelled":true`, false},
+		{"etsi_meeting_permissions", `{"meeting_id":1}`, `"CanWrite":true`, false},
+		{"etsi_meeting_roles", `{"meeting_id":1}`, `"Name":"Delegate"`, false},
+		{"etsi_documents_url", `{"uid":"339450"}`, viewerURL, false},
+		{"etsi_documents_url", `{"uid":"STQ(26)082029"}`, viewerURL, false},
+		{"etsi_documents_download", `{"uid":"STQ(26)082029"}`, `"path":"STQ-26-082029.pdf","filename":"STQ-26-082029.pdf"`, true},
 	}
 	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
+		t.Run(tc.name+" "+tc.args, func(t *testing.T) {
+			if tc.chdir {
+				t.Chdir(t.TempDir())
+			}
 			d := newStubDeps(t)
 			tool := toolByName(t, d.registry(), tc.name)
 			out, err := tool.Handler(json.RawMessage(tc.args))
@@ -342,6 +390,10 @@ func TestHandlerErrorPaths(t *testing.T) {
 		{"tdoc_list unknown tc", "etsi_tdoc_list", `{"tc":"NOPE","meeting_id":1}`, "unknown TC"},
 		{"tdoc_get empty uid", "etsi_tdoc_get", `{"uid":""}`, "not found"},
 		{"tdoc_get null args", "etsi_tdoc_get", `null`, "not found"},
+		{"documents_url empty uid", "etsi_documents_url", `null`, "uid is required"},
+		{"documents_url unresolvable uid", "etsi_documents_url", `{"uid":"STQ(26)999999"}`, "not found"},
+		{"documents_download empty uid", "etsi_documents_download", `null`, "uid is required"},
+		{"documents_download unresolvable uid", "etsi_documents_download", `{"uid":"STQ(26)999999"}`, "not found"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -355,6 +407,66 @@ func TestHandlerErrorPaths(t *testing.T) {
 				t.Fatalf("expected error containing %q, got %q", tc.wantSubstr, err)
 			}
 		})
+	}
+}
+
+// TestTDocGetIncludesDownloadURL: etsi_tdoc_get output embeds the scraped
+// metadata plus a download_url derived from the resolved numeric ID.
+func TestTDocGetIncludesDownloadURL(t *testing.T) {
+	d := newStubDeps(t)
+	tool := toolByName(t, d.registry(), "etsi_tdoc_get")
+	out, err := tool.Handler(json.RawMessage(`{"uid":"STQ(26)082029"}`))
+	if err != nil {
+		t.Fatalf("handler: %v", err)
+	}
+	for _, want := range []string{
+		`"uid":"STQ(26)082029"`,
+		`"numeric_id":"339450"`,
+		`"download_url":"https://portal.etsi.org/ngppapp/ContributionCreation.aspx?primarykeys=339450"`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output %q missing %q", out, want)
+		}
+	}
+}
+
+// TestDocumentsDownloadExplicitOutput: an explicit output path is honoured
+// and the file content on disk matches the downloaded bytes.
+func TestDocumentsDownloadExplicitOutput(t *testing.T) {
+	d := newStubDeps(t)
+	outPath := filepath.Join(t.TempDir(), "custom-name.pdf")
+	tool := toolByName(t, d.registry(), "etsi_documents_download")
+	out, err := tool.Handler(json.RawMessage(fmt.Sprintf(`{"uid":"339450","output":%q}`, outPath)))
+	if err != nil {
+		t.Fatalf("handler: %v", err)
+	}
+	for _, want := range []string{
+		fmt.Sprintf(`"path":%q`, outPath),
+		`"filename":"STQ-26-082029.pdf"`,
+		`"bytes":24`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output %q missing %q", out, want)
+		}
+	}
+	data, err := os.ReadFile(outPath)
+	if err != nil {
+		t.Fatalf("reading downloaded file: %v", err)
+	}
+	if want := "%PDF-1.4 fake tdoc bytes"; string(data) != want {
+		t.Errorf("file content = %q, want %q", data, want)
+	}
+}
+
+// TestDocumentsDownloadWriteFailure: a non-writable output path surfaces as
+// a handler error mentioning the write.
+func TestDocumentsDownloadWriteFailure(t *testing.T) {
+	d := newStubDeps(t)
+	badPath := filepath.Join(t.TempDir(), "missing-dir", "x.pdf")
+	tool := toolByName(t, d.registry(), "etsi_documents_download")
+	_, err := tool.Handler(json.RawMessage(fmt.Sprintf(`{"uid":"339450","output":%q}`, badPath)))
+	if err == nil || !strings.Contains(err.Error(), "writing") {
+		t.Fatalf("expected write error, got %v", err)
 	}
 }
 
