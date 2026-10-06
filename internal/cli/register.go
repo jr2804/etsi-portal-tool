@@ -29,6 +29,7 @@ Uses the Meetings.svc REST API for registration operations:
   - person — show your person data
   - whoami — check session auth status
   - roles — list available meeting roles
+  - permissions — show your write permissions for a meeting
 `,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return cmd.Help()
@@ -320,6 +321,61 @@ Examples:
 	},
 }
 
+var meetingPermsCmd = &cobra.Command{
+	Use:   "permissions [meeting-id]",
+	Aliases: []string{"perms"},
+	Short: "Show your write permissions for a meeting",
+	Long: `Show the write permission flags the portal reports for the current
+user for a meeting (Meetings.svc/GetPermissions): CanWrite,
+CanSharepointWrite and SharepointWriteStatus per item. These flags gate
+tdoc create/edit/upload.
+
+Examples:
+
+  etsi-portal-tool register permissions 82821
+  etsi-portal-tool register permissions 82821 --json
+`,
+	Args: cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		meetingID, err := strconv.Atoi(args[0])
+		if err != nil {
+			return fmt.Errorf("meeting ID must be a number, got %q", args[0])
+		}
+
+		pc, err := newPortalClient()
+		if err != nil {
+			return fmt.Errorf("creating portal client: %w", err)
+		}
+		defer pc.Close()
+
+		if err := ensureSession(pc); err != nil {
+			return err
+		}
+
+		perms, err := pc.Meetings().GetPermissions(meetingID)
+		if err != nil {
+			return fmt.Errorf("getting permissions: %w", err)
+		}
+
+		if useJSON {
+			return printJSON(perms)
+		}
+
+		if len(perms) == 0 {
+			fmt.Println("No permission entries for this meeting.")
+			return nil
+		}
+		w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
+		fmt.Fprintf(w, "Item ID\tCan Write\tSharePoint Write\tSP Status\n")
+		fmt.Fprintf(w, "-------\t---------\t----------------\t---------\n")
+		for _, p := range perms {
+			fmt.Fprintf(w, "%d\t%t\t%t\t%s\n", p.ItemID, p.CanWrite, p.CanSharepointWrite, p.SharepointWriteStatus)
+		}
+		w.Flush()
+		return nil
+	},
+}
+
 func init() {
 	// register roles
 	meetingRolesCmd.Flags().BoolVarP(&useJSON, "json", "j", false, "Output JSON")
@@ -341,6 +397,10 @@ func init() {
 
 	// register whoami
 	meetingRegCmd.AddCommand(meetingWhoamiCmd)
+
+	// register permissions
+	meetingPermsCmd.Flags().BoolVarP(&useJSON, "json", "j", false, "Output JSON")
+	meetingRegCmd.AddCommand(meetingPermsCmd)
 
 	// Add as root command
 	RootCmd.AddCommand(meetingRegCmd)

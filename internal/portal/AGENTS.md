@@ -13,6 +13,7 @@ Meetings.svc REST API) and technical documents (via HTML scraping).
 | Portal client lifecycle (session management, login helpers) | `portal.Client` |
 | Meeting list/detail via Meetings.svc/GetMeetings | `portal.MeetingService` |
 | Meeting permissions/status via Meetings.svc/GetPermissions | `portal.MeetingService` |
+| TDoc create/edit/upload via ContributionCreation/Upload.aspx (permission-gated) | `portal.TDocService` |
 | Committee list (live from TB selector) + offline registry | `portal.committee.go` |
 | TDoc list via HTML scraping (tb.aspx) | `portal.DocumentService` |
 | TDoc download via TDocOutput/TDoc.aspx | `portal.DocumentService` |
@@ -55,6 +56,13 @@ Meetings.svc REST API) and technical documents (via HTML scraping).
   (typically PDF). Filename extracted from Content-Disposition header.
 - **Rate limits:** ETSI throttles API calls ~1-2 logins per 5-15 min per
   source IP. Session caching is essential. DO NOT re-login on every command.
+- **TDoc write-permission gate:** every TDoc mutation (`CreateTDoc`,
+  `EditTDocProperties`, `UploadFile`) first requires
+  `MeetingService.CanWrite(meetingID)` (≥1 `GetPermissions` item with
+  `CanWrite=true`; empty response = denied). Create knows the meeting;
+  edit/upload resolve it from the contribution's `hidFkMeeting` field and
+  fail closed when absent. The gate lives in the service layer so CLI, web
+  GUI, and MCP enforce it without duplication — do not bypass it in surfaces.
 - **Auth re-use:** New portal methods should NOT import or call auth package
   directly. Use `Client.doGet()`, `Client.doPostJSON()`, or
   `Client.doGetHTML()` which handle headers and auth automatically.

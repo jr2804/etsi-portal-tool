@@ -4,6 +4,8 @@ package portal
 import (
 	"fmt"
 	"io"
+	"strconv"
+	"strings"
 )
 
 // TDocService provides access to TDoc/contribution operations on the ETSI portal.
@@ -57,9 +59,54 @@ type TDocEditInput struct {
 	Status         string // New status value
 }
 
+// requireWritePermission fails unless the authenticated user holds write
+// permission for the meeting (Meetings.svc/GetPermissions). It gates all TDoc
+// mutations so every surface (CLI, web GUI, MCP) enforces the same check
+// without duplicating it.
+func (s *TDocService) requireWritePermission(meetingID int) error {
+	ok, err := s.client.Meetings().CanWrite(meetingID)
+	if err != nil {
+		return fmt.Errorf("checking write permission for meeting %d: %w", meetingID, err)
+	}
+	if !ok {
+		return fmt.Errorf("no write permission for meeting %d", meetingID)
+	}
+	return nil
+}
+
+// meetingIDForContribution resolves the meeting a contribution belongs to by
+// reading hidFkMeeting from its ContributionCreation form.
+func (s *TDocService) meetingIDForContribution(contributionID int) (int, error) {
+	form, err := s.client.Forms().FetchForm(fmt.Sprintf(
+		"https://portal.etsi.org/ngppapp/ContributionCreation.aspx?primarykeys=%d", contributionID))
+	if err != nil {
+		return 0, fmt.Errorf("fetching contribution %d: %w", contributionID, err)
+	}
+	return meetingIDFromForm(form, contributionID)
+}
+
+// meetingIDFromForm extracts the numeric meeting FK (hidFkMeeting) from a
+// ContributionCreation form. It fails closed when the field is missing or
+// non-numeric: an unknown meeting must not silently skip the permission gate.
+func meetingIDFromForm(f *ASPXForm, contributionID int) (int, error) {
+	v := strings.TrimSpace(f.GetRawField("hidFkMeeting"))
+	if v == "" {
+		return 0, fmt.Errorf("cannot determine meeting for contribution %d (no hidFkMeeting field)", contributionID)
+	}
+	id, err := strconv.Atoi(v)
+	if err != nil || id <= 0 {
+		return 0, fmt.Errorf("invalid hidFkMeeting %q for contribution %d", v, contributionID)
+	}
+	return id, nil
+}
+
 // CreateTDoc creates a new TDoc/contribution via the ASPX form.
 // Returns the contribution ID and TDoc UID (e.g. "STQ(26)082030").
 func (s *TDocService) CreateTDoc(input TDocCreateInput) (int, string, error) {
+	if err := s.requireWritePermission(input.MeetingID); err != nil {
+		return 0, "", err
+	}
+
 	// Fetch the creation form
 	createURL := fmt.Sprintf("https://portal.etsi.org/ngppapp/ContributionCreation.aspx?selected=%d&primarykeys=&MEETING_ID=%d&Tbid=%d",
 		input.Type, input.MeetingID, input.TBID)
@@ -253,6 +300,15 @@ func (s *TDocService) EditTDocProperties(input TDocEditInput) error {
 		return fmt.Errorf("fetching edit form for contribution %d: %w", input.ContributionID, err)
 	}
 
+	// Gate the mutation on write permission for the contribution's meeting.
+	meetingID, err := meetingIDFromForm(editForm, input.ContributionID)
+	if err != nil {
+		return err
+	}
+	if err := s.requireWritePermission(meetingID); err != nil {
+		return err
+	}
+
 	// Build the fields to update
 	fields := make(map[string]string)
 	for k, v := range editForm.RawFields {
@@ -300,6 +356,17 @@ func (s *TDocService) EditTDocProperties(input TDocEditInput) error {
 // UploadFile uploads a file to an existing TDoc/contribution.
 // Uses the existing form engine's UploadFile method.
 func (s *TDocService) UploadFile(contributionID int, filename string, fileContent io.Reader) error {
+	// Gate the mutation on write permission for the contribution's meeting.
+	// The upload form itself carries no meeting reference, so the meeting is
+	// resolved from the contribution's ContributionCreation form.
+	meetingID, err := s.meetingIDForContribution(contributionID)
+	if err != nil {
+		return err
+	}
+	if err := s.requireWritePermission(meetingID); err != nil {
+		return err
+	}
+
 	// Fetch the upload form
 	uploadURL := fmt.Sprintf("https://portal.etsi.org/ngppapp/ContributionUpload.aspx?TBID=275")
 	uploadForm, err := s.client.Forms().FetchForm(uploadURL)
