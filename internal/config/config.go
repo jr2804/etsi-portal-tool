@@ -62,6 +62,14 @@ const EnvProfile = "ETSI_PORTAL_TOOL_PROFILE"
 // SettingsFile is the optional per-profile settings file (JSON).
 const SettingsFile = "config.json"
 
+// EnvTDocSource supplies the TDoc source organisation when the caller's
+// flag is omitted.
+const EnvTDocSource = "ETSI_SOURCE"
+
+// EnvTDocContact supplies the TDoc main contact when the caller's flag is
+// omitted.
+const EnvTDocContact = "ETSI_CONTACT"
+
 // Settings holds non-secret per-profile defaults. Empty fields mean "not
 // configured" — callers must not invent a value.
 type Settings struct {
@@ -159,6 +167,45 @@ func SettingsPath(profile string) string {
 		return SettingsFile
 	}
 	return path
+}
+
+// ResolveTDocIdentity resolves the source organisation and main contact for a
+// new TDoc, in order: the explicit flag value, the environment variable
+// (EnvTDocSource / EnvTDocContact), then the profile's settings file.
+//
+// There is deliberately no built-in default — falling back to a hardcoded
+// organisation or person would attribute a contribution to whoever wrote the
+// binary. An unresolved value is an error.
+func ResolveTDocIdentity(profile, flagSource, flagContact string) (string, string, error) {
+	settings, err := Load(profile)
+	if err != nil {
+		return "", "", err
+	}
+
+	source := firstNonEmpty(flagSource, os.Getenv(EnvTDocSource), settings.Source)
+	contact := firstNonEmpty(flagContact, os.Getenv(EnvTDocContact), settings.Contact)
+
+	switch {
+	case source == "":
+		return "", "", fmt.Errorf(
+			"no source organisation: pass --source, set %s, or add \"source\" to %s",
+			EnvTDocSource, SettingsPath(profile))
+	case contact == "":
+		return "", "", fmt.Errorf(
+			"no main contact: pass --contact, set %s, or add \"contact\" to %s",
+			EnvTDocContact, SettingsPath(profile))
+	}
+	return source, contact, nil
+}
+
+// firstNonEmpty returns the first non-blank argument, or "".
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if s := strings.TrimSpace(v); s != "" {
+			return s
+		}
+	}
+	return ""
 }
 
 func resolveRoot() (string, error) {
