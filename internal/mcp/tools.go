@@ -91,7 +91,7 @@ func Tools(d Deps) []Tool {
 				if err := parseArgs(raw, &a); err != nil {
 					return "", err
 				}
-				tbids, err := portal.ResolveTCsWithChildren(a.TC, a.Recursive)
+				tbids, err := portal.ResolveTCs(a.TC)
 				if err != nil {
 					return "", err
 				}
