@@ -405,6 +405,30 @@ func Tools(d Deps) []Tool {
 			}),
 		},
 		{
+			Name:        "etsi_workitems",
+			Description: "List work items (ETSI Work Programme) for one committee: code, title, version, status, next status, rapporteur, sub-committee. Requires login.",
+			InputSchema: obj(map[string]any{
+				"tc": prop("string", true, "Committee: numeric TBID or short code (e.g. 275 or STQ). Exactly one committee."),
+			}),
+			Handler: withClient(true, func(raw json.RawMessage, pc *portal.Client) (string, error) {
+				var a struct {
+					TC string `json:"tc"`
+				}
+				if err := parseArgs(raw, &a); err != nil {
+					return "", err
+				}
+				tbid, err := portal.ResolveTC(a.TC)
+				if err != nil {
+					return "", err
+				}
+				items, err := pc.WorkItems().ListWorkItems(tbid)
+				if err != nil {
+					return "", err
+				}
+				return marshal(items)
+			}),
+		},
+		{
 			Name:        "etsi_tdoc_create",
 			Description: "Create a new TDoc/contribution. Mutating; requires login and write permission for the meeting. Source and contact have no built-in default: pass them as arguments or configure the ETSI_SOURCE/ETSI_CONTACT environment variables or the profile settings file.",
 			InputSchema: obj(map[string]any{

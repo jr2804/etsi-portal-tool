@@ -28,9 +28,14 @@ python = "latest"
 # CLI tools rg and tree-cli -> use `rg --files | tree-cli --fromfile` to get a nice tree view of the project files
 ripgrep = "latest"
 "github:peteretelej/tree" = { version = "latest", rename_exe = "tree-cli" }
+glab = "latest"
 
 [settings.npm]
 package_manager = "bun"
 
 [settings.pipx]
 uvx = true
+
+[env]
+# for glab CLI:
+GITLAB_HOST="forge.etsi.org"
