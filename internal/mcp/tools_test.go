@@ -54,12 +54,13 @@ func (sp *stubPortal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // and session-ensure invocations. ETSI_PORTAL_TOOL_HOME is sandboxed so
 // portal.NewClient never touches the real config dir.
 type stubDeps struct {
-	newClientCalls int
-	ensureCalls    int
-	ensureErr      error
-	newClientErr   error
-	portal         *stubPortal
-	deps           Deps
+	newClientCalls     int
+	ensureCalls        int
+	ensureErr          error
+	newClientErr       error
+	resolveIdentityErr error
+	portal             *stubPortal
+	deps               Deps
 }
 
 const meetingsSvc = "/webservices/Rest/Meetings.svc"
@@ -113,6 +114,10 @@ func newStubDeps(t *testing.T) *stubDeps {
 			w.Header().Set("Content-Type", "application/json")
 			fmt.Fprint(w, `{"d":[{"ItemID":1,"CanWrite":true,"CanSharepointWrite":false,"SharepointWriteStatus":"Active"}]}`)
 		},
+		"/ngppapp/ContributionUpload.aspx": func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/html")
+			fmt.Fprint(w, `<html><body><form action="ContributionUpload.aspx" method="post"></form></body></html>`)
+		},
 		meetingsSvc + "/GetRoles": func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			fmt.Fprint(w, `[{"Code":"D","Key":1,"Name":"Delegate","Selected":false},{"Code":"CH","Key":2,"Name":"Chair","Selected":false}]`)
@@ -136,7 +141,27 @@ func newStubDeps(t *testing.T) *stubDeps {
 		},
 		"/ngppapp/ContributionCreation.aspx": func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "text/html")
-			fmt.Fprint(w, `<a id="Tabs_TabGeneral_hlinkFile" href="https://docbox.etsi.org/docbox/tdoc-339450.pdf">file</a>`)
+			if r.Method == http.MethodPost {
+				// Result form: parsed by tdoc create/edit for the new IDs.
+				fmt.Fprint(w, `<html><body><form action="ContributionCreation.aspx" method="post">`+
+					`<input type="hidden" name="hidContributionId" value="339450"/>`+
+					`<input type="hidden" name="hidUID" value="STQ(26)082029"/>`+
+					`</form></body></html>`)
+				return
+			}
+			// GET serves both consumers: the docbox viewer link
+			// (etsi_documents_url/download) and the ASPX edit-view form
+			// (tdoc create/edit/show; hidFkMeeting drives the permission gate).
+			fmt.Fprint(w, `<html><body>`+
+				`<a id="Tabs_TabGeneral_hlinkFile" href="https://docbox.etsi.org/docbox/tdoc-339450.pdf">file</a>`+
+				`<form action="ContributionCreation.aspx" method="post">`+
+				`<input type="hidden" name="hidFkMeeting" value="1"/>`+
+				`<input type="hidden" name="hidContributionId" value="339450"/>`+
+				`<input type="hidden" name="hidUID" value="STQ(26)082029"/>`+
+				`<input type="hidden" name="hidTitle" value="Existing Title"/>`+
+				`<input type="hidden" name="hidSource" value="Acme"/>`+
+				`<input type="hidden" name="hidStatusValue" value="Noted"/>`+
+				`</form></body></html>`)
 		},
 		"/docbox/tdoc-339450.pdf": func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/pdf")
@@ -168,6 +193,18 @@ func newStubDeps(t *testing.T) *stubDeps {
 		EnsureSession: func(*portal.Client) error {
 			d.ensureCalls++
 			return d.ensureErr
+		},
+		ResolveIdentity: func(flagSource, flagContact string) (string, string, error) {
+			if d.resolveIdentityErr != nil {
+				return "", "", d.resolveIdentityErr
+			}
+			if flagSource == "" {
+				flagSource = "env-org"
+			}
+			if flagContact == "" {
+				flagContact = "env-person"
+			}
+			return flagSource, flagContact, nil
 		},
 	}
 	return d
@@ -208,6 +245,10 @@ var knownTools = []string{
 	"etsi_documents_url",
 	"etsi_documents_download",
 	"etsi_meeting_roles",
+	"etsi_tdoc_create",
+	"etsi_tdoc_edit",
+	"etsi_tdoc_upload",
+	"etsi_tdoc_show",
 	"etsi_workitems",
 }
 
@@ -332,6 +373,9 @@ func TestAuthToolsEnsureSessionThenSucceed(t *testing.T) {
 		{"etsi_documents_url", `{"uid":"339450"}`, viewerURL, false},
 		{"etsi_documents_url", `{"uid":"STQ(26)082029"}`, viewerURL, false},
 		{"etsi_documents_download", `{"uid":"STQ(26)082029"}`, `"path":"STQ-26-082029.pdf","filename":"STQ-26-082029.pdf"`, true},
+		{"etsi_tdoc_create", `{"meeting_id":1,"tbid":275,"type":7,"title":"My Draft"}`, `"contribution_id":339450`, false},
+		{"etsi_tdoc_edit", `{"contribution_id":339450,"title":"New"}`, `"updated":true`, false},
+		{"etsi_tdoc_show", `{"contribution_id":339450}`, `"uid":"STQ(26)082029"`, false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name+" "+tc.args, func(t *testing.T) {
@@ -404,6 +448,14 @@ func TestHandlerErrorPaths(t *testing.T) {
 		{"documents_url unresolvable uid", "etsi_documents_url", `{"uid":"STQ(26)999999"}`, "not found"},
 		{"documents_download empty uid", "etsi_documents_download", `null`, "uid is required"},
 		{"documents_download unresolvable uid", "etsi_documents_download", `{"uid":"STQ(26)999999"}`, "not found"},
+		{"tdoc_create null args", "etsi_tdoc_create", `null`, "meeting_id is required"},
+		{"tdoc_create missing title", "etsi_tdoc_create", `{"meeting_id":1,"tbid":275,"type":7}`, "title is required"},
+		{"tdoc_create type out of range", "etsi_tdoc_create", `{"meeting_id":1,"tbid":275,"type":11,"title":"T"}`, "type must be 1-10"},
+		{"tdoc_edit null args", "etsi_tdoc_edit", `null`, "contribution_id is required"},
+		{"tdoc_edit no fields", "etsi_tdoc_edit", `{"contribution_id":339450}`, "at least one field"},
+		{"tdoc_upload null args", "etsi_tdoc_upload", `null`, "contribution_id is required"},
+		{"tdoc_upload missing file", "etsi_tdoc_upload", `{"contribution_id":339450,"file_path":"no-such-dir/nope.docx"}`, "opening file"},
+		{"tdoc_show null args", "etsi_tdoc_show", `null`, "contribution_id is required"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -590,5 +642,156 @@ func TestToolErrorIsResultNotRPCError(t *testing.T) {
 	}
 	if _, has := r["error"]; has {
 		t.Fatal("tool failure must not surface as a JSON-RPC error")
+	}
+}
+
+// ---- tdoc management tools --------------------------------------------------
+
+// TestTDocCreateSendsResolvedIdentity: source/contact must flow through the
+// injected identity resolver (config.ResolveTDocIdentity in production) —
+// resolver defaults when omitted, explicit arguments win.
+func TestTDocCreateSendsResolvedIdentity(t *testing.T) {
+	const resultForm = `<html><body><form action="ContributionCreation.aspx" method="post">` +
+		`<input type="hidden" name="hidContributionId" value="339450"/>` +
+		`<input type="hidden" name="hidUID" value="STQ(26)082029"/>` +
+		`</form></body></html>`
+	const editForm = `<html><body><form action="ContributionCreation.aspx" method="post">` +
+		`<input type="hidden" name="hidFkMeeting" value="1"/>` +
+		`</form></body></html>`
+
+	for _, tc := range []struct {
+		name        string
+		args        string
+		wantSource  string
+		wantContact string
+	}{
+		{"resolver defaults when args omitted", `{"meeting_id":1,"tbid":275,"type":7,"title":"T"}`, "env-org", "env-person"},
+		{"explicit args win", `{"meeting_id":1,"tbid":275,"type":7,"title":"T","source":"flag-org","contact":"flag-person"}`, "flag-org", "flag-person"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d := newStubDeps(t)
+			var gotSource, gotContact string
+			d.portal.handlers["/ngppapp/ContributionCreation.aspx"] = func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "text/html")
+				if r.Method == http.MethodPost {
+					if err := r.ParseForm(); err != nil {
+						t.Errorf("ParseForm: %v", err)
+					}
+					gotSource = r.PostForm.Get("hidSource")
+					gotContact = r.PostForm.Get("hidddlMainContact")
+					fmt.Fprint(w, resultForm)
+					return
+				}
+				fmt.Fprint(w, editForm)
+			}
+			tool := toolByName(t, d.registry(), "etsi_tdoc_create")
+			out, err := tool.Handler(json.RawMessage(tc.args))
+			if err != nil {
+				t.Fatalf("handler: %v", err)
+			}
+			if !strings.Contains(out, `"contribution_id":339450`) {
+				t.Errorf("output %q lacks contribution_id", out)
+			}
+			if gotSource != tc.wantSource {
+				t.Errorf("submitted hidSource = %q, want %q", gotSource, tc.wantSource)
+			}
+			if gotContact != tc.wantContact {
+				t.Errorf("submitted hidddlMainContact = %q, want %q", gotContact, tc.wantContact)
+			}
+		})
+	}
+}
+
+// TestTDocCreateIdentityErrorPropagates: an unresolved identity is a handler
+// error with the resolver's message (same wording as the CLI), and no form
+// POST is attempted.
+func TestTDocCreateIdentityErrorPropagates(t *testing.T) {
+	d := newStubDeps(t)
+	d.resolveIdentityErr = fmt.Errorf(`no source organisation: pass --source, set ETSI_SOURCE, or add "source" to config.json`)
+	posts := 0
+	d.portal.handlers["/ngppapp/ContributionCreation.aspx"] = func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			posts++
+		}
+	}
+	tool := toolByName(t, d.registry(), "etsi_tdoc_create")
+	_, err := tool.Handler(json.RawMessage(`{"meeting_id":1,"tbid":275,"type":7,"title":"T"}`))
+	if err == nil || !strings.Contains(err.Error(), "no source organisation") {
+		t.Fatalf("expected identity error, got %v", err)
+	}
+	if posts != 0 {
+		t.Errorf("form POSTs = %d, want 0 (no mutation without an identity)", posts)
+	}
+}
+
+// TestTDocUploadSendsFileAsMultipart: upload streams the local file as the
+// RadUploadContribution multipart part with the path's base name.
+func TestTDocUploadSendsFileAsMultipart(t *testing.T) {
+	d := newStubDeps(t)
+	dir := t.TempDir()
+	path := filepath.Join(dir, "sub", "report.docx")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("hello"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	var gotFilename, gotContribID string
+	d.portal.handlers["/ngppapp/ContributionUpload.aspx"] = func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		if r.Method == http.MethodPost {
+			if err := r.ParseMultipartForm(1 << 20); err != nil {
+				t.Errorf("ParseMultipartForm: %v", err)
+			} else {
+				gotContribID = r.PostForm.Get("hidContributionId")
+				if fh, ok := r.MultipartForm.File["RadUploadContribution"]; ok && len(fh) > 0 {
+					gotFilename = fh[0].Filename
+				}
+			}
+		}
+		fmt.Fprint(w, `<html><body><form action="ContributionUpload.aspx" method="post"></form></body></html>`)
+	}
+
+	tool := toolByName(t, d.registry(), "etsi_tdoc_upload")
+	out, err := tool.Handler(json.RawMessage(fmt.Sprintf(`{"contribution_id":339450,"file_path":%q}`, path)))
+	if err != nil {
+		t.Fatalf("handler: %v", err)
+	}
+	if !strings.Contains(out, `"uploaded":true`) || !strings.Contains(out, `"filename":"report.docx"`) {
+		t.Errorf("output = %q, want uploaded:true and filename report.docx", out)
+	}
+	if gotFilename != "report.docx" {
+		t.Errorf("multipart filename = %q, want report.docx", gotFilename)
+	}
+	if gotContribID != "339450" {
+		t.Errorf("multipart hidContributionId = %q, want 339450", gotContribID)
+	}
+	if d.ensureCalls != 1 {
+		t.Errorf("EnsureSession calls = %d, want 1", d.ensureCalls)
+	}
+}
+
+// TestTDocShowCuratedSubsetOnly: show returns the curated snake_case subset
+// (portal.TDocMetadataFields), not raw ASP.NET field names or "0" placeholders.
+func TestTDocShowCuratedSubsetOnly(t *testing.T) {
+	d := newStubDeps(t)
+	tool := toolByName(t, d.registry(), "etsi_tdoc_show")
+	out, err := tool.Handler(json.RawMessage(`{"contribution_id":339450}`))
+	if err != nil {
+		t.Fatalf("handler: %v", err)
+	}
+	meta := mustJSON(t, out)
+	var keys []string
+	for k := range meta {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	want := []string{"contribution_id", "source", "status", "title", "uid"}
+	if !reflect.DeepEqual(keys, want) {
+		t.Errorf("keys = %v, want %v", keys, want)
+	}
+	if meta["uid"] != "STQ(26)082029" || meta["title"] != "Existing Title" {
+		t.Errorf("meta = %v", meta)
 	}
 }

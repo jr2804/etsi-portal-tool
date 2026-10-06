@@ -26,6 +26,19 @@ type Deps struct {
 	// EnsureSession verifies the session and logs in via SecretSpec/vault
 	// if needed.
 	EnsureSession func(*portal.Client) error
+	// ResolveIdentity resolves the TDoc source organisation and main contact
+	// (flag → environment → settings). Injected from the CLI layer, which owns
+	// the active profile; backed by config.ResolveTDocIdentity.
+	ResolveIdentity func(flagSource, flagContact string) (string, string, error)
+}
+
+// resolveIdentity applies the injected identity resolver, failing loudly
+// when the wiring omitted it (a panic would kill the stdio server).
+func (d Deps) resolveIdentity(flagSource, flagContact string) (string, string, error) {
+	if d.ResolveIdentity == nil {
+		return "", "", fmt.Errorf("identity resolver not wired")
+	}
+	return d.ResolveIdentity(flagSource, flagContact)
 }
 
 // Tool is a single MCP tool.
@@ -413,6 +426,168 @@ func Tools(d Deps) []Tool {
 					return "", err
 				}
 				return marshal(items)
+			}),
+		},
+		{
+			Name:        "etsi_tdoc_create",
+			Description: "Create a new TDoc/contribution. Mutating; requires login and write permission for the meeting. Source and contact have no built-in default: pass them as arguments or configure the ETSI_SOURCE/ETSI_CONTACT environment variables or the profile settings file.",
+			InputSchema: obj(map[string]any{
+				"meeting_id":       prop("integer", true, "Numeric meeting ID."),
+				"tbid":             prop("integer", true, "Technical committee TBID (e.g. 275 for STQ)."),
+				"type":             prop("integer", true, "Contribution type 1-10: 1=meeting agenda, 2=meeting report, 4=change request, 5=LS in, 6=LS out, 7=new draft, 8=new work item, 9=other, 10=board contribution."),
+				"title":            strReq("Document title."),
+				"source":           prop("string", false, "Source organisation (default: ETSI_SOURCE env or profile settings)."),
+				"contact":          prop("string", false, "Main contact (default: ETSI_CONTACT env or profile settings)."),
+				"abstract":         prop("string", false, "Abstract/description."),
+				"long_name":        prop("string", false, "Long file name (auto-generated if empty)."),
+				"source_type":      prop("string", false, "Source type."),
+				"contribution_for": prop("string", false, "Contribution for: rbForDecision, rbForDiscussion (default) or rbForInformation."),
+			}),
+			Handler: withClient(true, func(raw json.RawMessage, pc *portal.Client) (string, error) {
+				var a struct {
+					MeetingID       int    `json:"meeting_id"`
+					TBID            int    `json:"tbid"`
+					Type            int    `json:"type"`
+					Title           string `json:"title"`
+					Source          string `json:"source"`
+					Contact         string `json:"contact"`
+					Abstract        string `json:"abstract"`
+					LongName        string `json:"long_name"`
+					SourceType      string `json:"source_type"`
+					ContributionFor string `json:"contribution_for"`
+				}
+				if err := parseArgs(raw, &a); err != nil {
+					return "", err
+				}
+				if a.MeetingID == 0 {
+					return "", fmt.Errorf("meeting_id is required")
+				}
+				if a.TBID == 0 {
+					return "", fmt.Errorf("tbid is required")
+				}
+				if a.Title == "" {
+					return "", fmt.Errorf("title is required")
+				}
+				if a.Type < 1 || a.Type > 10 {
+					return "", fmt.Errorf("type must be 1-10, got %d", a.Type)
+				}
+				source, contact, err := d.resolveIdentity(a.Source, a.Contact)
+				if err != nil {
+					return "", err
+				}
+				contributionFor := a.ContributionFor
+				if contributionFor == "" {
+					contributionFor = "rbForDiscussion"
+				}
+				contribID, uid, err := pc.TDocs().CreateTDoc(portal.TDocCreateInput{
+					MeetingID:       a.MeetingID,
+					TBID:            a.TBID,
+					Type:            portal.ContributionType(a.Type),
+					Title:           a.Title,
+					LongName:        a.LongName,
+					Source:          source,
+					SourceType:      a.SourceType,
+					MainContact:     contact,
+					ContributionFor: contributionFor,
+					Abstract:        a.Abstract,
+				})
+				if err != nil {
+					return "", err
+				}
+				return fmt.Sprintf(`{"contribution_id":%d,"uid":%q}`, contribID, uid), nil
+			}),
+		},
+		{
+			Name:        "etsi_tdoc_edit",
+			Description: "Edit the metadata of an existing TDoc/contribution. Only provided fields change; omitted fields stay as-is. Mutating; requires login and write permission for the contribution's meeting.",
+			InputSchema: obj(map[string]any{
+				"contribution_id": prop("integer", true, "Numeric contribution ID."),
+				"title":           prop("string", false, "New title."),
+				"abstract":        prop("string", false, "New abstract."),
+				"long_name":       prop("string", false, "New long name."),
+				"source":          prop("string", false, "New source organisation."),
+				"status":          prop("string", false, "New status value (e.g. Noted)."),
+			}),
+			Handler: withClient(true, func(raw json.RawMessage, pc *portal.Client) (string, error) {
+				var a struct {
+					ContributionID int    `json:"contribution_id"`
+					Title          string `json:"title"`
+					Abstract       string `json:"abstract"`
+					LongName       string `json:"long_name"`
+					Source         string `json:"source"`
+					Status         string `json:"status"`
+				}
+				if err := parseArgs(raw, &a); err != nil {
+					return "", err
+				}
+				if a.ContributionID == 0 {
+					return "", fmt.Errorf("contribution_id is required")
+				}
+				if a.Title == "" && a.Abstract == "" && a.LongName == "" && a.Source == "" && a.Status == "" {
+					return "", fmt.Errorf("at least one field to edit is required (title, abstract, long_name, source, status)")
+				}
+				if err := pc.TDocs().EditTDocProperties(portal.TDocEditInput{
+					ContributionID: a.ContributionID,
+					Title:          a.Title,
+					Abstract:       a.Abstract,
+					LongName:       a.LongName,
+					Source:         a.Source,
+					Status:         a.Status,
+				}); err != nil {
+					return "", err
+				}
+				return fmt.Sprintf(`{"updated":true,"contribution_id":%d}`, a.ContributionID), nil
+			}),
+		},
+		{
+			Name:        "etsi_tdoc_upload",
+			Description: "Upload a file to an existing TDoc/contribution. Mutating; requires login and write permission for the contribution's meeting. file_path is a path on the machine running this tool; the stored filename is its base name.",
+			InputSchema: obj(map[string]any{
+				"contribution_id": prop("integer", true, "Numeric contribution ID."),
+				"file_path":       strReq("Server-side path to the file to upload."),
+			}),
+			Handler: withClient(true, func(raw json.RawMessage, pc *portal.Client) (string, error) {
+				var a struct {
+					ContributionID int    `json:"contribution_id"`
+					FilePath       string `json:"file_path"`
+				}
+				if err := parseArgs(raw, &a); err != nil {
+					return "", err
+				}
+				if a.ContributionID == 0 {
+					return "", fmt.Errorf("contribution_id is required")
+				}
+				if a.FilePath == "" {
+					return "", fmt.Errorf("file_path is required")
+				}
+				filename, err := pc.TDocs().UploadFilePath(a.ContributionID, a.FilePath)
+				if err != nil {
+					return "", err
+				}
+				return fmt.Sprintf(`{"uploaded":true,"contribution_id":%d,"filename":%q}`, a.ContributionID, filename), nil
+			}),
+		},
+		{
+			Name:        "etsi_tdoc_show",
+			Description: "Show an existing TDoc/contribution's metadata (curated subset: contribution ID, UID, title, source, status, meeting, main contact, ...). Requires login.",
+			InputSchema: obj(map[string]any{
+				"contribution_id": prop("integer", true, "Numeric contribution ID."),
+			}),
+			Handler: withClient(true, func(raw json.RawMessage, pc *portal.Client) (string, error) {
+				var a struct {
+					ContributionID int `json:"contribution_id"`
+				}
+				if err := parseArgs(raw, &a); err != nil {
+					return "", err
+				}
+				if a.ContributionID == 0 {
+					return "", fmt.Errorf("contribution_id is required")
+				}
+				meta, err := pc.TDocs().GetTDocMetadata(a.ContributionID)
+				if err != nil {
+					return "", err
+				}
+				return marshal(meta)
 			}),
 		},
 	}
