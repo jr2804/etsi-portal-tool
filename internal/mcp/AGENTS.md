@@ -37,6 +37,10 @@ dependencies — deliberately hand-rolled per the repo's low-dep policy.
 ## When Touching This
 
 - New tool: add to `Tools()` in `tools.go` with an `obj(...)` schema; follow
-  the `parseArgs(raw, &a)` + `marshal(v)` pattern. Add a server test.
+  the `parseArgs(raw, &a)` + `marshal(v)` pattern. Add a server test — use
+  the `stubDeps` harness in `tools_test.go` (path-routed stub portal with
+  canned endpoints, client/session counters) and register the tool in
+  `knownTools` + the auth-gating tables.
 - Tool schemas: required fields are hoisted into the schema-level `required`
   array by `obj()`; never leave a `required` key inside a property.
+  `TestToolRegistryShape` enforces this generically for every tool.

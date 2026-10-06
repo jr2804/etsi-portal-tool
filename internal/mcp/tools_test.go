@@ -2,10 +2,13 @@ package mcp
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"reflect"
+	"sort"
+	"strings"
 	"testing"
 
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/config"
@@ -30,6 +33,101 @@ func (rt *rewriteTransport) RoundTrip(req *http.Request) (*http.Response, error)
 	return resp, err
 }
 
+// stubPortal routes by URL path only, so tests can override individual portal
+// endpoints without ServeMux's duplicate-path panics.
+type stubPortal struct {
+	handlers map[string]http.HandlerFunc
+}
+
+func (sp *stubPortal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	h, ok := sp.handlers[r.URL.Path]
+	if !ok {
+		http.Error(w, fmt.Sprintf("no stub for path %s", r.URL.Path), http.StatusNotFound)
+		return
+	}
+	h(w, r)
+}
+
+// stubDeps wires Deps at a stubPortal server and counts client construction
+// and session-ensure invocations. ETSI_PORTAL_TOOL_HOME is sandboxed so
+// portal.NewClient never touches the real config dir.
+type stubDeps struct {
+	newClientCalls int
+	ensureCalls    int
+	ensureErr      error
+	newClientErr   error
+	portal         *stubPortal
+	deps           Deps
+}
+
+const meetingsSvc = "/webservices/Rest/Meetings.svc"
+
+// newStubDeps builds Deps whose portal client is redirected to a stub server.
+// The stub serves canned success responses for every JSON endpoint the tools
+// use; HTML endpoints (tdoc list/resolve) are left unregistered so those
+// handlers exercise their 404 error paths. Individual tests may override
+// d.portal.handlers entries before invoking tools.
+func newStubDeps(t *testing.T) *stubDeps {
+	t.Helper()
+	t.Setenv(config.EnvHome, t.TempDir())
+
+	d := &stubDeps{portal: &stubPortal{handlers: map[string]http.HandlerFunc{
+		meetingsSvc + "/GetMeetings": func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			fmt.Fprint(w, `[]`)
+		},
+		meetingsSvc + "/GetPersonData": func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			fmt.Fprint(w, `{"PersonID":7,"Email":"j@example.org","Firstname":"Jan","Lastname":"Doe","OrgaName":"Example","OrgaId":42,"Username":"jdoe"}`)
+		},
+		meetingsSvc + "/GetRegistration": func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			fmt.Fprint(w, `{"Meeting":{"Id":1,"Title":"STQ Plenary","TB":"STQ","TBId":275,"Registered":true}}`)
+		},
+		meetingsSvc + "/Register": func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			fmt.Fprint(w, `[{"MeetingId":1,"Registered":true}]`)
+		},
+		meetingsSvc + "/Deregister": func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			fmt.Fprint(w, `[]`)
+		},
+		meetingsSvc + "/IsLoggedIn": func(w http.ResponseWriter, r *http.Request) {
+			fmt.Fprint(w, `true`)
+		},
+	}}}
+
+	srv := httptest.NewServer(d.portal)
+	t.Cleanup(srv.Close)
+	srvURL, err := url.Parse(srv.URL)
+	if err != nil {
+		t.Fatalf("parsing test server URL: %v", err)
+	}
+
+	d.deps = Deps{
+		NewClient: func() (*portal.Client, error) {
+			d.newClientCalls++
+			if d.newClientErr != nil {
+				return nil, d.newClientErr
+			}
+			pc, err := portal.NewClient("mcp-test")
+			if err != nil {
+				return nil, err
+			}
+			pc.AuthClient().HTTP.Transport = &rewriteTransport{target: srvURL, parent: http.DefaultTransport}
+			return pc, nil
+		},
+		EnsureSession: func(*portal.Client) error {
+			d.ensureCalls++
+			return d.ensureErr
+		},
+	}
+	return d
+}
+
+// registry builds the full tool registry against the stub deps.
+func (d *stubDeps) registry() []Tool { return Tools(d.deps) }
+
 // toolByName finds a tool in the registry by name.
 func toolByName(t *testing.T, tools []Tool, name string) Tool {
 	t.Helper()
@@ -42,58 +140,244 @@ func toolByName(t *testing.T, tools []Tool, name string) Tool {
 	return Tool{}
 }
 
-// getMeetingsCapture records what the portal received for GetMeetings.
-type getMeetingsCapture struct {
-	Tbs             []int
-	IncludeChildTbs bool
+// ---- registry shape ---------------------------------------------------------
+
+// knownTools lists the tools that must exist. Deliberately an existence check,
+// not an exhaustive one: new tools may be added to the registry without
+// breaking this suite (their behavior gets its own tests).
+var knownTools = []string{
+	"etsi_committees",
+	"etsi_meetings_list",
+	"etsi_meeting_get",
+	"etsi_tdoc_list",
+	"etsi_tdoc_get",
+	"etsi_auth_status",
+	"etsi_whoami",
+	"etsi_registration_status",
+	"etsi_registration_signup",
+	"etsi_registration_cancel",
 }
 
-// newMeetingsTestDeps builds Deps whose portal client is redirected to a test
-// server capturing the GetMeetings request body. ETSI_PORTAL_TOOL_HOME is
-// sandboxed so portal.NewClient never touches the real config dir.
-func newMeetingsTestDeps(t *testing.T, cap *getMeetingsCapture) Deps {
-	t.Helper()
-	t.Setenv(config.EnvHome, t.TempDir())
-
-	mux := http.NewServeMux()
-	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetMeetings", func(w http.ResponseWriter, r *http.Request) {
-		var req struct {
-			Input struct {
-				Tbs             []int `json:"Tbs"`
-				IncludeChildTbs bool  `json:"IncludeChildTbs"`
-			} `json:"getMeetingsInput"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			t.Errorf("decoding getMeetingsInput: %v", err)
-			http.Error(w, "bad request", http.StatusBadRequest)
-			return
-		}
-		cap.Tbs = req.Input.Tbs
-		cap.IncludeChildTbs = req.Input.IncludeChildTbs
-		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`[]`))
-	})
-	srv := httptest.NewServer(mux)
-	t.Cleanup(srv.Close)
-
-	srvURL, err := url.Parse(srv.URL)
-	if err != nil {
-		t.Fatalf("parsing test server URL: %v", err)
+func TestKnownToolsPresent(t *testing.T) {
+	tools := newStubDeps(t).registry()
+	for _, name := range knownTools {
+		toolByName(t, tools, name)
 	}
+}
 
-	return Deps{
-		NewClient: func() (*portal.Client, error) {
-			pc, err := portal.NewClient("mcp-test")
-			if err != nil {
-				return nil, err
+// TestToolRegistryShape validates every registered tool: non-empty name,
+// description and handler, and a well-formed object schema — required
+// properties hoisted into the schema-level sorted "required" array (never a
+// "required" key inside a property), every required name backed by a declared
+// property, and every property carrying a type.
+func TestToolRegistryShape(t *testing.T) {
+	for _, tl := range newStubDeps(t).registry() {
+		if tl.Name == "" {
+			t.Error("tool with empty name")
+			continue
+		}
+		if tl.Description == "" {
+			t.Errorf("tool %s: empty description", tl.Name)
+		}
+		if tl.Handler == nil {
+			t.Errorf("tool %s: nil handler", tl.Name)
+			continue
+		}
+		if got := tl.InputSchema["type"]; got != "object" {
+			t.Errorf("tool %s: schema type = %v, want object", tl.Name, got)
+		}
+		props, ok := tl.InputSchema["properties"].(map[string]any)
+		if !ok {
+			t.Errorf("tool %s: schema properties missing or not an object", tl.Name)
+			continue
+		}
+		for propName, p := range props {
+			pm, ok := p.(map[string]any)
+			if !ok {
+				t.Errorf("tool %s: property %s is not an object", tl.Name, propName)
+				continue
 			}
-			// Redirect portal traffic to the test server.
-			pc.AuthClient().HTTP.Transport = &rewriteTransport{target: srvURL, parent: http.DefaultTransport}
-			return pc, nil
-		},
-		EnsureSession: func(*portal.Client) error { return nil },
+			if _, has := pm["required"]; has {
+				t.Errorf("tool %s: property %s keeps a nested required key; obj() must hoist it", tl.Name, propName)
+			}
+			if _, has := pm["type"]; !has {
+				t.Errorf("tool %s: property %s has no type", tl.Name, propName)
+			}
+		}
+		if reqAny, has := tl.InputSchema["required"]; has {
+			req, ok := reqAny.([]string)
+			if !ok {
+				t.Errorf("tool %s: schema required is %T, want []string", tl.Name, reqAny)
+				continue
+			}
+			if !sort.StringsAreSorted(req) {
+				t.Errorf("tool %s: schema required %v is not sorted", tl.Name, req)
+			}
+			for _, name := range req {
+				if _, ok := props[name]; !ok {
+					t.Errorf("tool %s: required entry %q has no property", tl.Name, name)
+				}
+			}
+		}
 	}
 }
+
+// ---- auth gating ------------------------------------------------------------
+
+// TestPublicToolsDoNotEnsureSession: portal endpoints that need no login must
+// pass auth=false to withClient — EnsureSession must never run. etsi_committees
+// is fully offline and must not construct a client at all.
+func TestPublicToolsDoNotEnsureSession(t *testing.T) {
+	tests := []struct {
+		name      string
+		args      string
+		wantError bool // committees/list/get succeed; tdoc stubs return 404
+	}{
+		{"etsi_committees", `{}`, false},
+		{"etsi_meetings_list", `{"tc":"STQ"}`, false},
+		{"etsi_meeting_get", `{"tc":"STQ","meeting_id":82821}`, true}, // GetMeetings stub returns [] → not found
+		{"etsi_tdoc_list", `{"tc":"STQ","meeting_id":1}`, true},       // tb.aspx unstubbed → 404
+		{"etsi_tdoc_get", `{"uid":"S4-260123"}`, true},                // ContributionPortlet.aspx unstubbed → 404
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			d := newStubDeps(t)
+			tool := toolByName(t, d.registry(), tc.name)
+			_, err := tool.Handler(json.RawMessage(tc.args))
+			if gotErr := err != nil; gotErr != tc.wantError {
+				t.Fatalf("handler error = %v, want error: %v", err, tc.wantError)
+			}
+			if d.ensureCalls != 0 {
+				t.Errorf("EnsureSession ran %d time(s) for public tool; want 0", d.ensureCalls)
+			}
+			if tc.name == "etsi_committees" && d.newClientCalls != 0 {
+				t.Errorf("etsi_committees built %d portal client(s); want 0 (offline registry)", d.newClientCalls)
+			}
+		})
+	}
+}
+
+// TestAuthToolsEnsureSessionThenSucceed: login-required tools must invoke
+// EnsureSession exactly once per call (before the portal call) and return
+// their documented JSON results against the stub portal.
+func TestAuthToolsEnsureSessionThenSucceed(t *testing.T) {
+	tests := []struct {
+		name       string
+		args       string
+		wantSubstr string
+	}{
+		{"etsi_auth_status", `{}`, `"logged_in":true`},
+		{"etsi_whoami", `null`, `"PersonID":7`},
+		{"etsi_registration_status", `{"meeting_id":1}`, `"Registered":true`},
+		{"etsi_registration_signup", `{"meeting_id":1}`, `"registered":true`},
+		{"etsi_registration_cancel", `{"meeting_id":1}`, `"cancelled":true`},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			d := newStubDeps(t)
+			tool := toolByName(t, d.registry(), tc.name)
+			out, err := tool.Handler(json.RawMessage(tc.args))
+			if err != nil {
+				t.Fatalf("handler: %v", err)
+			}
+			if !strings.Contains(out, tc.wantSubstr) {
+				t.Errorf("output %q does not contain %q", out, tc.wantSubstr)
+			}
+			if d.ensureCalls != 1 {
+				t.Errorf("EnsureSession calls = %d, want 1", d.ensureCalls)
+			}
+			if d.newClientCalls != 1 {
+				t.Errorf("NewClient calls = %d, want 1", d.newClientCalls)
+			}
+		})
+	}
+}
+
+// TestEnsureSessionFailureBlocksTool: when EnsureSession fails on an auth
+// tool, the handler must fail before any portal call is made.
+func TestEnsureSessionFailureBlocksTool(t *testing.T) {
+	d := newStubDeps(t)
+	d.ensureErr = fmt.Errorf("no credentials")
+	tool := toolByName(t, d.registry(), "etsi_whoami")
+	_, err := tool.Handler(json.RawMessage(`{}`))
+	if err == nil || !strings.Contains(err.Error(), "session") {
+		t.Fatalf("expected session error, got %v", err)
+	}
+}
+
+// TestNewClientFailureIsToolError: client construction failures surface as
+// handler errors mentioning the construction step.
+func TestNewClientFailureIsToolError(t *testing.T) {
+	d := newStubDeps(t)
+	d.newClientErr = fmt.Errorf("boom")
+	tool := toolByName(t, d.registry(), "etsi_meetings_list")
+	_, err := tool.Handler(json.RawMessage(`{"tc":"STQ"}`))
+	if err == nil || !strings.Contains(err.Error(), "creating portal client") {
+		t.Fatalf("expected client-construction error, got %v", err)
+	}
+}
+
+// ---- handler error paths ----------------------------------------------------
+
+// TestHandlerErrorPaths exercises argument and portal failure paths through
+// the real handlers. wantSubstr "" asserts only that the handler fails.
+func TestHandlerErrorPaths(t *testing.T) {
+	tests := []struct {
+		name       string
+		tool       string
+		args       string
+		wantSubstr string
+	}{
+		{"meetings_list malformed JSON", "etsi_meetings_list", `{"tc":`, "invalid arguments"},
+		{"meetings_list wrong type", "etsi_meetings_list", `{"tc":123}`, "invalid arguments"},
+		{"meetings_list null args (no tc)", "etsi_meetings_list", `null`, "empty TC specifier"},
+		{"meetings_list unknown tc", "etsi_meetings_list", `{"tc":"NOPE"}`, "unknown TC"},
+		{"meeting_get unknown tc", "etsi_meeting_get", `{"tc":"NOPE","meeting_id":1}`, "unknown TC"},
+		{"tdoc_list unknown tc", "etsi_tdoc_list", `{"tc":"NOPE","meeting_id":1}`, "unknown TC"},
+		{"tdoc_get empty uid", "etsi_tdoc_get", `{"uid":""}`, "not found"},
+		{"tdoc_get null args", "etsi_tdoc_get", `null`, "not found"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			d := newStubDeps(t)
+			tool := toolByName(t, d.registry(), tc.tool)
+			_, err := tool.Handler(json.RawMessage(tc.args))
+			if err == nil {
+				t.Fatalf("expected error containing %q, got nil", tc.wantSubstr)
+			}
+			if tc.wantSubstr != "" && !strings.Contains(err.Error(), tc.wantSubstr) {
+				t.Fatalf("expected error containing %q, got %q", tc.wantSubstr, err)
+			}
+		})
+	}
+}
+
+// TestMeetingGetNotFound: GetMeetings succeeding with no matching meeting is
+// a handler error, not a silent success.
+func TestMeetingGetNotFound(t *testing.T) {
+	d := newStubDeps(t)
+	tool := toolByName(t, d.registry(), "etsi_meeting_get")
+	_, err := tool.Handler(json.RawMessage(`{"tc":"STQ","meeting_id":82821}`))
+	if err == nil || !strings.Contains(err.Error(), "not found") {
+		t.Fatalf("expected not-found error, got %v", err)
+	}
+}
+
+// TestPortalHTTPFailureIsToolError: a failing portal endpoint surfaces as a
+// handler error for a public tool.
+func TestPortalHTTPFailureIsToolError(t *testing.T) {
+	d := newStubDeps(t)
+	d.portal.handlers[meetingsSvc+"/GetMeetings"] = func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "portal down", http.StatusInternalServerError)
+	}
+	tool := toolByName(t, d.registry(), "etsi_meetings_list")
+	_, err := tool.Handler(json.RawMessage(`{"tc":"STQ"}`))
+	if err == nil || !strings.Contains(err.Error(), "HTTP 500") {
+		t.Fatalf("expected HTTP 500 error, got %v", err)
+	}
+}
+
+// ---- etsi-cxy regression ----------------------------------------------------
 
 // TestMeetingsListSendsTopLevelTbids regression-tests etsi-cxy: the handler
 // must resolve tc to top-level TBIDs only and let the server expand
@@ -122,8 +406,27 @@ func TestMeetingsListSendsTopLevelTbids(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			var cap getMeetingsCapture
-			tool := toolByName(t, Tools(newMeetingsTestDeps(t, &cap)), "etsi_meetings_list")
+			d := newStubDeps(t)
+			var capTbs []int
+			var capChildren bool
+			d.portal.handlers[meetingsSvc+"/GetMeetings"] = func(w http.ResponseWriter, r *http.Request) {
+				var req struct {
+					Input struct {
+						Tbs             []int `json:"Tbs"`
+						IncludeChildTbs bool  `json:"IncludeChildTbs"`
+					} `json:"getMeetingsInput"`
+				}
+				if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+					t.Errorf("decoding getMeetingsInput: %v", err)
+					http.Error(w, "bad request", http.StatusBadRequest)
+					return
+				}
+				capTbs = req.Input.Tbs
+				capChildren = req.Input.IncludeChildTbs
+				w.Header().Set("Content-Type", "application/json")
+				fmt.Fprint(w, `[]`)
+			}
+			tool := toolByName(t, d.registry(), "etsi_meetings_list")
 
 			out, err := tool.Handler(json.RawMessage(tc.args))
 			if err != nil {
@@ -132,12 +435,32 @@ func TestMeetingsListSendsTopLevelTbids(t *testing.T) {
 			if out != "null" {
 				t.Fatalf("handler output = %q, want %q (nil slice for zero meetings)", out, "null")
 			}
-			if !reflect.DeepEqual(cap.Tbs, tc.wantTbs) {
-				t.Errorf("request Tbs = %v, want %v (client-side pre-expansion must not happen)", cap.Tbs, tc.wantTbs)
+			if !reflect.DeepEqual(capTbs, tc.wantTbs) {
+				t.Errorf("request Tbs = %v, want %v (client-side pre-expansion must not happen)", capTbs, tc.wantTbs)
 			}
-			if cap.IncludeChildTbs != tc.wantChildren {
-				t.Errorf("request IncludeChildTbs = %v, want %v", cap.IncludeChildTbs, tc.wantChildren)
+			if capChildren != tc.wantChildren {
+				t.Errorf("request IncludeChildTbs = %v, want %v", capChildren, tc.wantChildren)
 			}
 		})
+	}
+}
+
+// ---- tool errors over the wire ----------------------------------------------
+
+// TestToolErrorIsResultNotRPCError: over tools/call, a failing handler must
+// produce an isError result, not a JSON-RPC error (per internal/mcp contract).
+func TestToolErrorIsResultNotRPCError(t *testing.T) {
+	d := newStubDeps(t)
+	resps := runRPC(t, d.registry(),
+		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}`,
+		`{"jsonrpc":"2.0","method":"notifications/initialized"}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"etsi_meetings_list","arguments":{"tc":"NOPE"}}}`)
+	r := mustJSON(t, resps[1])
+	res := r["result"].(map[string]interface{})
+	if res["isError"] != true {
+		t.Fatalf("expected isError true, got %v", res)
+	}
+	if _, has := r["error"]; has {
+		t.Fatal("tool failure must not surface as a JSON-RPC error")
 	}
 }
