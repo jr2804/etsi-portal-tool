@@ -59,6 +59,12 @@ cmd/etsi-portal-tool
   `web.VaultCallbacks` bundle via `Server.SetVaultCallbacks()`. This keeps
   `web` free of crypto / passphrase prompts and makes it trivially mockable in
   tests.
+- **Surface alignment deviation (recorded):** the TDoc write-permission
+  check (`Meetings.svc/GetPermissions`, see `internal/portal/AGENTS.md`) is
+  enforced for the web GUI inside the portal service layer that the TDoc
+  handlers call — the gate is inherited, not re-implemented here. A raw
+  "view my permissions" page exists in CLI/MCP only; add a web view only if
+  a real need appears.
 
 ## Bind-address policy
 

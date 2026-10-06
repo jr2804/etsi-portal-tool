@@ -237,6 +237,23 @@ func (s *MeetingService) GetPermissions(meetingID int) ([]PermissionInfo, error)
 	return resp.Data, nil
 }
 
+// CanWrite reports whether the authenticated user holds write permission for
+// the given meeting, i.e. whether GetPermissions reports at least one item
+// with CanWrite=true. An empty response counts as no permission. This is the
+// gate used by the TDoc mutation operations (create/edit/upload).
+func (s *MeetingService) CanWrite(meetingID int) (bool, error) {
+	perms, err := s.GetPermissions(meetingID)
+	if err != nil {
+		return false, err
+	}
+	for _, p := range perms {
+		if p.CanWrite {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 // RegistrationInfo contains the full meeting registration state.
 type RegistrationInfo struct {
 	MeetingID            int    `json:"Id"`
