@@ -37,6 +37,12 @@ dependencies — deliberately hand-rolled per the repo's low-dep policy.
   instead of a tool-side pre-check.
 - **Public vs authenticated:** portal endpoints that need no login (meetings,
   committees, TDoc list/resolve) must pass `auth=false` to `withClient`.
+- **Deliberately not exposed as tools** (surface-alignment deviations, see
+  `.agents/POLICIES.md`): bulk/local-filesystem operations (`download
+  meeting|extract|open|list`), vault and auth-session lifecycle (`vault *`,
+  `auth login|logout|refresh`) and debug/admin commands (`form test|submit`,
+  `contrib`, `diagnose`). Agents can run those through the CLI when needed;
+  wrapping local-FS or interactive flows adds no typed value here.
 - **stdout is protocol-only.** Never print to stdout; logs go to stderr.
 
 ## When Touching This

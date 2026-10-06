@@ -65,6 +65,11 @@ cmd/etsi-portal-tool
   handlers call — the gate is inherited, not re-implemented here. A raw
   "view my permissions" page exists in CLI/MCP only; add a web view only if
   a real need appears.
+- **Further web-side gaps (recorded, `.agents/POLICIES.md`):** no web views
+  for `register person|roles`, `workitems`, `documents url`, or the bulk
+  `download` family — those are CLI/MCP surfaces. The web GUI covers the
+  delegate flows (meetings, TDocs, registration, download by UID) and grows
+  only on a real need.
 
 ## Bind-address policy
 
