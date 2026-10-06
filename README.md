@@ -24,8 +24,8 @@ etsi-portal-tool -p mywork vault init
 # (prompts for a master passphrase twice — remember it)
 
 # 2. Store your ETSI login. Two prompts, two different secrets:
-#    "Password:"                -> your ETSI account password (stored in the vault)
-#    "Vault master passphrase:" -> the passphrase chosen in step 1 (key to the vault)
+#    "ETSI account password:"     -> your portal.etsi.org password (stored in the vault)
+#    "Vault master passphrase:"   -> the passphrase chosen in step 1 (key to the vault)
 etsi-portal-tool -p mywork vault set <your-username>
 
 # 3. Log in (master passphrase is prompted)
@@ -231,8 +231,8 @@ there are no per-service entries. Two different secrets are involved: the
 your **ETSI account password** (stored inside it).
 
 ```bash
-etsi-portal-tool -p mywork vault init            # create vault.enc; prompts for the master passphrase twice
-etsi-portal-tool -p mywork vault set <username>  # store the ETSI pair; prompts "Password:" then the master passphrase
+etsi-portal-tool -p mywork vault init            # create vault.enc; prompts "Vault master passphrase (new):" twice
+etsi-portal-tool -p mywork vault set <username>  # store the ETSI pair; prompts "ETSI account password:" then the master passphrase
 etsi-portal-tool -p mywork vault get             # show the stored username (--show-password to reveal)
 etsi-portal-tool -p mywork vault rm              # remove the stored credential pair
 etsi-portal-tool -p mywork vault passwd          # change the master passphrase

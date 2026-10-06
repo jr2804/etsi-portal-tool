@@ -97,6 +97,13 @@ type Vault struct {
 	passphraseFunc func() (string, error)
 	data           *vaultData
 	dirty          bool
+
+	// passMu guards the resolved passphrase cache. It is separate from mu
+	// because resolution happens both outside (Open) and inside (flushLocked)
+	// the data lock.
+	passMu          sync.Mutex
+	cachedPass      string
+	hasCachedPass   bool
 }
 
 // Option configures the vault.
@@ -160,11 +167,34 @@ func (v *Vault) OpenWithPassphrase(passphrase string) error {
 
 // Open decrypts the vault, obtaining the passphrase via the configured function.
 func (v *Vault) Open() error {
-	passphrase, err := v.passphraseFunc()
+	passphrase, err := v.masterPassphrase()
 	if err != nil {
 		return fmt.Errorf("getting passphrase: %w", err)
 	}
 	return v.OpenWithPassphrase(passphrase)
+}
+
+// masterPassphrase resolves the master passphrase, asking the provider at most
+// once per Vault instance.
+//
+// Without this cache a single command that both reads and writes (vault set)
+// prompted for the passphrase twice, and the second answer was used to
+// re-encrypt the file: a typo there silently re-keyed the vault to the typo,
+// locking the user out of the credential they had just stored.
+func (v *Vault) masterPassphrase() (string, error) {
+	v.passMu.Lock()
+	defer v.passMu.Unlock()
+
+	if v.hasCachedPass {
+		return v.cachedPass, nil
+	}
+	p, err := v.passphraseFunc()
+	if err != nil {
+		return "", err
+	}
+	v.cachedPass = p
+	v.hasCachedPass = true
+	return p, nil
 }
 
 // Get returns the stored credential entry. If the entry has never been
@@ -231,10 +261,9 @@ func (v *Vault) flushLocked() error {
 	if !v.dirty {
 		return nil
 	}
-	// Re-encrypt using the current passphrase (we don't cache it,
-	// so we prompt again). This is a trade-off: we ask for the
-	// passphrase on each write for security.
-	passphrase, err := v.passphraseFunc()
+	// Re-encrypt with the passphrase this Vault already resolved (one prompt
+	// per command), so the file stays keyed to what the user opened it with.
+	passphrase, err := v.masterPassphrase()
 	if err != nil {
 		return fmt.Errorf("getting passphrase for write: %w", err)
 	}

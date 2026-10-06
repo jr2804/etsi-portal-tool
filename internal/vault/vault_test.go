@@ -389,3 +389,39 @@ func TestDefaultPassphraseWithoutEnvFallsBackToPrompt(t *testing.T) {
 		t.Errorf("error = %q, want it to mention %s", err.Error(), EnvPassphrase)
 	}
 }
+
+// A read-then-write command (vault set = Open + Set) must resolve the
+// passphrase exactly once. The duplicate prompt was not just noisy: the second
+// answer was used to re-encrypt the file, so a typo there silently re-keyed the
+// vault and locked the user out of the credential they had just stored.
+func TestPassphraseResolvedOncePerInstance(t *testing.T) {
+	dir := t.TempDir()
+	calls := 0
+	v, err := Open(dir, WithPassphraseFunc(func() (string, error) {
+		calls++
+		return testPassphrase, nil
+	}))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	if err := v.Init(testPassphrase); err != nil {
+		t.Fatalf("Init: %v", err)
+	}
+	if err := v.Open(); err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	if err := v.Set("user", "pw"); err != nil {
+		t.Fatalf("Set: %v", err)
+	}
+	if calls != 1 {
+		t.Errorf("passphrase provider calls = %d, want 1 (Open and Set must share one answer)", calls)
+	}
+
+	// Later writes in the same command must not prompt again either.
+	if err := v.Set("user2", "pw2"); err != nil {
+		t.Fatalf("second Set: %v", err)
+	}
+	if calls != 1 {
+		t.Errorf("passphrase provider calls = %d after a second Set, want 1", calls)
+	}
+}

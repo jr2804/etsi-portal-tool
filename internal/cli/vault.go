@@ -32,8 +32,9 @@ TWO DIFFERENT SECRETS are involved — do not confuse them:
 
 Prompts you will see:
 
-  "Vault master passphrase: "  secret 1 (skip with ETSI_VAULT_PASSPHRASE)
-  "Password: "                 secret 2 (your ETSI account password)`,
+  "Vault master passphrase (new): "   secret 1, when setting it (vault init / passwd)
+  "Vault master passphrase: "         secret 1, when unlocking an existing vault
+  "ETSI account password: "           secret 2 (your portal.etsi.org password)`,
 }
 
 var vaultInitCmd = &cobra.Command{
@@ -41,10 +42,11 @@ var vaultInitCmd = &cobra.Command{
 	Short: "Create a new encrypted vault",
 	Long: `Create a new encrypted vault at ~/.config/etsi-portal-tool/<profile>/vault.enc.
 
-You'll be prompted for a master passphrase (twice, to confirm). Remember it:
-it protects the vault file and is required by every later vault/--vault
-operation. It is NOT your ETSI account password — that is stored inside the
-vault afterwards with 'vault set'.
+You'll be prompted for a master passphrase twice ("Vault master passphrase
+(new): " then "Repeat vault master passphrase: "). Remember it: it protects
+the vault file and is required by every later vault/--vault operation. It is
+NOT your ETSI account password — that is stored inside the vault afterwards
+with 'vault set'.
 
 Set ETSI_VAULT_PASSPHRASE to supply the master passphrase non-interactively
 (headless / agent / CI use).
@@ -89,12 +91,15 @@ var vaultSetCmd = &cobra.Command{
 
 Two secrets are involved (run 'vault --help' for the full explanation):
 
-  "Password: "                 -> your ETSI ACCOUNT password (the value that is
+  "ETSI account password: "     -> your ETSI ACCOUNT password (the value that is
                                   stored in the vault). Pass it as the second
                                   positional argument to skip this prompt.
-  "Vault master passphrase: "  -> the passphrase you chose at 'vault init'
+  "Vault master passphrase: "   -> the passphrase you chose at 'vault init'
                                   (the key to the vault). Set
                                   ETSI_VAULT_PASSPHRASE to skip this prompt.
+
+Each is asked once; the vault is re-encrypted with the passphrase you
+unlocked it with.
 
 Examples:
 
@@ -110,7 +115,7 @@ Examples:
 			password = args[1]
 		}
 		if password == "" {
-			fmt.Fprint(os.Stderr, "Password: ")
+			fmt.Fprint(os.Stderr, "ETSI account password: ")
 			bytePw, err := term.ReadPassword(int(syscall.Stdin))
 			if err != nil {
 				return fmt.Errorf("reading password: %w", err)
@@ -279,14 +284,14 @@ func readPassphraseTwice() (string, error) {
 		return p, nil
 	}
 
-	fmt.Fprint(os.Stderr, "Master passphrase: ")
+	fmt.Fprint(os.Stderr, "Vault master passphrase (new): ")
 	p1, err := term.ReadPassword(int(syscall.Stdin))
 	if err != nil {
 		return "", fmt.Errorf("reading passphrase: %w", err)
 	}
 	fmt.Fprintln(os.Stderr)
 
-	fmt.Fprint(os.Stderr, "Confirm passphrase: ")
+	fmt.Fprint(os.Stderr, "Repeat vault master passphrase: ")
 	p2, err := term.ReadPassword(int(syscall.Stdin))
 	if err != nil {
 		return "", fmt.Errorf("reading confirmation: %w", err)

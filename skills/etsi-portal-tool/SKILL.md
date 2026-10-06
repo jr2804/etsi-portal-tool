@@ -81,8 +81,9 @@ people up:
 
 | Secret | Where it comes from | Prompt |
 |---|---|---|
-| Vault master passphrase | You choose it at `vault init` (prompted twice, remember it) | `Vault master passphrase: ` |
-| ETSI account password | Your portal.etsi.org password, stored *inside* the vault | `Password: ` |
+| Vault master passphrase | You choose it at `vault init` (typed twice) | `Vault master passphrase (new): ` / `Repeat vault master passphrase: ` |
+| Vault master passphrase (again) | Required to unlock the vault | `Vault master passphrase: ` |
+| ETSI account password | Your portal.etsi.org password, stored *inside* the vault | `ETSI account password: ` |
 
 Both are prompted by `vault set`; `ETSI_VAULT_PASSPHRASE` replaces only the
 **master passphrase** prompt (never the ETSI one). Every vault command needs
@@ -92,7 +93,8 @@ the master passphrase.
 # Initialize vault (prompts for the master passphrase twice)
 etsi-portal-tool -p <profile> vault init
 
-# Store the ETSI pair: "Password:" = ETSI account password, then the master passphrase
+# Store the ETSI pair. Two prompts: "ETSI account password:" (the portal password)
+# then "Vault master passphrase:" (the key to the vault, asked once).
 etsi-portal-tool -p <profile> vault set <username>
 
 # Verify what is stored (--show-password reveals it)
