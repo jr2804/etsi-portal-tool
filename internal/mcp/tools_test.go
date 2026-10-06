@@ -361,21 +361,31 @@ func TestAuthToolsEnsureSessionThenSucceed(t *testing.T) {
 		args       string
 		wantSubstr string
 		chdir      bool // chdir to a temp dir first (tools writing default-path files)
+		// setup, if set, is called before the handler. The returned string
+		// replaces args (use it to materialise temp files referenced by args).
+		setup func(t *testing.T) string
 	}{
-		{"etsi_auth_status", `{}`, `"logged_in":true`, false},
-		{"etsi_whoami", `null`, `"PersonID":7`, false},
-		{"etsi_registration_status", `{"meeting_id":1}`, `"Registered":true`, false},
-		{"etsi_registration_signup", `{"meeting_id":1}`, `"registered":true`, false},
-		{"etsi_registration_cancel", `{"meeting_id":1}`, `"cancelled":true`, false},
-		{"etsi_meeting_permissions", `{"meeting_id":1}`, `"CanWrite":true`, false},
-		{"etsi_meeting_roles", `{"meeting_id":1}`, `"Name":"Delegate"`, false},
-		{"etsi_workitems", `{"tc":"STQ"}`, `"DEG/STQ-0001"`, false},
-		{"etsi_documents_url", `{"uid":"339450"}`, viewerURL, false},
-		{"etsi_documents_url", `{"uid":"STQ(26)082029"}`, viewerURL, false},
-		{"etsi_documents_download", `{"uid":"STQ(26)082029"}`, `"path":"STQ-26-082029.pdf","filename":"STQ-26-082029.pdf"`, true},
-		{"etsi_tdoc_create", `{"meeting_id":1,"tbid":275,"type":7,"title":"My Draft"}`, `"contribution_id":339450`, false},
-		{"etsi_tdoc_edit", `{"contribution_id":339450,"title":"New"}`, `"updated":true`, false},
-		{"etsi_tdoc_show", `{"contribution_id":339450}`, `"uid":"STQ(26)082029"`, false},
+		{"etsi_auth_status", `{}`, `"logged_in":true`, false, nil},
+		{"etsi_whoami", `null`, `"PersonID":7`, false, nil},
+		{"etsi_registration_status", `{"meeting_id":1}`, `"Registered":true`, false, nil},
+		{"etsi_registration_signup", `{"meeting_id":1}`, `"registered":true`, false, nil},
+		{"etsi_registration_cancel", `{"meeting_id":1}`, `"cancelled":true`, false, nil},
+		{"etsi_meeting_permissions", `{"meeting_id":1}`, `"CanWrite":true`, false, nil},
+		{"etsi_meeting_roles", `{"meeting_id":1}`, `"Name":"Delegate"`, false, nil},
+		{"etsi_workitems", `{"tc":"STQ"}`, `"DEG/STQ-0001"`, false, nil},
+		{"etsi_documents_url", `{"uid":"339450"}`, viewerURL, false, nil},
+		{"etsi_documents_url", `{"uid":"STQ(26)082029"}`, viewerURL, false, nil},
+		{"etsi_documents_download", `{"uid":"STQ(26)082029"}`, `"path":"STQ-26-082029.pdf","filename":"STQ-26-082029.pdf"`, true, nil},
+		{"etsi_tdoc_create", `{"meeting_id":1,"tbid":275,"type":7,"title":"My Draft"}`, `"contribution_id":339450`, false, nil},
+		{"etsi_tdoc_edit", `{"contribution_id":339450,"title":"New"}`, `"updated":true`, false, nil},
+		{"etsi_tdoc_show", `{"contribution_id":339450}`, `"uid":"STQ(26)082029"`, false, nil},
+		{"etsi_tdoc_upload", `{}`, `"uploaded":true`, false, func(t *testing.T) string {
+			path := filepath.Join(t.TempDir(), "report.docx")
+			if err := os.WriteFile(path, []byte("hi"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			return fmt.Sprintf(`{"contribution_id":339450,"file_path":%q}`, path)
+		}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name+" "+tc.args, func(t *testing.T) {
@@ -384,7 +394,11 @@ func TestAuthToolsEnsureSessionThenSucceed(t *testing.T) {
 			}
 			d := newStubDeps(t)
 			tool := toolByName(t, d.registry(), tc.name)
-			out, err := tool.Handler(json.RawMessage(tc.args))
+			args := tc.args
+			if tc.setup != nil {
+				args = tc.setup(t)
+			}
+			out, err := tool.Handler(json.RawMessage(args))
 			if err != nil {
 				t.Fatalf("handler: %v", err)
 			}
