@@ -8,9 +8,9 @@ and iOS browsers can add it to the home screen.
 
 Provide a delegate-friendly UI for the M2 read paths (committees, meetings,
 TDocs, download) and — when M3 is complete — the M3 write paths (registration,
-TDoc reservation, upload, revision). Mobile (Android/iOS) coverage is intended
-to be served via the PWA install path on this same server; a native Android
-app is tracked separately in beads.
+TDoc reservation, upload, revision). Mobile (Android/iOS) coverage is served
+via the PWA install path on this same server. A native Android app was
+considered and rejected for now (2026-10-06) — see Pending work.
 
 ## Architecture
 
@@ -133,6 +133,10 @@ The script is idempotent and overwrites existing PNGs.
 | `internal/cli/serve.go`           | cli package          | wires vault, portal client, web server |
 | `scripts/gen_pwa_icons.ps1`       | scripts (delegated)  | one-shot icon generator (Windows) |
 
-## Pending work (tracked in beads)
+## Pending work
 
-- `etsi-90y` (M6 backlog) — native Android app (Kotlin) consuming the M4 server's HTTP API, or Bubblewrap/TWA wrap of the PWA into an `.aab` for Play Store distribution
+Nothing outstanding. `etsi-90y` — a native Android app (Kotlin) consuming the
+M4 server's HTTP API, or a Bubblewrap/TWA wrap of the PWA into an `.aab` for
+Play Store distribution — was **rejected** (2026-10-06): not needed for now,
+the PWA install path covers mobile. Revisit only on an explicit owner request;
+the bead is closed with that reason.
