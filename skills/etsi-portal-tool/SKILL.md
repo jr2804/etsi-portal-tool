@@ -2,10 +2,11 @@
 name: etsi-portal-tool
 description: >-
   Practical CLI usage of the etsi-portal-tool binary for ETSI delegates.
-  Covers authentication setup (vault, env, browser, cookies), committee
-  browsing, meeting management (list, get, register), document operations
-  (list, get, download, bulk), and TDoc write operations (create, edit,
-  upload, show). Also covers the MCP stdio server mode for AI agents.
+  Covers authentication setup (SecretSpec, encrypted vault, browser,
+  cookies), committee browsing, meeting management (list, get, register,
+  permissions), document operations (list, get, url, download, bulk),
+  TDoc write operations (create, edit, upload, show), work items, and the
+  local web GUI. Also covers the MCP stdio server mode for AI agents.
   Use when the user asks about running the etsi-portal-tool CLI/MCP,
   needs help with specific commands, or wants to follow a workflow for
   handling ETSI portal tasks.
@@ -19,41 +20,70 @@ meeting registration, and TDoc write operations (create, edit, upload).
 
 ## Quick Reference
 
-| Area          | Commands                                                                                                        | Auth needed?              |
-| ------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| Auth          | `auth login`, `auth status`, `auth logout`, `auth refresh`, `diagnose`, `vault`                                 | No (creates session)      |
-| Committees    | `tc list`, `tc get`                                                                                             | No                        |
-| Meetings      | `meetings list`, `meetings get`                                                                                 | No (list), Yes (get)      |
-| Documents     | `documents list`, `documents get`, `documents download`                                                         | No (list), Yes (download) |
-| Bulk download | `download meeting`, `download extract`, `download list`, `download open`                                        | Yes                       |
-| Registration  | `register status`, `register signup`, `register cancel`, `register person`, `register roles`, `register whoami` | Yes                       |
-| TDoc ops      | `tdoc create`, `tdoc edit`, `tdoc show`, `tdoc upload`                                                          | Yes                       |
-| Work items    | `workitems list`                                                                                                | No                        |
-| Debug         | `form test`, `form submit`, `diagnose`                                                                          | Varies                    |
+| Area          | Commands                                                                                                          | Auth needed?                        |
+| ------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| Auth          | `auth login`, `auth status`, `auth logout`, `auth refresh`, `diagnose`, `vault`                                   | No (creates session)                |
+| Committees    | `tc list`, `tc get`                                                                                               | No                                  |
+| Meetings      | `meetings list`, `meetings get`                                                                                   | No                                  |
+| Documents     | `documents list`, `documents get`, `documents url`, `documents download`                                          | No (list/get/url-numeric), rest yes |
+| Bulk download | `download meeting`, `download extract`, `download list`, `download open`                                          | Yes                                 |
+| Registration  | `register status`, `register signup`, `register cancel`, `register person`, `register roles`, `register whoami`, `register permissions` | Yes                     |
+| TDoc ops      | `tdoc create`, `tdoc edit`, `tdoc show`, `tdoc upload`                                                            | Yes (+ write permission)            |
+| Work items    | `workitems list`                                                                                                  | No                                  |
+| Web GUI       | `serve`                                                                                                           | Uses cached session or /login       |
+| Debug         | `form test`, `form submit`, `contrib`, `diagnose`                                                                 | Varies                              |
 
 ## MCP Server Mode (AI agents)
 
 `etsi-portal-tool mcp` runs the binary as an MCP stdio server
 (newline-delimited JSON-RPC 2.0). Prefer this over shelling out to the
 CLI when operating as an AI agent — typed tool schemas, no pterm parsing.
+The authoritative tool list is always `tools/list` on a live server.
 
-Tools (v0.1): `etsi_committees`, `etsi_meetings_list`, `etsi_meeting_get`,
-`etsi_tdoc_list`, `etsi_tdoc_get`, `etsi_auth_status`, `etsi_whoami`,
-`etsi_registration_status`, `etsi_registration_signup`,
-`etsi_registration_cancel`. Mutating tools: signup/cancel only. Auth is
-identical to the CLI (cached session, SecretSpec, vault fallback).
+Read-only tools: `etsi_committees`, `etsi_meetings_list`,
+`etsi_meeting_get`, `etsi_tdoc_list`, `etsi_tdoc_get`, `etsi_tdoc_show`,
+`etsi_documents_url`, `etsi_documents_download` (writes a file, does not
+mutate the portal), `etsi_workitems`, `etsi_meeting_roles`,
+`etsi_meeting_permissions`, `etsi_auth_status`, `etsi_whoami`,
+`etsi_registration_status`.
+
+Mutating tools: `etsi_tdoc_create`, `etsi_tdoc_edit`, `etsi_tdoc_upload`
+(all gated on the portal-reported write permission — they fail with
+`no write permission for meeting N` without it), `etsi_registration_signup`,
+`etsi_registration_cancel`.
+
+Public tools (no login): committees, meetings, tdoc list/get/show,
+documents url (numeric ID). Everything else requires an authenticated
+session, resolved exactly like the CLI (cached session → SecretSpec →
+vault).
 
 ## Authentication
 
-### 1. Vault (recommended for headless/agent use)
+### 1. SecretSpec (primary credential path)
+
+`auth login` (default) resolves the ETSI credential pair via SecretSpec
+(a `secretspec.toml` declaration plus a provider). If SecretSpec is
+configured but a required secret is missing, the CLI warns and falls back
+to the vault. Users who previously relied on `ETSI_USERNAME` /
+`ETSI_PASSWORD` environment variables should provision them through a
+SecretSpec provider (e.g. dotenv or env) — the CLI no longer reads those
+variables directly.
 
 ```bash
-# Initialize vault
-etsi-portal-tool vault init
+etsi-portal-tool auth login --verify
+```
 
-# Store ETSI credentials
+### 2. Vault (fallback, recommended for headless/agent use)
+
+Encrypted vault at `~/.config/etsi-portal-tool/<profile>/vault.enc`
+(Argon2id + AES-256-GCM).
+
+```bash
+# Initialize vault, store credentials (prompts for master passphrase)
+etsi-portal-tool vault init
 etsi-portal-tool vault set <username>
-# Prompts for password interactively
+
+# Also: vault get, vault passwd (change passphrase), vault rm
 
 # Login from vault
 etsi-portal-tool auth login --vault --verify
@@ -61,14 +91,6 @@ etsi-portal-tool auth login --vault --verify
 # Headless: set ETSI_VAULT_PASSPHRASE env var
 export ETSI_VAULT_PASSPHRASE="your-master-passphrase"
 etsi-portal-tool auth login --vault
-```
-
-### 2. Environment variables (quick)
-
-```bash
-export ETSI_USERNAME=<your-username>
-export ETSI_PASSWORD=<your-password>
-etsi-portal-tool auth login --verify
 ```
 
 ### 3. Browser (bypasses IP rate limits)
@@ -89,7 +111,7 @@ etsi-portal-tool auth login --cookies "ASP.NET_SessionId=...; .DOTNETNUKE=..."
 
 - Session is cached at `~/.config/etsi-portal-tool/<profile>/session.json`
 - Subsequent commands reuse the session automatically
-- Session expires after some hours; re-run `auth login` to refresh
+- Session expires after some hours; re-run `auth login` or `auth refresh`
 - Use `diagnose` to check full auth status
 
 ## Workflows
@@ -100,7 +122,7 @@ etsi-portal-tool auth login --cookies "ASP.NET_SessionId=...; .DOTNETNUKE=..."
 # 1. List known committees
 etsi-portal-tool tc list
 
-# 2. Get details for a specific committee
+# 2. Get details for a specific committee (parent + sub-committees)
 etsi-portal-tool tc get STQ
 
 # 3. List upcoming meetings
@@ -123,38 +145,39 @@ etsi-portal-tool documents list -m 82821 -t stq --search "agenda"
 # 8. Paginate document list
 etsi-portal-tool documents list -m 82821 -t stq --head 5
 etsi-portal-tool documents list -m 82821 -t stq --tail 3
-etsi-portal-tool documents list -m 82821 -t stq --nbr 10
 ```
 
 ### B: Download documents (needs auth)
 
+The UID alone is sufficient everywhere — numeric ID (`339450`) or display
+UID (`STQ(26)082029`). The `-m`/`-t` flags are accepted on download but
+ignored (the resolution searches all committees).
+
 ```bash
 # 1. Login first
-etsi-portal-tool auth login --vault
+etsi-portal-tool auth login
 
-# 2. Download a single document by numeric ID
-etsi-portal-tool documents download 339463
+# 2. Print the download/viewer URL (numeric ID needs no auth)
+etsi-portal-tool documents url 339450
+etsi-portal-tool documents url STQ(26)082029   # resolves via search
 
-# 3. Download by display UID (needs meeting context)
-etsi-portal-tool documents download STQ-2025-001 -m 82821
+# 3. Download a single document
+etsi-portal-tool documents download 339450 -o report.pdf
+etsi-portal-tool documents download STQ(26)082029
 
 # 4. Bulk download all documents for a meeting
 etsi-portal-tool download meeting -m 82821 -t stq
 
-# 5. Bulk download with ZIP auto-extraction
-etsi-portal-tool download meeting -m 82821 -t stq --extract
+# 5. Bulk download with ZIP auto-extraction, cap at 10 documents
+etsi-portal-tool download meeting -m 82821 -t stq --extract --max 10
 
-# 6. Limit to N documents, custom output dir
-etsi-portal-tool download meeting -m 82821 -t stq --limit 10 -o ./dl
+# 6. Custom output dir, overwrite existing files
+etsi-portal-tool download meeting -m 82821 -t stq -o ./dl --overwrite
 
-# 7. List downloaded files
+# 7. List downloaded files / extract a ZIP / open a file
 etsi-portal-tool download list -m 82821
-
-# 8. Extract a ZIP manually
-etsi-portal-tool download extract STQ-2025-001.zip
-
-# 9. Open a downloaded file with the system default app
-etsi-portal-tool download open STQ-2025-001.pdf
+etsi-portal-tool download extract STQ(26)082029.zip
+etsi-portal-tool download open STQ(26)082029.pdf
 ```
 
 ### C: Meeting registration (needs auth)
@@ -163,25 +186,30 @@ etsi-portal-tool download open STQ-2025-001.pdf
 # 1. Check registration status
 etsi-portal-tool register status 82821
 
-# 2. Register for a meeting
-#    Uses the Register REST endpoint with full payload
-#    (PersonId, RepresentingOrganisationId, PresenceType)
-etsi-portal-tool register signup 82821 --present f2f
-
-# 3. Cancel registration
+# 2. Register for a meeting / cancel
+etsi-portal-tool register signup 82821
 etsi-portal-tool register cancel 82821
 
-# 4. Check your identity / delegate profile
+# 3. Check your identity / delegate profile
 etsi-portal-tool register whoami
+etsi-portal-tool register person
 
-# 5. List available roles for a meeting
+# 4. List available roles for a meeting
 etsi-portal-tool register roles 82821
+
+# 5. Check write permissions (gates tdoc create/edit/upload)
+etsi-portal-tool register permissions 82821
+etsi-portal-tool register permissions 82821 --json
 ```
 
-### D: TDoc write operations (needs auth)
+### D: TDoc write operations (needs auth + write permission)
+
+`tdoc create`, `tdoc edit` and `tdoc upload` first check the portal's
+GetPermissions flags and fail with `no write permission for meeting N`
+without write access (see `register permissions`).
 
 ```bash
-# 1. Show TDoc metadata
+# 1. Show TDoc metadata (no side effects)
 etsi-portal-tool tdoc show 339463
 etsi-portal-tool tdoc show 339463 --json
 
@@ -194,7 +222,7 @@ etsi-portal-tool tdoc create \
   --source "<your-org>" \
   --contact "<your-name>" \
   --abstract "Description of the contribution" \
-  --for discussion
+  --for rbForDiscussion
 
 # Contribution types:
 #   1  Meeting Agenda
@@ -211,13 +239,34 @@ etsi-portal-tool tdoc create \
 etsi-portal-tool tdoc edit 339463 --title "Updated Title"
 etsi-portal-tool tdoc edit 339463 --abstract "New abstract text"
 etsi-portal-tool tdoc edit 339463 --status "Noted"
-etsi-portal-tool tdoc edit 339463 --title "New" --abstract "Updated"
 
 # 4. Upload a file to an existing TDoc
 etsi-portal-tool tdoc upload 339463 /path/to/document.docx
 ```
 
-### E: Debugging & diagnostics
+### E: Work items (committee agenda)
+
+```bash
+# List open work items for a committee by code or TBID
+etsi-portal-tool workitems list --tc STQ
+etsi-portal-tool workitems list -t 275
+```
+
+### F: Local web GUI
+
+```bash
+# Serve the web GUI (M4) on loopback; reuses the cached session,
+# otherwise /login prompts for the vault service name. PWA installable.
+etsi-portal-tool serve
+
+# Options: custom address, skip automatic session reuse
+etsi-portal-tool serve --addr 127.0.0.1:8080 --no-auto-login
+
+# --bind-public exists for LAN exposure but has NO built-in auth —
+# only use it behind TLS termination and an authenticating proxy.
+```
+
+### G: Debugging & diagnostics
 
 ```bash
 # Full auth diagnostic
@@ -229,16 +278,10 @@ etsi-portal-tool form test --url "https://portal.etsi.org/ngppapp/ContributionCr
 # Submit a form with custom fields
 etsi-portal-tool form submit --url "https://portal.etsi.org/ngppapp/ContributionCreation.aspx?primarykeys=339463" \
   --field "hidTitle=New Title" --field "hidAbstract=Updated"
-```
 
-### F: Work items (committee agenda)
-
-```bash
-# List open work items for a committee by code
-etsi-portal-tool workitems list --tc STQ
-
-# By numeric TBID
-etsi-portal-tool workitems list --tc 275
+# Dump contribution portlet HTML for debugging
+etsi-portal-tool contrib -m 82821
+etsi-portal-tool contrib -m 82821 -o /tmp/contrib.html
 ```
 
 ## Common patterns
@@ -262,61 +305,45 @@ etsi-portal-tool meetings list --tc STQ
 etsi-portal-tool meetings list --tc STQ --all
 etsi-portal-tool meetings list --tc STQ -s 2025-01-01
 
-# Specific range
+# Specific range / limit results
 etsi-portal-tool meetings list --tc STQ -s 2026-06-01 -e 2026-12-31
-
-# Limit results
 etsi-portal-tool meetings list --tc STQ -s 2026-01-01 -l 5
-```
-
-### Document pagination
-
-```bash
-# First N documents
---head 5
-
-# Last N documents
---tail 3
-
-# Every Nth document (e.g. one per 10)
---nbr 10
 ```
 
 ### JSON output
 
 ```bash
 etsi-portal-tool register status 82821 --json
+etsi-portal-tool register permissions 82821 --json
 etsi-portal-tool tdoc show 339463 --json
 ```
 
-### Profile support
+### Profiles
 
 A profile is a complete isolated identity — its own encrypted vault, cached
 session and settings — so several accounts coexist without logging out. The
-profile is **required**: pass `-p, --profile` or set `$ETSI_PORTAL_TOOL_PROFILE`.
+profile is **required**: pass `-p, --profile` or set `ETSI_PORTAL_TOOL_PROFILE`.
 There is NO implicit default — the OS / Windows login name is never used
 (ETSI login names have no relation to the local account, so silently picking
 the OS login would leak a personal identity into the vault directory name).
-State lives under `~/.config/etsi-portal-tool/<profile>/`.
 
 ```bash
-# Default profile (your OS login name)
-etsi-portal-tool vault init
-etsi-portal-tool vault set alice
-etsi-portal-tool vault get
-etsi-portal-tool auth login --vault
+# Day-to-day profile
+etsi-portal-tool -p main vault init
+etsi-portal-tool -p main vault set alice
+etsi-portal-tool -p main auth login --vault
 
-# Account 2, same binary, separate vault and session
+# Second account, same binary, separate vault and session
 etsi-portal-tool -p acct2 vault init
 etsi-portal-tool -p acct2 vault set bob
 etsi-portal-tool -p acct2 auth login --vault
 
 etsi-portal-tool -p acct2 meetings list --tc STQ -r   # acts as bob
-etsi-portal-tool meetings list --tc STQ -r            # acts as alice
+etsi-portal-tool -p main meetings list --tc STQ -r    # acts as alice
 ```
 
-Names may contain letters, digits, `.`, `_` and `-`, starting with a letter or
-digit. State lives under `~/.config/etsi-portal-tool/<profile>/`.
+Names may contain letters, digits, `.`, `_` and `-`, starting with a letter
+or digit.
 
 ### Styled output
 
@@ -330,38 +357,45 @@ digit. State lives under `~/.config/etsi-portal-tool/<profile>/`.
 
 1. **Session expiry:** The ETSI portal session expires after some hours
    of inactivity. If commands start failing with auth errors, re-run
-   `auth login --vault` to refresh.
+   `auth login` (or `auth refresh`) to restore it.
 
 2. **Rate limiting:** The portal has IP-level rate limiting on the EOL
    login endpoint. If `auth login` fails repeatedly with correct
    credentials, use `auth login --browser` (Camoufox) or
    `auth login --cookies` to bypass.
 
-3. **Registration endpoint:** The tool uses the `Register` REST endpoint
+3. **TDoc write-permission gate:** `tdoc create`, `tdoc edit` and
+   `tdoc upload` verify the portal-reported write permission first and
+   fail with `no write permission for meeting N` without it. Check ahead
+   with `register permissions <meeting-id>`.
+
+4. **Registration endpoint:** The tool uses the `Register` REST endpoint
    with the full payload (`PersonId`, `RepresentingOrganisationId`,
    `PresenceType`). A `RegisterUserToGTW` endpoint exists for
    GoToWebinar meetings, but the tool uses the generic `Register`
    endpoint by default.
 
-4. **TDoc edit is incremental:** Only fields you pass via flags are
+5. **TDoc edit is incremental:** Only fields you pass via flags are
    changed. Omitted fields stay as-is. The tool fetches the current
    form state, merges your overrides, and submits.
 
-5. **TDoc upload requires a real file:** The file must exist on disk
+6. **TDoc upload requires a real file:** The file must exist on disk
    at the path you provide. The tool uses multipart/form-data via the
    Telerik RadAsyncUpload control.
 
-6. **No live testing on ongoing meetings:** TDoc create/upload operations
+7. **No live testing on ongoing meetings:** TDoc create/upload operations
    create real contributions on the portal. Test on past meetings or
    use `tdoc show` to verify state without side effects.
 
+8. **SecretSpec fallback:** If SecretSpec is configured but a required
+   secret is missing, `auth login` prints `SecretSpec: ... (falling back
+   to vault)` on stderr and continues with the vault — a login that
+   succeeds may not be using the credential source you intended.
+
 ## Related skills
 
-- `etsi-portal-client` — REST API internals, ASPX form engine details,
-  TDoc workflow field mapping, JS bundle analysis
-- `etsi-basics` — ETSI organisation, deliverable types, committee structure
-- `etsi-drafting` — ETSI deliverable drafting conventions, style names
-- `etsi-portal-authentication` — EOL auth flow, session management
 - `etsi-meeting-report` — prepare / conduct / document ETSI TC meetings;
   drafts the meeting report (agenda + schedule + per-document statuses)
   by composing this skill's commands with `officecli-docx`
+- `etsi-directives` — ETSI governance and procedures knowledge base
+  (voting, work items, drafting rules, IPR policy)
