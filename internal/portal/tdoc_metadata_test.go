@@ -53,7 +53,7 @@ func TestUploadFilePathUsesBaseName(t *testing.T) {
 	}
 
 	posts := 0
-	var gotFilename, gotContribID string
+	var gotFilename, gotContribID, gotUploadTBID string
 	mux := http.NewServeMux()
 	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetPermissions", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -61,7 +61,7 @@ func TestUploadFilePathUsesBaseName(t *testing.T) {
 	})
 	mux.HandleFunc("/ngppapp/ContributionCreation.aspx", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
-		fmt.Fprint(w, formHTMLWith(map[string]string{"hidFkMeeting": "82821"}))
+		fmt.Fprint(w, formHTMLWith(map[string]string{"hidFkMeeting": "82821", "hidddlCommitte": "275"}))
 	})
 	mux.HandleFunc("/ngppapp/ContributionUpload.aspx", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
@@ -75,6 +75,8 @@ func TestUploadFilePathUsesBaseName(t *testing.T) {
 					gotFilename = fh[0].Filename
 				}
 			}
+		} else {
+			gotUploadTBID = r.URL.Query().Get("TBID")
 		}
 		fmt.Fprint(w, `<html><body><form action="ContributionUpload.aspx" method="post"></form></body></html>`)
 	})
@@ -95,6 +97,9 @@ func TestUploadFilePathUsesBaseName(t *testing.T) {
 	}
 	if gotContribID != "339450" {
 		t.Errorf("multipart hidContributionId = %q, want 339450", gotContribID)
+	}
+	if gotUploadTBID != "275" {
+		t.Errorf("upload GET TBID = %q, want 275 (derived from contribution form)", gotUploadTBID)
 	}
 }
 

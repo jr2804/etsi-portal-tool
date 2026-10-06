@@ -154,7 +154,7 @@ func TestEditTDocMissingMeetingField(t *testing.T) {
 
 func TestUploadFileDeniedByPermissions(t *testing.T) {
 	mux, posts, _ := permMux(t, `{"d":[{"ItemID":82821,"CanWrite":false}]}`,
-		formHTMLWith(map[string]string{"hidFkMeeting": "82821"}))
+		formHTMLWith(map[string]string{"hidFkMeeting": "82821", "hidddlCommitte": "275"}))
 	client := newTestPortalClient(t, mux)
 	err := client.TDocs().UploadFile(339999, "doc.docx", strings.NewReader("x"))
 	if err == nil || !strings.Contains(err.Error(), "no write permission for meeting 82821") {

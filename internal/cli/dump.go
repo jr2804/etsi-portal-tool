@@ -25,6 +25,9 @@ Examples:
   etsi-portal-tool dump contrib -m 82821 -o /tmp/contrib.html
 `,
 	RunE: func(cmd *cobra.Command, args []string) error {
+		if dumpContribMeetingID == "" {
+			return fmt.Errorf("--meeting-id/-m is required")
+		}
 		pc, err := newPortalClient()
 		if err != nil {
 			return fmt.Errorf("creating portal client: %w", err)
@@ -51,7 +54,7 @@ Examples:
 }
 
 func init() {
-	dumpContribCmd.Flags().StringVarP(&dumpContribMeetingID, "meeting-id", "m", "82821", "Meeting ID")
+	dumpContribCmd.Flags().StringVarP(&dumpContribMeetingID, "meeting-id", "m", "", "Meeting ID (required)")
 	dumpContribCmd.Flags().StringVarP(&outputPath, "output", "o", "", "Output path")
 	RootCmd.AddCommand(dumpContribCmd)
 }
