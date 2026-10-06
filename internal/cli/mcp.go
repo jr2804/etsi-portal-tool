@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 
+	"forge.etsi.org/reimes/etsi-portal-tool/internal/config"
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/mcp"
 	"github.com/spf13/cobra"
 )
@@ -31,6 +32,9 @@ Register with an MCP client, e.g. Hermes:
 		tools := mcp.Tools(mcp.Deps{
 			NewClient:     newPortalClient,
 			EnsureSession: ensureSession,
+			ResolveIdentity: func(source, contact string) (string, string, error) {
+				return config.ResolveTDocIdentity(activeProfile, source, contact)
+			},
 		})
 		if err := mcp.Serve(os.Stdin, os.Stdout, tools); err != nil {
 			return fmt.Errorf("mcp server: %w", err)

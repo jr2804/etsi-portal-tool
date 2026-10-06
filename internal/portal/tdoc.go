@@ -4,6 +4,7 @@ package portal
 import (
 	"fmt"
 	"io"
+	"os"
 	"strconv"
 	"strings"
 )
@@ -77,12 +78,18 @@ func (s *TDocService) requireWritePermission(meetingID int) error {
 // meetingIDForContribution resolves the meeting a contribution belongs to by
 // reading hidFkMeeting from its ContributionCreation form.
 func (s *TDocService) meetingIDForContribution(contributionID int) (int, error) {
-	form, err := s.client.Forms().FetchForm(fmt.Sprintf(
-		"https://portal.etsi.org/ngppapp/ContributionCreation.aspx?primarykeys=%d", contributionID))
+	form, err := s.fetchCreationForm(contributionID)
 	if err != nil {
 		return 0, fmt.Errorf("fetching contribution %d: %w", contributionID, err)
 	}
 	return meetingIDFromForm(form, contributionID)
+}
+
+// fetchCreationForm loads the ContributionCreation form of an existing
+// contribution (the edit view).
+func (s *TDocService) fetchCreationForm(contributionID int) (*ASPXForm, error) {
+	return s.client.Forms().FetchForm(fmt.Sprintf(
+		"https://portal.etsi.org/ngppapp/ContributionCreation.aspx?primarykeys=%d", contributionID))
 }
 
 // meetingIDFromForm extracts the numeric meeting FK (hidFkMeeting) from a
@@ -124,147 +131,147 @@ func (s *TDocService) CreateTDoc(input TDocCreateInput) (int, string, error) {
 
 	// Override with our values
 	overrides := map[string]string{
-		"hidAction":       "SAVE",
-		"hidIsanEditMode": "Create",
-		"hidIsanCreateMode": "True",
-		"hndCommunityName": resolveCommunityName(input.TBID),
-		"hidContributionFor": input.ContributionFor,
-		"hidNewDraftORWI": "0",
-		"hidManualyEdit":  "0",
-		"hidEditType":     "0",
-		"hidTabIndex":     "0",
-		"hidTabnumber":    "0",
-		"hidReloadrid":    "0",
-		"hidFkMeeting":    fmt.Sprintf("%d", input.MeetingID),
-		"hidFklateflag":   "0",
-		"hidIsLate":       "false",
-		"hidIsForced":     "false",
-		"hidImageValue":   "0",
-		"hidToggleValue":  "0",
-		"hisIsFlagClicked": "false",
-		"hidNotifyOnRevise": "0",
-		"hidPrevContributionDetails": "0",
-		"hidValueSaveContribMeeting": "0",
-		"hidChkMeetingValSel": "0",
-		"hidProxiedUser":  "0",
-		"hidIsProxy":      "0",
-		"hidchkCC":        "0",
-		"hidchkNotification": "0",
-		"hidMainContactCc": "0",
+		"hidAction":                     "SAVE",
+		"hidIsanEditMode":               "Create",
+		"hidIsanCreateMode":             "True",
+		"hndCommunityName":              resolveCommunityName(input.TBID),
+		"hidContributionFor":            input.ContributionFor,
+		"hidNewDraftORWI":               "0",
+		"hidManualyEdit":                "0",
+		"hidEditType":                   "0",
+		"hidTabIndex":                   "0",
+		"hidTabnumber":                  "0",
+		"hidReloadrid":                  "0",
+		"hidFkMeeting":                  fmt.Sprintf("%d", input.MeetingID),
+		"hidFklateflag":                 "0",
+		"hidIsLate":                     "false",
+		"hidIsForced":                   "false",
+		"hidImageValue":                 "0",
+		"hidToggleValue":                "0",
+		"hisIsFlagClicked":              "false",
+		"hidNotifyOnRevise":             "0",
+		"hidPrevContributionDetails":    "0",
+		"hidValueSaveContribMeeting":    "0",
+		"hidChkMeetingValSel":           "0",
+		"hidProxiedUser":                "0",
+		"hidIsProxy":                    "0",
+		"hidchkCC":                      "0",
+		"hidchkNotification":            "0",
+		"hidMainContactCc":              "0",
 		"hidMainContacttxtPersonalNote": "0",
-		"hidMainContactNotification": "0",
-		"hidMainContactEdit": "0",
-		"hidPostponelbl":  "0",
-		"hidMainContactPostpone": "0",
-		"hidSimilarWisCount": "0",
-		"hidCountSupportingComp": "0",
-		"hidCountKeywords": "0",
-		"hidRepeaterSupportingComp": "0",
-		"hidRepeaterKeywords": "0",
-		"hidClonedWiRef":  "0",
-		"hidOldReleatedWIs": "",
-		"hidNewReleatedWIsNew": "",
-		"hidChangeRelatedContrib": "",
-		"hidReleatedContribution": "",
-		"hidReleatedContribution1": "",
-		"hidRelatedWI":    "",
-		"hidRWI":          "",
-		"hidRWIDetails":   "",
-		"hidWPMWKI":       "",
-		"hidRevisedPWI":   "",
-		"hidRevisedPWIReference": "",
-		"hidWorkItemIds":  "",
-		"hidMeetingIds":   "",
-		"hidMeetingAllocationIds": "",
-		"hidAllocations":  "",
-		"hidMeetings":     "",
-		"hidMeetingNotes": "",
-		"hidSource":       input.Source,
-		"hidSourceType":   input.SourceType,
-		"hidSourceSelected": input.Source,
-		"hidSourceSelectedText": input.Source,
-		"hidSelectedOption": "",
-		"hidNewSourceValue": "0",
-		"hidDraftBase":    "http://portal.etsi.org/portal_latestdrafts/uploaddoc.asp?Big",
-		"hidHasFile":      "",
-		"hidDateAvailable": "",
-		"hidLateDate":     "",
-		"hidLateContribId": "0",
-		"hidLateContribMeetingId": "0",
-		"hidJustificationMsg": "",
-		"hidTesting":      "",
-		"hidCheckforeditorialchanges": "",
-		"hidFilledAtMaxima": "",
-		"hidCheckForSupportingCompany": "",
-		"hidDesignAssessment": "",
-		"hidAvalStas":     "True",
-		"hidStatusValue":  "Noted",
-		"hidSelectedMandate": "",
-		"hidContributionType": "",
-		"hidChkValues":    "",
-		"hidSetVersion":   "",
-		"hidTabNWI":       "",
-		"hidFinalNewWIStatus": "",
-		"hidSubmitMettingId": "",
-		"hidSubmitOldContributionId": "",
-		"hidContributionIdEdit": "0",
-		"hidContributionId": "",
-		"hidUID":          "",
-		"hidLongName":     input.LongName,
-		"hidTitle":        input.Title,
-		"hidAbstract":     input.Abstract,
-		"hidlblSourcevalue": input.Source,
-		"hidddlType":      fmt.Sprintf("%d", input.Type),
-		"hidddlMainContact": input.MainContact,
-		"hidddlCommitte":  fmt.Sprintf("%d", input.TBID),
-		"hidddlWICommitte": "0",
-		"hidddlWIReference": "0",
-		"hidddlVersion":   "0",
-		"hidddlRevisionOf": "",
-		"hidddlStandardType": "0",
-		"hidddlWIPCommitee": "0",
-		"hidddlWIPProject": "0",
-		"hidrbNew":        "0",
-		"hidrbCreateWIP":  "0",
-		"hidtxtVersion1":  "0",
-		"hidtxtVersion2":  "0",
-		"hidtxtVersion3":  "0",
-		"hidtxtRequestedWiReference1": "0",
-		"hidtxtRequestedWiReference2": "0",
-		"hidtxtFormaltitle1": "0",
-		"hidtxtFormaltitle2": "0",
-		"hidtxtFormaltitle3": "0",
-		"hidtxtWorkingTitle": "0",
-		"hidtxtScopeOfWork": "0",
-		"hidtxtWIPProject": "",
-		"hidtxtWIPCommitee": "",
-		"hidtxtRevisionof": "",
-		"hidtxtProcedure": "",
-		"hidtxtAdditionalContactInfo": "",
-		"hidtxtPersonalNote": "0",
-		"hidtxtRemarks":   "0",
-		"hidtxtCommentsAspects": "0",
-		"hidlblRapporteurValue": "0",
-		"hidProcedureValue": "0",
-		"hidHarmonizedValue": "0",
-		"hiddpWIEndorsed": "0",
-		"hiddpTBVoteInitiated": "0",
-		"hiddpTBVoteClosed": "0",
-		"hiddpMatureDraft": "0",
-		"hiddpTBAdoption": "0",
-		"hiddpStartWork":  "0",
-		"hiddpEarlyDraft": "0",
-		"hidpDraftForApproval": "0",
-		"hiddpStableDraft": "0",
-		"hiddpWgApproval": "0",
-		"hiddpTbApproval": "0",
-		"hidcbEnvironmentalAspects": "0",
-		"hidcbUsersConsumers": "0",
-		"hidcbWorkplaceAspects": "0",
-		"hidcbSMEAspects": "0",
-		"hidcbSecurityAspects": "",
-		"hidNewMeetingDetails": fmt.Sprintf("<b>%s</b>", resolveMeetingName(input.MeetingID)),
-		"hidMeetingAllocation": fmt.Sprintf("<b>%s</b>", resolveMeetingName(input.MeetingID)),
+		"hidMainContactNotification":    "0",
+		"hidMainContactEdit":            "0",
+		"hidPostponelbl":                "0",
+		"hidMainContactPostpone":        "0",
+		"hidSimilarWisCount":            "0",
+		"hidCountSupportingComp":        "0",
+		"hidCountKeywords":              "0",
+		"hidRepeaterSupportingComp":     "0",
+		"hidRepeaterKeywords":           "0",
+		"hidClonedWiRef":                "0",
+		"hidOldReleatedWIs":             "",
+		"hidNewReleatedWIsNew":          "",
+		"hidChangeRelatedContrib":       "",
+		"hidReleatedContribution":       "",
+		"hidReleatedContribution1":      "",
+		"hidRelatedWI":                  "",
+		"hidRWI":                        "",
+		"hidRWIDetails":                 "",
+		"hidWPMWKI":                     "",
+		"hidRevisedPWI":                 "",
+		"hidRevisedPWIReference":        "",
+		"hidWorkItemIds":                "",
+		"hidMeetingIds":                 "",
+		"hidMeetingAllocationIds":       "",
+		"hidAllocations":                "",
+		"hidMeetings":                   "",
+		"hidMeetingNotes":               "",
+		"hidSource":                     input.Source,
+		"hidSourceType":                 input.SourceType,
+		"hidSourceSelected":             input.Source,
+		"hidSourceSelectedText":         input.Source,
+		"hidSelectedOption":             "",
+		"hidNewSourceValue":             "0",
+		"hidDraftBase":                  "http://portal.etsi.org/portal_latestdrafts/uploaddoc.asp?Big",
+		"hidHasFile":                    "",
+		"hidDateAvailable":              "",
+		"hidLateDate":                   "",
+		"hidLateContribId":              "0",
+		"hidLateContribMeetingId":       "0",
+		"hidJustificationMsg":           "",
+		"hidTesting":                    "",
+		"hidCheckforeditorialchanges":   "",
+		"hidFilledAtMaxima":             "",
+		"hidCheckForSupportingCompany":  "",
+		"hidDesignAssessment":           "",
+		"hidAvalStas":                   "True",
+		"hidStatusValue":                "Noted",
+		"hidSelectedMandate":            "",
+		"hidContributionType":           "",
+		"hidChkValues":                  "",
+		"hidSetVersion":                 "",
+		"hidTabNWI":                     "",
+		"hidFinalNewWIStatus":           "",
+		"hidSubmitMettingId":            "",
+		"hidSubmitOldContributionId":    "",
+		"hidContributionIdEdit":         "0",
+		"hidContributionId":             "",
+		"hidUID":                        "",
+		"hidLongName":                   input.LongName,
+		"hidTitle":                      input.Title,
+		"hidAbstract":                   input.Abstract,
+		"hidlblSourcevalue":             input.Source,
+		"hidddlType":                    fmt.Sprintf("%d", input.Type),
+		"hidddlMainContact":             input.MainContact,
+		"hidddlCommitte":                fmt.Sprintf("%d", input.TBID),
+		"hidddlWICommitte":              "0",
+		"hidddlWIReference":             "0",
+		"hidddlVersion":                 "0",
+		"hidddlRevisionOf":              "",
+		"hidddlStandardType":            "0",
+		"hidddlWIPCommitee":             "0",
+		"hidddlWIPProject":              "0",
+		"hidrbNew":                      "0",
+		"hidrbCreateWIP":                "0",
+		"hidtxtVersion1":                "0",
+		"hidtxtVersion2":                "0",
+		"hidtxtVersion3":                "0",
+		"hidtxtRequestedWiReference1":   "0",
+		"hidtxtRequestedWiReference2":   "0",
+		"hidtxtFormaltitle1":            "0",
+		"hidtxtFormaltitle2":            "0",
+		"hidtxtFormaltitle3":            "0",
+		"hidtxtWorkingTitle":            "0",
+		"hidtxtScopeOfWork":             "0",
+		"hidtxtWIPProject":              "",
+		"hidtxtWIPCommitee":             "",
+		"hidtxtRevisionof":              "",
+		"hidtxtProcedure":               "",
+		"hidtxtAdditionalContactInfo":   "",
+		"hidtxtPersonalNote":            "0",
+		"hidtxtRemarks":                 "0",
+		"hidtxtCommentsAspects":         "0",
+		"hidlblRapporteurValue":         "0",
+		"hidProcedureValue":             "0",
+		"hidHarmonizedValue":            "0",
+		"hiddpWIEndorsed":               "0",
+		"hiddpTBVoteInitiated":          "0",
+		"hiddpTBVoteClosed":             "0",
+		"hiddpMatureDraft":              "0",
+		"hiddpTBAdoption":               "0",
+		"hiddpStartWork":                "0",
+		"hiddpEarlyDraft":               "0",
+		"hidpDraftForApproval":          "0",
+		"hiddpStableDraft":              "0",
+		"hiddpWgApproval":               "0",
+		"hiddpTbApproval":               "0",
+		"hidcbEnvironmentalAspects":     "0",
+		"hidcbUsersConsumers":           "0",
+		"hidcbWorkplaceAspects":         "0",
+		"hidcbSMEAspects":               "0",
+		"hidcbSecurityAspects":          "",
+		"hidNewMeetingDetails":          fmt.Sprintf("<b>%s</b>", resolveMeetingName(input.MeetingID)),
+		"hidMeetingAllocation":          fmt.Sprintf("<b>%s</b>", resolveMeetingName(input.MeetingID)),
 	}
 
 	for k, v := range overrides {
@@ -293,9 +300,7 @@ func (s *TDocService) CreateTDoc(input TDocCreateInput) (int, string, error) {
 // EditTDocProperties edits the metadata of an existing TDoc/contribution.
 func (s *TDocService) EditTDocProperties(input TDocEditInput) error {
 	// Fetch the existing contribution's edit form
-	editURL := fmt.Sprintf("https://portal.etsi.org/ngppapp/ContributionCreation.aspx?primarykeys=%d",
-		input.ContributionID)
-	editForm, err := s.client.Forms().FetchForm(editURL)
+	editForm, err := s.fetchCreationForm(input.ContributionID)
 	if err != nil {
 		return fmt.Errorf("fetching edit form for contribution %d: %w", input.ContributionID, err)
 	}
@@ -316,9 +321,9 @@ func (s *TDocService) EditTDocProperties(input TDocEditInput) error {
 	}
 
 	overrides := map[string]string{
-		"hidAction":       "UPDATE",
-		"hidIsanEditMode": "Edit",
-		"hidContributionId": fmt.Sprintf("%d", input.ContributionID),
+		"hidAction":             "UPDATE",
+		"hidIsanEditMode":       "Edit",
+		"hidContributionId":     fmt.Sprintf("%d", input.ContributionID),
 		"hidContributionIdEdit": fmt.Sprintf("%d", input.ContributionID),
 	}
 
@@ -353,6 +358,55 @@ func (s *TDocService) EditTDocProperties(input TDocEditInput) error {
 	return nil
 }
 
+// TDocMetadataFields is the curated, ordered metadata subset of a
+// contribution surfaced by the show surfaces (CLI table, MCP etsi_tdoc_show).
+// Field is the raw ASP.NET hidden field; Key the snake_case JSON key. Keep the
+// list here as the single source — do not fork it per surface.
+var TDocMetadataFields = []struct{ Field, Key string }{
+	{"hidContributionId", "contribution_id"},
+	{"hidUID", "uid"},
+	{"hidTitle", "title"},
+	{"hidLongName", "long_name"},
+	{"hidAbstract", "abstract"},
+	{"hidSource", "source"},
+	{"hidSourceType", "source_type"},
+	{"hidStatusValue", "status"},
+	{"hidddlType", "type"},
+	{"hndCommunityName", "committee"},
+	{"hidNewMeetingDetails", "meeting"},
+	{"hidddlMainContact", "main_contact"},
+	{"hidContributionFor", "contribution_for"},
+	{"hidAction", "action"},
+	{"hidIsanEditMode", "edit_mode"},
+}
+
+// TDocMetadataValue returns the curated raw-field value, ok=false when the
+// field is absent, empty or the placeholder "0" (the show-table filtering).
+func TDocMetadataValue(raw map[string]string, field string) (string, bool) {
+	v, ok := raw[field]
+	if !ok || v == "" || v == "0" {
+		return "", false
+	}
+	return v, true
+}
+
+// GetTDocMetadata fetches a contribution's ContributionCreation form and
+// returns the curated metadata subset as snake_case keys (see
+// TDocMetadataFields). Requires an authenticated session.
+func (s *TDocService) GetTDocMetadata(contributionID int) (map[string]string, error) {
+	form, err := s.fetchCreationForm(contributionID)
+	if err != nil {
+		return nil, fmt.Errorf("fetching contribution %d: %w", contributionID, err)
+	}
+	meta := make(map[string]string)
+	for _, f := range TDocMetadataFields {
+		if v, ok := TDocMetadataValue(form.RawFields, f.Field); ok {
+			meta[f.Key] = v
+		}
+	}
+	return meta, nil
+}
+
 // UploadFile uploads a file to an existing TDoc/contribution.
 // Uses the existing form engine's UploadFile method.
 func (s *TDocService) UploadFile(contributionID int, filename string, fileContent io.Reader) error {
@@ -376,25 +430,25 @@ func (s *TDocService) UploadFile(contributionID int, filename string, fileConten
 
 	// Build extra fields
 	extraFields := map[string]string{
-		"hidContributionId": fmt.Sprintf("%d", contributionID),
-		"hidAction":         "UPLOAD",
-		"hidFileName":       filename,
-		"hidIsForced":       "0",
-		"hidIsLate":         "0",
-		"hidToggleValue":    "0",
-		"hisIsFlagClicked":  "0",
-		"hidImageValue":     "0",
-		"hidNotifyOnUpload": "0",
-		"hidCurrentUserId":  "0",
-		"hidOldMainContact": "0",
-		"hidTbId":           "0",
-		"hidContributionUID": "0",
-		"hidMainContactCc":  "0",
+		"hidContributionId":             fmt.Sprintf("%d", contributionID),
+		"hidAction":                     "UPLOAD",
+		"hidFileName":                   filename,
+		"hidIsForced":                   "0",
+		"hidIsLate":                     "0",
+		"hidToggleValue":                "0",
+		"hisIsFlagClicked":              "0",
+		"hidImageValue":                 "0",
+		"hidNotifyOnUpload":             "0",
+		"hidCurrentUserId":              "0",
+		"hidOldMainContact":             "0",
+		"hidTbId":                       "0",
+		"hidContributionUID":            "0",
+		"hidMainContactCc":              "0",
 		"hidMainContacttxtPersonalNote": "0",
-		"hidMainContactNotification": "0",
-		"hidMainContactEdit": "0",
-		"hidLateContribId":  "0",
-		"hidLateContribMeetingId": "0",
+		"hidMainContactNotification":    "0",
+		"hidMainContactEdit":            "0",
+		"hidLateContribId":              "0",
+		"hidLateContribMeetingId":       "0",
 	}
 
 	// Read the file content
@@ -410,6 +464,32 @@ func (s *TDocService) UploadFile(contributionID int, filename string, fileConten
 	}
 
 	return nil
+}
+
+// UploadFilePath uploads the file at a local (server-side) path to an
+// existing TDoc/contribution; the stored filename is the path's base name
+// (both / and \ separators, so Windows-style paths work on every platform).
+// Shared by the CLI upload command and the MCP etsi_tdoc_upload tool.
+// Returns the filename stored with the contribution.
+func (s *TDocService) UploadFilePath(contributionID int, path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", fmt.Errorf("opening file %s: %w", path, err)
+	}
+	defer f.Close()
+
+	filename := path
+	if idx := strings.LastIndex(path, "/"); idx >= 0 {
+		filename = path[idx+1:]
+	}
+	if idx := strings.LastIndex(path, "\\"); idx >= 0 {
+		filename = path[idx+1:]
+	}
+
+	if err := s.UploadFile(contributionID, filename, f); err != nil {
+		return "", err
+	}
+	return filename, nil
 }
 
 // resolveCommunityName returns the community name for a TBID.
