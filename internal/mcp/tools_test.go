@@ -117,6 +117,14 @@ func newStubDeps(t *testing.T) *stubDeps {
 			w.Header().Set("Content-Type", "application/json")
 			fmt.Fprint(w, `[{"Code":"D","Key":1,"Name":"Delegate","Selected":false},{"Code":"CH","Key":2,"Name":"Chair","Selected":false}]`)
 		},
+		"/Portal_WI/form1.asp": func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/html")
+			fmt.Fprint(w, `<html><body><table summary="Results">`+
+				`<tr class="BANNER"><th colspan="7">STQ</th></tr>`+
+				`<tr class="ODD"><td><a>DEG/STQ-0001</a><br>Portable test methods</td><td></td><td></td>`+
+				`<td>1.0.0</td><td>Published</td><td></td><td>Doe, John</td></tr>`+
+				`</table></body></html>`)
+		},
 		"/ngppapp/ContributionPortlet.aspx": func(w http.ResponseWriter, r *http.Request) {
 			if r.URL.Query().Has("MeetingID") {
 				// tdoc list flow (ASP.NET postback) stays on its error path.
@@ -200,6 +208,7 @@ var knownTools = []string{
 	"etsi_documents_url",
 	"etsi_documents_download",
 	"etsi_meeting_roles",
+	"etsi_workitems",
 }
 
 func TestKnownToolsPresent(t *testing.T) {
@@ -319,6 +328,7 @@ func TestAuthToolsEnsureSessionThenSucceed(t *testing.T) {
 		{"etsi_registration_cancel", `{"meeting_id":1}`, `"cancelled":true`, false},
 		{"etsi_meeting_permissions", `{"meeting_id":1}`, `"CanWrite":true`, false},
 		{"etsi_meeting_roles", `{"meeting_id":1}`, `"Name":"Delegate"`, false},
+		{"etsi_workitems", `{"tc":"STQ"}`, `"DEG/STQ-0001"`, false},
 		{"etsi_documents_url", `{"uid":"339450"}`, viewerURL, false},
 		{"etsi_documents_url", `{"uid":"STQ(26)082029"}`, viewerURL, false},
 		{"etsi_documents_download", `{"uid":"STQ(26)082029"}`, `"path":"STQ-26-082029.pdf","filename":"STQ-26-082029.pdf"`, true},
