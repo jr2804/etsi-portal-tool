@@ -1061,3 +1061,35 @@ func TestLoadTemplatesConcurrentSafe(t *testing.T) {
 		}
 	}
 }
+
+func TestResolveMeetingTBIDsNoClientSideExpansion(t *testing.T) {
+	// STQ=275, STQ Mobile=634: with the pre-fix ResolveTCsWithChildren call,
+	// recursive=true would have returned [275 634]. The fix must return the
+	// parsed top-level TBIDs only; expansion happens server-side via
+	// IncludeChildTbs.
+	for _, spec := range []string{"STQ", "stq", "275"} {
+		ids, err := resolveMeetingTBIDs(spec)
+		if err != nil {
+			t.Fatalf("resolveMeetingTBIDs(%q): %v", spec, err)
+		}
+		if len(ids) != 1 || ids[0] != 275 {
+			t.Errorf("resolveMeetingTBIDs(%q) = %v, want [275] (no client-side expansion)", spec, ids)
+		}
+	}
+}
+
+func TestResolveMeetingTBIDsEmptySpecFallsBackToSTQ(t *testing.T) {
+	ids, err := resolveMeetingTBIDs("")
+	if err != nil {
+		t.Fatalf("resolveMeetingTBIDs(\"\"): %v", err)
+	}
+	if len(ids) != 1 || ids[0] != 275 {
+		t.Errorf("resolveMeetingTBIDs(\"\") = %v, want [275]", ids)
+	}
+}
+
+func TestResolveMeetingTBIDsInvalidSpec(t *testing.T) {
+	if _, err := resolveMeetingTBIDs("NOSUCHTC"); err == nil {
+		t.Fatal("expected error for unknown TC spec")
+	}
+}
