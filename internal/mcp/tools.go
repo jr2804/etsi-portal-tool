@@ -7,6 +7,7 @@ package mcp
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"sort"
 	"strings"
 
@@ -177,7 +178,93 @@ func Tools(d Deps) []Tool {
 				if err != nil {
 					return "", err
 				}
-				return marshal(td)
+				// tdocGetOutput embeds the scraped metadata and adds the portal
+				// viewer/download URL derived from the numeric ID (parity with the
+				// CLI 'documents get' Download row).
+				type tdocGetOutput struct {
+					*portal.ScrapedTDoc
+					DownloadURL string `json:"download_url,omitempty"`
+				}
+				out := tdocGetOutput{ScrapedTDoc: td}
+				if td.NumericID != "" {
+					out.DownloadURL = portal.ContributionViewerURL(td.NumericID)
+				}
+				return marshal(out)
+			}),
+		},
+		{
+			Name:        "etsi_documents_url",
+			Description: "Resolve a TDoc UID to the portal contribution viewer URL (the page that serves the document download). Accepts a numeric ID (no resolution needed) or a display UID (e.g. \"STQ(26)082029\", resolved by searching the portal like the CLI 'documents url' command). Requires login.",
+			InputSchema: obj(map[string]any{
+				"uid": prop("string", true, "TDoc UID: numeric ID (\"339450\") or display UID (\"STQ(26)082029\")."),
+			}),
+			Handler: withClient(true, func(raw json.RawMessage, pc *portal.Client) (string, error) {
+				var a struct {
+					UID string `json:"uid"`
+				}
+				if err := parseArgs(raw, &a); err != nil {
+					return "", err
+				}
+				uid := strings.TrimSpace(a.UID)
+				if uid == "" {
+					return "", fmt.Errorf("uid is required")
+				}
+				numeric := uid
+				if !isNumeric(uid) {
+					doc, err := pc.Documents().ResolveUID(uid)
+					if err != nil {
+						return "", err
+					}
+					numeric = doc.NumericID
+				}
+				return marshal(struct {
+					URL string `json:"url"`
+				}{URL: portal.ContributionViewerURL(numeric)})
+			}),
+		},
+		{
+			Name:        "etsi_documents_download",
+			Description: "Download a TDoc document file (PDF/zip/doc) by UID and write it to disk. The file is written to output (default: the portal-provided filename in the current working directory); the binary is never embedded in the tool result — it returns {path, filename, bytes}. Requires login.",
+			InputSchema: obj(map[string]any{
+				"uid":    prop("string", true, "TDoc UID: numeric ID (\"339450\") or display UID (\"STQ(26)082029\")."),
+				"output": prop("string", false, "Output file path (default: portal-provided filename in the working directory)."),
+			}),
+			Handler: withClient(true, func(raw json.RawMessage, pc *portal.Client) (string, error) {
+				var a struct {
+					UID    string `json:"uid"`
+					Output string `json:"output"`
+				}
+				if err := parseArgs(raw, &a); err != nil {
+					return "", err
+				}
+				uid := strings.TrimSpace(a.UID)
+				if uid == "" {
+					return "", fmt.Errorf("uid is required")
+				}
+				numeric := uid
+				if !isNumeric(uid) {
+					doc, err := pc.Documents().ResolveUID(uid)
+					if err != nil {
+						return "", err
+					}
+					numeric = doc.NumericID
+				}
+				data, filename, err := pc.Documents().DownloadTDoc(numeric)
+				if err != nil {
+					return "", err
+				}
+				outPath := a.Output
+				if outPath == "" {
+					outPath = filename
+				}
+				if err := os.WriteFile(outPath, data, 0644); err != nil {
+					return "", fmt.Errorf("writing %s: %w", outPath, err)
+				}
+				return marshal(struct {
+					Path     string `json:"path"`
+					Filename string `json:"filename"`
+					Bytes    int    `json:"bytes"`
+				}{Path: outPath, Filename: filename, Bytes: len(data)})
 			}),
 		},
 		{
@@ -284,6 +371,26 @@ func Tools(d Deps) []Tool {
 				return marshal(perms)
 			}),
 		},
+		{
+			Name:        "etsi_meeting_roles",
+			Description: "List the available roles for a meeting (Delegate, Chair, Vice Chair, Secretary, etc.). Requires login.",
+			InputSchema: obj(map[string]any{
+				"meeting_id": prop("integer", true, "Numeric meeting ID."),
+			}),
+			Handler: withClient(true, func(raw json.RawMessage, pc *portal.Client) (string, error) {
+				var a struct {
+					MeetingID int `json:"meeting_id"`
+				}
+				if err := parseArgs(raw, &a); err != nil {
+					return "", err
+				}
+				roles, err := pc.Meetings().GetRoles(a.MeetingID)
+				if err != nil {
+					return "", err
+				}
+				return marshal(roles)
+			}),
+		},
 	}
 }
 
@@ -335,6 +442,20 @@ func obj(props map[string]any) map[string]interface{} {
 }
 
 // ---- arg helpers ----------------------------------------------------------
+
+// isNumeric reports whether s consists entirely of digits (a portal numeric
+// TDoc ID). Display UIDs like "STQ(26)082029" need resolution instead.
+func isNumeric(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, c := range s {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
+}
 
 // parseArgs unmarshals tool arguments into dst. Empty or JSON-null arguments
 // leave dst at its zero value (tools then validate required fields).

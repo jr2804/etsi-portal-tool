@@ -35,10 +35,10 @@ type jsonrpcRequest struct {
 
 // jsonrpcResponse is a single outgoing JSON-RPC response.
 type jsonrpcResponse struct {
-	JSONRPC string        `json:"jsonrpc"`
-	ID      interface{}   `json:"id,omitempty"`
-	Result  interface{}   `json:"result,omitempty"`
-	Error   *rpcError     `json:"error,omitempty"`
+	JSONRPC string      `json:"jsonrpc"`
+	ID      interface{} `json:"id,omitempty"`
+	Result  interface{} `json:"result,omitempty"`
+	Error   *rpcError   `json:"error,omitempty"`
 }
 
 // rpcError is a JSON-RPC error object.
