@@ -5,7 +5,10 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"golang.org/x/term"
 )
 
 const testPassphrase = "correct-horse-battery-staple"
@@ -356,21 +359,33 @@ func marshalForTest(v any) ([]byte, error) {
 	return json.Marshal(v)
 }
 
-func TestEnvPassphrase(t *testing.T) {
-	t.Setenv("ETSI_VAULT_PASSPHRASE", "from-env")
-	p, err := envPassphrase()
+func TestDefaultPassphrasePrefersEnv(t *testing.T) {
+	t.Setenv(EnvPassphrase, "from-env")
+	p, err := defaultPassphrase()
 	if err != nil {
-		t.Fatalf("envPassphrase: %v", err)
+		t.Fatalf("defaultPassphrase: %v", err)
 	}
 	if p != "from-env" {
 		t.Errorf("got %q, want %q", p, "from-env")
 	}
 }
 
-func TestEnvPassphraseNotSet(t *testing.T) {
-	os.Unsetenv("ETSI_VAULT_PASSPHRASE")
-	_, err := envPassphrase()
+// Regression guard: without the env var the provider must fall back to an
+// interactive prompt. It used to fail outright with "no interactive prompt
+// available", which made every vault command unusable after `vault init`.
+// With no TTY the error must still name the env var so the headless route is
+// discoverable.
+func TestDefaultPassphraseWithoutEnvFallsBackToPrompt(t *testing.T) {
+	t.Setenv(EnvPassphrase, "")
+	if term.IsTerminal(int(os.Stdin.Fd())) {
+		t.Skip("stdin is a terminal here; the interactive prompt would block")
+	}
+
+	_, err := defaultPassphrase()
 	if err == nil {
-		t.Fatal("expected error when ETSI_VAULT_PASSPHRASE is not set")
+		t.Fatal("expected an error when stdin is not a terminal")
+	}
+	if !strings.Contains(err.Error(), EnvPassphrase) {
+		t.Errorf("error = %q, want it to mention %s", err.Error(), EnvPassphrase)
 	}
 }

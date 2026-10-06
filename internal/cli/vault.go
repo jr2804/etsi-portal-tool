@@ -18,10 +18,22 @@ var vaultCmd = &cobra.Command{
 	Short: "Manage the encrypted credential vault",
 	Long: `Manage the encrypted credential vault at ~/.config/etsi-portal-tool/<profile>/vault.enc.
 
-The vault stores exactly one ETSI credential pair (username + password).
-Credentials are encrypted with AES-256-GCM, key derived via Argon2id from
-your master passphrase. Use ETSI_VAULT_PASSPHRASE env var for headless/agent
-use, or omit it for interactive terminal prompt.`,
+The vault stores exactly one ETSI credential pair (username + password),
+encrypted with AES-256-GCM under a key derived from your master passphrase
+via Argon2id.
+
+TWO DIFFERENT SECRETS are involved — do not confuse them:
+
+  1. Vault master passphrase — you choose it at 'vault init' (prompted twice).
+     It protects the vault file and is required by every vault operation.
+     Set ETSI_VAULT_PASSPHRASE to skip the prompt (headless / agent use).
+  2. ETSI account password — your portal.etsi.org password. This is the value
+     stored INSIDE the vault (by 'vault set'), not the key to it.
+
+Prompts you will see:
+
+  "Vault master passphrase: "  secret 1 (skip with ETSI_VAULT_PASSPHRASE)
+  "Password: "                 secret 2 (your ETSI account password)`,
 }
 
 var vaultInitCmd = &cobra.Command{
@@ -29,7 +41,14 @@ var vaultInitCmd = &cobra.Command{
 	Short: "Create a new encrypted vault",
 	Long: `Create a new encrypted vault at ~/.config/etsi-portal-tool/<profile>/vault.enc.
 
-You'll be prompted for a master passphrase (or use ETSI_VAULT_PASSPHRASE).
+You'll be prompted for a master passphrase (twice, to confirm). Remember it:
+it protects the vault file and is required by every later vault/--vault
+operation. It is NOT your ETSI account password — that is stored inside the
+vault afterwards with 'vault set'.
+
+Set ETSI_VAULT_PASSPHRASE to supply the master passphrase non-interactively
+(headless / agent / CI use).
+
 WARNING: This will overwrite any existing vault!
 
 If an old version 1 vault is detected, re-run with --force to recreate it.`,
@@ -68,13 +87,21 @@ var vaultSetCmd = &cobra.Command{
 	Short: "Store the ETSI credential pair in the vault",
 	Long: `Store the ETSI credential pair in the encrypted vault.
 
-If [password] is omitted, the password is read interactively (use
-ETSI_VAULT_PASSPHRASE for headless/agent use).
+Two secrets are involved (run 'vault --help' for the full explanation):
+
+  "Password: "                 -> your ETSI ACCOUNT password (the value that is
+                                  stored in the vault). Pass it as the second
+                                  positional argument to skip this prompt.
+  "Vault master passphrase: "  -> the passphrase you chose at 'vault init'
+                                  (the key to the vault). Set
+                                  ETSI_VAULT_PASSPHRASE to skip this prompt.
 
 Examples:
 
-  etsi-portal-tool -p <profile> vault set <username>            # password prompted
-  etsi-portal-tool -p <profile> vault set <username> <password> # password on the CLI`,
+  etsi-portal-tool -p <profile> vault set <username>            # both prompted
+  etsi-portal-tool -p <profile> vault set <username> <password> # ETSI password on the CLI
+  ETSI_VAULT_PASSPHRASE=... etsi-portal-tool -p <profile> vault set <username>
+`,
 	Args: validateVaultSetArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		username := args[0]
@@ -115,6 +142,9 @@ var vaultGetCmd = &cobra.Command{
 	Use:   "get",
 	Short: "Retrieve the stored ETSI credential",
 	Long: `Retrieve the stored ETSI credential.
+
+The vault master passphrase is prompted ("Vault master passphrase: "), or
+taken from ETSI_VAULT_PASSPHRASE when set.
 
 By default the password is masked. Pass --show-password to display it in
 cleartext (useful for debugging; avoid in shared terminals).`,

@@ -23,7 +23,9 @@ vault, then log in with `--vault`. All commands require `-p <profile>` (or
 etsi-portal-tool -p mywork vault init
 # (prompts for a master passphrase twice — remember it)
 
-# 2. Store your ETSI login (password is prompted, never echoed)
+# 2. Store your ETSI login. Two prompts, two different secrets:
+#    "Password:"                -> your ETSI account password (stored in the vault)
+#    "Vault master passphrase:" -> the passphrase chosen in step 1 (key to the vault)
 etsi-portal-tool -p mywork vault set <your-username>
 
 # 3. Log in (master passphrase is prompted)
@@ -102,16 +104,17 @@ go build -o bin/etsi-portal-tool ./cmd/etsi-portal-tool/
 ## Quick start
 
 ```bash
-# 1. Create the encrypted vault and store your ETSI credentials
-etsi-portal-tool vault init
-etsi-portal-tool vault set etsi <your-username>   # prompts for the password
+# 1. Create the encrypted vault and store your ETSI credentials.
+#    A profile is required: -p <name> (or ETSI_PORTAL_TOOL_PROFILE).
+etsi-portal-tool -p mywork vault init
+etsi-portal-tool -p mywork vault set <your-username>   # "Password:" = ETSI account password
 
 # 2. Log in and verify (caches the session)
-etsi-portal-tool auth login --vault --verify
+etsi-portal-tool -p mywork auth login --vault --verify
 
 # 3. Use it
-etsi-portal-tool tc list
-etsi-portal-tool meetings list --tc STQ -r
+etsi-portal-tool -p mywork tc list
+etsi-portal-tool -p mywork meetings list --tc STQ -r
 ```
 
 The session is cached at `~/.config/etsi-portal-tool/<profile>/session.json` and reused by every
@@ -160,21 +163,24 @@ Set `ETSI_PORTAL_TOOL_HOME` to relocate the whole tree (any platform), or
 A profile is a complete, isolated identity: its own vault, cached session and
 settings. Use one per account so two logins coexist without logging out.
 
-The profile name defaults to your **OS login name**, and is configurable:
+The profile is **required** — there is no implicit default, and your OS login
+name is never used (an ETSI login name has no relation to the local account,
+so silently picking it would leak a personal identity into the state path):
 
 | Priority | Source |
 |----------|--------|
 | 1 | `-p, --profile <name>` |
 | 2 | `ETSI_PORTAL_TOOL_PROFILE` environment variable |
-| 3 | Your OS login name (sanitized; `default` if it can't be determined) |
+
+State lives under `~/.config/etsi-portal-tool/<profile>/`.
 
 ```bash
-# Account 1 — your login-name profile
-etsi-portal-tool vault init && etsi-portal-tool vault set etsi alice
-etsi-portal-tool auth login --vault
+# Account 1 — profile "mywork"
+etsi-portal-tool -p mywork vault init && etsi-portal-tool -p mywork vault set <your-username>
+etsi-portal-tool -p mywork auth login --vault
 
 # Account 2 — separate vault and session, same binary
-etsi-portal-tool -p acct2 vault init && etsi-portal-tool -p acct2 vault set etsi bob
+etsi-portal-tool -p acct2 vault init && etsi-portal-tool -p acct2 vault set <other-username>
 etsi-portal-tool -p acct2 auth login --vault
 
 etsi-portal-tool -p acct2 meetings list --tc STQ -r   # as bob
@@ -212,20 +218,24 @@ Pick exactly one mode per `auth login` call:
 Add `--verify` to probe `IsLoggedIn` after authenticating.
 
 ```bash
-etsi-portal-tool auth login --vault --verify
-etsi-portal-tool auth login --cookies "GItbid=275; ASPSESSIONID...=...; .ASPXAUTH=..."
-etsi-portal-tool auth login --browser
+etsi-portal-tool -p mywork auth login --vault --verify
+etsi-portal-tool -p mywork auth login --cookies "GItbid=275; ASPSESSIONID...=...; .ASPXAUTH=..."
+etsi-portal-tool -p mywork auth login --browser
 ```
 
 ### Managing the vault
 
+The vault stores exactly one ETSI credential pair (username + password) —
+there are no per-service entries. Two different secrets are involved: the
+**vault master passphrase** (chosen at `vault init`, protects the file) and
+your **ETSI account password** (stored inside it).
+
 ```bash
-etsi-portal-tool vault init          # create ~/.config/etsi-portal-tool/<profile>/vault.enc
-etsi-portal-tool vault set etsi      # add/update a service (prompts for the password)
-etsi-portal-tool vault list
-etsi-portal-tool vault get etsi
-etsi-portal-tool vault rm etsi
-etsi-portal-tool vault passwd        # change the master passphrase
+etsi-portal-tool -p mywork vault init            # create vault.enc; prompts for the master passphrase twice
+etsi-portal-tool -p mywork vault set <username>  # store the ETSI pair; prompts "Password:" then the master passphrase
+etsi-portal-tool -p mywork vault get             # show the stored username (--show-password to reveal)
+etsi-portal-tool -p mywork vault rm              # remove the stored credential pair
+etsi-portal-tool -p mywork vault passwd          # change the master passphrase
 ```
 
 For headless or agent use, set the passphrase in the environment so nothing
@@ -233,7 +243,7 @@ prompts:
 
 ```bash
 export ETSI_VAULT_PASSPHRASE="your-master-passphrase"
-etsi-portal-tool auth login --vault
+etsi-portal-tool -p mywork auth login --vault
 ```
 
 ### Multiple accounts

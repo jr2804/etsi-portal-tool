@@ -76,22 +76,44 @@ etsi-portal-tool auth login --verify
 ### 2. Vault (fallback, recommended for headless/agent use)
 
 Encrypted vault at `~/.config/etsi-portal-tool/<profile>/vault.enc`
-(Argon2id + AES-256-GCM).
+(Argon2id + AES-256-GCM). Two **different** secrets are involved — this trips
+people up:
+
+| Secret | Where it comes from | Prompt |
+|---|---|---|
+| Vault master passphrase | You choose it at `vault init` (prompted twice, remember it) | `Vault master passphrase: ` |
+| ETSI account password | Your portal.etsi.org password, stored *inside* the vault | `Password: ` |
+
+Both are prompted by `vault set`; `ETSI_VAULT_PASSPHRASE` replaces only the
+**master passphrase** prompt (never the ETSI one). Every vault command needs
+the master passphrase.
 
 ```bash
-# Initialize vault, store credentials (prompts for master passphrase)
-etsi-portal-tool vault init
-etsi-portal-tool vault set <username>
+# Initialize vault (prompts for the master passphrase twice)
+etsi-portal-tool -p <profile> vault init
 
-# Also: vault get, vault passwd (change passphrase), vault rm
+# Store the ETSI pair: "Password:" = ETSI account password, then the master passphrase
+etsi-portal-tool -p <profile> vault set <username>
 
-# Login from vault
-etsi-portal-tool auth login --vault --verify
+# Verify what is stored (--show-password reveals it)
+etsi-portal-tool -p <profile> vault get
 
-# Headless: set ETSI_VAULT_PASSPHRASE env var
-export ETSI_VAULT_PASSPHRASE="your-master-passphrase"
-etsi-portal-tool auth login --vault
+# Also: vault passwd (change the master passphrase), vault rm (drop the pair)
+
+# Log in from the vault
+etsi-portal-tool -p <profile> auth login --vault --verify
+
+# Headless / agent / CI: supply the MASTER passphrase via env so it cannot prompt
+$env:ETSI_VAULT_PASSPHRASE = "your-master-passphrase"   # bash: export ...
+etsi-portal-tool -p <profile> vault set <username> <your-etsi-password>   # non-interactive
 ```
+
+Gotchas:
+
+- Passing the ETSI password as the second positional puts it in your shell
+  history — prefer the prompt on a shared machine.
+- A wrong master passphrase fails with `decrypting vault (wrong passphrase?)`.
+- `-p` is a global flag: put it before the subcommand (`-p <profile> vault set ...`).
 
 ### 3. Browser (bypasses IP rate limits)
 

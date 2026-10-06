@@ -31,10 +31,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 
 	"golang.org/x/crypto/argon2"
+	"golang.org/x/term"
 )
 
 const (
@@ -57,6 +57,13 @@ const (
 
 	// currentVersion is the on-disk format version written by this package.
 	currentVersion = 2
+
+	// EnvPassphrase is the env var holding the vault master passphrase. When
+	// set it is used instead of prompting (headless / agent / CI use).
+	EnvPassphrase = "ETSI_VAULT_PASSPHRASE"
+
+	// passphrasePrompt is shown when the passphrase must be read interactively.
+	passphrasePrompt = "Vault master passphrase:"
 )
 
 // ErrOutdatedFormat is returned when the on-disk vault uses the version 1
@@ -104,10 +111,13 @@ func WithPassphraseFunc(fn func() (string, error)) Option {
 
 // Open opens or creates a vault in the given directory.
 // If the vault file doesn't exist yet, call Init() to create it.
+//
+// The master passphrase is resolved by defaultPassphrase: the
+// ETSI_VAULT_PASSPHRASE env var when set, otherwise an interactive prompt.
 func Open(configDir string, opts ...Option) (*Vault, error) {
 	v := &Vault{
 		path:           filepath.Join(configDir, vaultFile),
-		passphraseFunc: envPassphrase,
+		passphraseFunc: defaultPassphrase,
 	}
 	for _, o := range opts {
 		o(v)
@@ -352,28 +362,22 @@ func decryptAESGCM(key, nonce, ciphertext []byte) ([]byte, error) {
 	return gcm.Open(nil, nonce, ciphertext, nil)
 }
 
-// envPassphrase reads the passphrase from the ETSI_VAULT_PASSPHRASE env var.
-func envPassphrase() (string, error) {
-	if p := os.Getenv("ETSI_VAULT_PASSPHRASE"); p != "" {
+// defaultPassphrase resolves the vault master passphrase: ETSI_VAULT_PASSPHRASE
+// when set (headless / agent / CI use), otherwise an interactive prompt with
+// echo disabled. The passphrase is never echoed and never written to disk.
+func defaultPassphrase() (string, error) {
+	if p := os.Getenv(EnvPassphrase); p != "" {
 		return p, nil
 	}
-	return "", errors.New("ETSI_VAULT_PASSPHRASE not set and no interactive prompt available")
-}
 
-// PromptPassphrase returns a passphrase-reading function that tries the env var
-// first, then falls back to prompting on the terminal. The prompt argument is
-// the text to display (e.g. "Vault passphrase:").
-func PromptPassphrase(prompt string) func() (string, error) {
-	return func() (string, error) {
-		if p := os.Getenv("ETSI_VAULT_PASSPHRASE"); p != "" {
-			return p, nil
-		}
-		fmt.Fprintf(os.Stderr, "%s ", prompt)
-		var pass string
-		n, err := fmt.Scanln(&pass)
-		if err != nil || n == 0 || pass == "" {
-			return "", errors.New("no passphrase provided")
-		}
-		return strings.TrimSpace(pass), nil
+	fmt.Fprintf(os.Stderr, "%s ", passphrasePrompt)
+	pw, err := term.ReadPassword(int(os.Stdin.Fd()))
+	fmt.Fprintln(os.Stderr)
+	if err != nil {
+		return "", fmt.Errorf("reading vault passphrase: %w (set %s for headless use)", err, EnvPassphrase)
 	}
+	if len(pw) == 0 {
+		return "", errors.New("vault master passphrase cannot be empty")
+	}
+	return string(pw), nil
 }

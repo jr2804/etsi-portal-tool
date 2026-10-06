@@ -13,17 +13,17 @@ authenticated encryption. Pure Go, no CGO. Stores service credentials
 | Responsibility                              | Owned by                                   |
 | ------------------------------------------- | ------------------------------------------ |
 | Vault lifecycle (init/open/read/write)      | `Vault` type                               |
-| Credential CRUD (get/set/delete/list)       | `Vault` methods                            |
+| Credential CRUD (get/set/clear)             | `Vault` methods                            |
 | Passphrase management (init, change)        | `Vault.Init()`, `Vault.ChangePassphrase()` |
-| Passphrase sourcing (env var + interactive) | `envPassphrase()`, `PromptPassphrase()`    |
+| Passphrase sourcing (env var + interactive) | `defaultPassphrase()` (`WithPassphraseFunc` to override) |
 | Config directory discovery                  | `ConfigDir()`                              |
 
 ## Local Contracts
 
 - **File format:** `[0:32] Argon2id salt | [32:44] AES-GCM nonce | [44:] ciphertext + 16-byte auth tag`
-- **Plaintext JSON:** `{"version":1,"entries":{"service":{"username":"u","password":"p"}}}`
+- **Plaintext JSON (version 2):** `{"version":2,"username":"u","password":"p"}` — one credential pair, no per-service entries. Version 1 vaults (entries map) are rejected at load with a migration hint.
 - **Argon2id params:** time=3, mem=64MB, threads=4, keylen=256 bits.
-- **Passphrase reads:** `ETSI_VAULT_PASSPHRASE` env var first (headless/agent mode), fall back to terminal prompt.
+- **Passphrase reads:** `ETSI_VAULT_PASSPHRASE` env var first (headless/agent mode), otherwise an interactive prompt with echo disabled. There is no env-only dead end: an unusable prompt surfaces an error naming the env var.
 - **`Vault.Set()` flushes immediately** after every write (sync to disk).
 - **`Vault.flushLocked()`** re-prompts for passphrase on every write. This is intentional (security over convenience trade-off).
 - **Permissions:** vault directory 0700, vault file 0600.
