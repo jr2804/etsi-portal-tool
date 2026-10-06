@@ -3,7 +3,6 @@ package cli
 
 import (
 	"fmt"
-	"os"
 	"strconv"
 	"strings"
 
@@ -243,22 +242,8 @@ Examples:
 			return err
 		}
 
-		f, err := os.Open(filePath)
+		filename, err := pc.TDocs().UploadFilePath(contribID, filePath)
 		if err != nil {
-			return fmt.Errorf("opening file %s: %w", filePath, err)
-		}
-		defer f.Close()
-
-		// Extract filename from path
-		filename := filePath
-		if idx := strings.LastIndex(filePath, "/"); idx >= 0 {
-			filename = filePath[idx+1:]
-		}
-		if idx := strings.LastIndex(filePath, "\\"); idx >= 0 {
-			filename = filePath[idx+1:]
-		}
-
-		if err := pc.TDocs().UploadFile(contribID, filename, f); err != nil {
 			return fmt.Errorf("uploading file to TDoc %d: %w", contribID, err)
 		}
 
@@ -311,29 +296,30 @@ Examples:
 
 		pterm.DefaultSection.Println(fmt.Sprintf("TDoc %d", contribID))
 
-		// Display key metadata fields
-		fieldLabels := []struct{ label, field string }{
-			{"Contribution ID", "hidContributionId"},
-			{"UID", "hidUID"},
-			{"Title", "hidTitle"},
-			{"Long Name", "hidLongName"},
-			{"Abstract", "hidAbstract"},
-			{"Source", "hidSource"},
-			{"Source Type", "hidSourceType"},
-			{"Status", "hidStatusValue"},
-			{"Type", "hidddlType"},
-			{"Committee", "hndCommunityName"},
-			{"Meeting", "hidNewMeetingDetails"},
-			{"Main Contact", "hidddlMainContact"},
-			{"Contribution For", "hidContributionFor"},
-			{"Action", "hidAction"},
-			{"Edit Mode", "hidIsanEditMode"},
+		// Display key metadata fields (curated subset owned by the portal
+		// package; labels are presentation-only).
+		metaLabels := map[string]string{
+			"contribution_id":  "Contribution ID",
+			"uid":              "UID",
+			"title":            "Title",
+			"long_name":        "Long Name",
+			"abstract":         "Abstract",
+			"source":           "Source",
+			"source_type":      "Source Type",
+			"status":           "Status",
+			"type":             "Type",
+			"committee":        "Committee",
+			"meeting":          "Meeting",
+			"main_contact":     "Main Contact",
+			"contribution_for": "Contribution For",
+			"action":           "Action",
+			"edit_mode":        "Edit Mode",
 		}
 
 		rows := make([][]string, 0)
-		for _, fl := range fieldLabels {
-			if v, ok := form.RawFields[fl.field]; ok && v != "" && v != "0" {
-				rows = append(rows, []string{fl.label, v})
+		for _, mf := range portal.TDocMetadataFields {
+			if v, ok := portal.TDocMetadataValue(form.RawFields, mf.Field); ok {
+				rows = append(rows, []string{metaLabels[mf.Key], v})
 			}
 		}
 		pterm.DefaultTable.WithBoxed().WithData(append([][]string{{"Field", "Value"}}, rows...)).Render()
