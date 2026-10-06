@@ -25,6 +25,7 @@ Kept compact — agents hallucinate less when they know where definitions live.
 | Portal REST endpoints       | `internal/portal/client.go`, `meetings.go`     | `Meetings.svc/GetMeetings`, `IsLoggedIn`                            |
 | Committee registry + TBIDs  | `internal/portal/committee.go`                 | `KnownCommittees`, `FetchCommittees()`                              |
 | TDoc scrape / download URLs | `internal/portal/documents.go`, `download.go`  | `/tb.aspx?...`, `/TDocOutput/TDoc.aspx?uid=N`                       |
+| Work-programme scrape URL   | `internal/portal/workitems.go`                 | `/Portal_WI/form1.asp?tbid=N&SubTB=N,634&Alone=1`                   |
 | Portal types                | `internal/portal/types.go`                     | `Committee`, `TBID`, meeting/TDoc structs                           |
 | Web routes + middleware     | `internal/web/server.go`                       | chi router, `requireAuth`, CSRF, session cookie `etsi_web_session`  |
 | HTTP handlers + view-models | `internal/web/handlers.go`                     | `baseData`, `{{ .CSRFField }}`                                      |

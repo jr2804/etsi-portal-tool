@@ -4,7 +4,7 @@
 
 High-level ETSI portal API client. Wraps the authenticated HTTP session from
 `internal/auth` and provides structured methods for meeting data (via
-Meetings.svc REST API) and technical documents (via HTML scraping).
+Meetings.svc REST API), technical documents, and work items (via HTML scraping).
 
 ## Ownership
 
@@ -17,6 +17,7 @@ Meetings.svc REST API) and technical documents (via HTML scraping).
 | Committee list (live from TB selector) + offline registry | `portal.committee.go` |
 | TDoc list via HTML scraping (tb.aspx) | `portal.DocumentService` |
 | TDoc download via TDocOutput/TDoc.aspx | `portal.DocumentService` |
+| Work items via Portal_WI/form1.asp scraping | `portal.WorkItemService` |
 | Committee/TBID types and known mappings | `portal/types.go` |
 
 ## Local Contracts
@@ -54,6 +55,14 @@ Meetings.svc REST API) and technical documents (via HTML scraping).
   by portal version — the scraper is heuristic and may need updating.
 - **TDoc download:** `/TDocOutput/TDoc.aspx?uid=N` returns a binary file
   (typically PDF). Filename extracted from Content-Disposition header.
+- **Work items (Portal_WI):** `WorkItemService.ListWorkItems(tbid)` scrapes
+  `/Portal_WI/form1.asp?tbid=N&SubTB=N,634&Alone=1` (authenticated) — table
+  `summary='Results'` with `BANNER` sub-committee header rows and `ODD`/`EVEN`
+  data rows (cells: code+title link, changed flag, download, version, status,
+  next status, rapporteur). The literal `634` (STQMOBILE) comes from captured
+  STQ browser traffic and is applied to every committee until generalized
+  against the live portal. Golden parser fixture:
+  `testdata/workitems_form1.html`.
 - **Rate limits:** ETSI throttles API calls ~1-2 logins per 5-15 min per
   source IP. Session caching is essential. DO NOT re-login on every command.
 - **TDoc write-permission gate:** every TDoc mutation (`CreateTDoc`,
