@@ -411,21 +411,9 @@ func (s *Server) handleMeetingsListPartial(w http.ResponseWriter, r *http.Reques
 
 // fetchMeetings resolves the TC spec and calls the meetings service.
 func (s *Server) fetchMeetings(tcSpec string, recursive, includePast bool, startDate, endDate string) ([]portal.MeetingListItem, error) {
-	var tbids []int
-	if tcSpec == "" {
-		// Default: show meetings for STQ (the project's home TC) when no filter.
-		// Callers can change by submitting the form. This avoids a 400 from the
-		// portal API which requires at least one TBID.
-		tbids = []int{portal.LookupCommitteeByName("STQ")}
-		if tbids[0] == 0 {
-			return nil, errors.New("no committee selected and STQ fallback not in registry")
-		}
-	} else {
-		ids, err := portal.ResolveTCsWithChildren(tcSpec, recursive)
-		if err != nil {
-			return nil, fmt.Errorf("resolving TC %q: %w", tcSpec, err)
-		}
-		tbids = ids
+	tbids, err := resolveMeetingTBIDs(tcSpec)
+	if err != nil {
+		return nil, err
 	}
 	opts := portal.ListMeetingsOptions{
 		IncludeChildTbs: recursive,
@@ -434,6 +422,26 @@ func (s *Server) fetchMeetings(tcSpec string, recursive, includePast bool, start
 		EndDate:         endDate,
 	}
 	return s.portal.Meetings().ListMeetings(tbids, opts)
+}
+
+// resolveMeetingTBIDs resolves the TC spec for meeting listing. Sub-committee
+// expansion is left to the server-side IncludeChildTbs flag — the spec is
+// never pre-expanded client-side (see internal/portal/meetings.go
+// ListMeetings). With an empty spec it falls back to STQ (the project's home
+// TC); the portal API requires at least one TBID.
+func resolveMeetingTBIDs(tcSpec string) ([]int, error) {
+	if tcSpec == "" {
+		tbid := portal.LookupCommitteeByName("STQ")
+		if tbid == 0 {
+			return nil, errors.New("no committee selected and STQ fallback not in registry")
+		}
+		return []int{tbid}, nil
+	}
+	tbids, err := portal.ResolveTCs(tcSpec)
+	if err != nil {
+		return nil, fmt.Errorf("resolving TC %q: %w", tcSpec, err)
+	}
+	return tbids, nil
 }
 
 // handleMeetingDetail renders one meeting with its TDocs.
