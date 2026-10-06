@@ -107,6 +107,22 @@ func meetingIDFromForm(f *ASPXForm, contributionID int) (int, error) {
 	return id, nil
 }
 
+// tbidFromForm extracts the committee TBID (hidddlCommitte) from a
+// ContributionCreation form. Fails closed when missing or non-numeric: the
+// upload form is per-committee, so a wrong/zero TBID would route the upload
+// to the wrong scope.
+func tbidFromForm(f *ASPXForm, contributionID int) (int, error) {
+	v := strings.TrimSpace(f.GetRawField("hidddlCommitte"))
+	if v == "" {
+		return 0, fmt.Errorf("cannot determine TBID for contribution %d (no hidddlCommitte field)", contributionID)
+	}
+	id, err := strconv.Atoi(v)
+	if err != nil || id <= 0 {
+		return 0, fmt.Errorf("invalid hidddlCommitte %q for contribution %d", v, contributionID)
+	}
+	return id, nil
+}
+
 // CreateTDoc creates a new TDoc/contribution via the ASPX form.
 // Returns the contribution ID and TDoc UID (e.g. "STQ(26)082030").
 func (s *TDocService) CreateTDoc(input TDocCreateInput) (int, string, error) {
@@ -122,6 +138,9 @@ func (s *TDocService) CreateTDoc(input TDocCreateInput) (int, string, error) {
 		return 0, "", fmt.Errorf("fetching creation form: %w", err)
 	}
 
+	community := s.resolveCommunityName(input.TBID)
+	meeting := s.resolveMeetingName(input.TBID, input.MeetingID)
+
 	// Build the form fields for creation.
 	// Start with the form's existing values, then override with our values.
 	fields := make(map[string]string)
@@ -134,7 +153,7 @@ func (s *TDocService) CreateTDoc(input TDocCreateInput) (int, string, error) {
 		"hidAction":                     "SAVE",
 		"hidIsanEditMode":               "Create",
 		"hidIsanCreateMode":             "True",
-		"hndCommunityName":              resolveCommunityName(input.TBID),
+		"hndCommunityName":              community,
 		"hidContributionFor":            input.ContributionFor,
 		"hidNewDraftORWI":               "0",
 		"hidManualyEdit":                "0",
@@ -270,8 +289,8 @@ func (s *TDocService) CreateTDoc(input TDocCreateInput) (int, string, error) {
 		"hidcbWorkplaceAspects":         "0",
 		"hidcbSMEAspects":               "0",
 		"hidcbSecurityAspects":          "",
-		"hidNewMeetingDetails":          fmt.Sprintf("<b>%s</b>", resolveMeetingName(input.MeetingID)),
-		"hidMeetingAllocation":          fmt.Sprintf("<b>%s</b>", resolveMeetingName(input.MeetingID)),
+		"hidNewMeetingDetails":          fmt.Sprintf("<b>%s</b>", meeting),
+		"hidMeetingAllocation":          fmt.Sprintf("<b>%s</b>", meeting),
 	}
 
 	for k, v := range overrides {
@@ -410,10 +429,17 @@ func (s *TDocService) GetTDocMetadata(contributionID int) (map[string]string, er
 // UploadFile uploads a file to an existing TDoc/contribution.
 // Uses the existing form engine's UploadFile method.
 func (s *TDocService) UploadFile(contributionID int, filename string, fileContent io.Reader) error {
-	// Gate the mutation on write permission for the contribution's meeting.
-	// The upload form itself carries no meeting reference, so the meeting is
-	// resolved from the contribution's ContributionCreation form.
-	meetingID, err := s.meetingIDForContribution(contributionID)
+	// The contribution form carries both the meeting FK (for the write-permission
+	// gate) and the committee TBID (for the upload URL). Fetch it once.
+	form, err := s.fetchCreationForm(contributionID)
+	if err != nil {
+		return fmt.Errorf("fetching contribution %d: %w", contributionID, err)
+	}
+	meetingID, err := meetingIDFromForm(form, contributionID)
+	if err != nil {
+		return err
+	}
+	tbid, err := tbidFromForm(form, contributionID)
 	if err != nil {
 		return err
 	}
@@ -421,8 +447,9 @@ func (s *TDocService) UploadFile(contributionID int, filename string, fileConten
 		return err
 	}
 
-	// Fetch the upload form
-	uploadURL := fmt.Sprintf("https://portal.etsi.org/ngppapp/ContributionUpload.aspx?TBID=275")
+	// Fetch the upload form scoped to the contribution's committee (the page
+	// is per-committee, so TBID must match the contribution).
+	uploadURL := fmt.Sprintf("https://portal.etsi.org/ngppapp/ContributionUpload.aspx?TBID=%d", tbid)
 	uploadForm, err := s.client.Forms().FetchForm(uploadURL)
 	if err != nil {
 		return fmt.Errorf("fetching upload form: %w", err)
@@ -492,24 +519,24 @@ func (s *TDocService) UploadFilePath(contributionID int, path string) (string, e
 	return filename, nil
 }
 
-// resolveCommunityName returns the community name for a TBID.
-func resolveCommunityName(tbid int) string {
-	switch tbid {
-	case 275:
-		return "STQ"
-	default:
-		return "ETSI"
-	}
+// resolveCommunityName returns the community name to fill hndCommunityName on
+// creation. It derives from the committee registry (portal.CommitteeName):
+// the registry's Name is the short code the portal expects. An unknown TBID
+// falls back to "TB<tbid>" (the same fallback CommitteeName uses), so no
+// committee is ever silently mislabelled "ETSI" or "STQ".
+func (s *TDocService) resolveCommunityName(tbid int) string {
+	return CommitteeName(tbid)
 }
 
-// resolveMeetingName returns a display name for a meeting ID.
-func resolveMeetingName(meetingID int) string {
-	switch meetingID {
-	case 82821:
-		return "STQ#82-Plenary"
-	case 84544:
-		return "STQ#83-Plenary"
-	default:
-		return fmt.Sprintf("Meeting %d", meetingID)
+// resolveMeetingName returns the display label for hidNewMeetingDetails /
+// hidMeetingAllocation. It looks the real meeting up via Meetings.svc (which
+// is the same public endpoint the registry uses for committee names); on a
+// lookup error it returns an empty string rather than fabricating a label,
+// so a missing meeting never silently ends up in the form.
+func (s *TDocService) resolveMeetingName(tbid, meetingID int) string {
+	m, err := s.client.Meetings().GetMeeting(tbid, meetingID)
+	if err != nil || m == nil {
+		return ""
 	}
+	return m.Title
 }

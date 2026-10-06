@@ -156,6 +156,7 @@ func newStubDeps(t *testing.T) *stubDeps {
 				`<a id="Tabs_TabGeneral_hlinkFile" href="https://docbox.etsi.org/docbox/tdoc-339450.pdf">file</a>`+
 				`<form action="ContributionCreation.aspx" method="post">`+
 				`<input type="hidden" name="hidFkMeeting" value="1"/>`+
+				`<input type="hidden" name="hidddlCommitte" value="275"/>`+
 				`<input type="hidden" name="hidContributionId" value="339450"/>`+
 				`<input type="hidden" name="hidUID" value="STQ(26)082029"/>`+
 				`<input type="hidden" name="hidTitle" value="Existing Title"/>`+
@@ -671,6 +672,7 @@ func TestTDocCreateSendsResolvedIdentity(t *testing.T) {
 		`</form></body></html>`
 	const editForm = `<html><body><form action="ContributionCreation.aspx" method="post">` +
 		`<input type="hidden" name="hidFkMeeting" value="1"/>` +
+		`<input type="hidden" name="hidddlCommitte" value="275"/>` +
 		`</form></body></html>`
 
 	for _, tc := range []struct {
