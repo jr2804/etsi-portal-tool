@@ -95,6 +95,10 @@ func newStubDeps(t *testing.T) *stubDeps {
 		meetingsSvc + "/IsLoggedIn": func(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprint(w, `true`)
 		},
+		meetingsSvc + "/GetPermissions": func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			fmt.Fprint(w, `{"d":[{"ItemID":1,"CanWrite":true,"CanSharepointWrite":false,"SharepointWriteStatus":"Active"}]}`)
+		},
 	}}}
 
 	srv := httptest.NewServer(d.portal)
@@ -156,6 +160,7 @@ var knownTools = []string{
 	"etsi_registration_status",
 	"etsi_registration_signup",
 	"etsi_registration_cancel",
+	"etsi_meeting_permissions",
 }
 
 func TestKnownToolsPresent(t *testing.T) {
@@ -271,6 +276,7 @@ func TestAuthToolsEnsureSessionThenSucceed(t *testing.T) {
 		{"etsi_registration_status", `{"meeting_id":1}`, `"Registered":true`},
 		{"etsi_registration_signup", `{"meeting_id":1}`, `"registered":true`},
 		{"etsi_registration_cancel", `{"meeting_id":1}`, `"cancelled":true`},
+		{"etsi_meeting_permissions", `{"meeting_id":1}`, `"CanWrite":true`},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
