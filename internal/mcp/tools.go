@@ -264,6 +264,26 @@ func Tools(d Deps) []Tool {
 				return fmt.Sprintf(`{"cancelled":true,"meeting_id":%d}`, a.MeetingID), nil
 			}),
 		},
+		{
+			Name:        "etsi_meeting_permissions",
+			Description: "Show the write-permission flags the portal reports for the current user for a meeting (CanWrite, CanSharepointWrite, SharepointWriteStatus per item). These flags gate tdoc create/edit/upload. Requires login.",
+			InputSchema: obj(map[string]any{
+				"meeting_id": prop("integer", true, "Numeric meeting ID."),
+			}),
+			Handler: withClient(true, func(raw json.RawMessage, pc *portal.Client) (string, error) {
+				var a struct {
+					MeetingID int `json:"meeting_id"`
+				}
+				if err := parseArgs(raw, &a); err != nil {
+					return "", err
+				}
+				perms, err := pc.Meetings().GetPermissions(a.MeetingID)
+				if err != nil {
+					return "", err
+				}
+				return marshal(perms)
+			}),
+		},
 	}
 }
 
