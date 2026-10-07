@@ -57,15 +57,21 @@ reconstruct afterwards:
 | `uid`, `id` | the canonical document number and its numeric DL-ID |
 | `payload` | `file`, `extracted` (a ZIP that was unpacked), `none` (the contribution has no payload, e.g. a Reserved report) or `unknown` (the download failed before we learned) |
 | `file` | the artefact inside the meeting folder: `STQ(26)083004.doc` or the extracted `STQ(26)083005/` |
-| `download` | the fetched bytes and their SHA-256 — written once, at download time, because an extracted archive is deleted afterwards |
+| `download` | the fetched bytes and their SHA-256 — written once, at download time, because an extracted archive is deleted afterwards; for `payload: extracted` it is a historical record, since the digest can no longer be checked against a file that is gone |
 | `cached` | the on-disk truth, refreshed every run: kind, size (a folder is summed recursively) and whether it is still present |
 | `portal_url` | always available (built from the numeric DL-ID) |
 | `docbox_url` | only when the portal linked a file — it cannot be rebuilt later, since docbox names embed a truncated title slug |
 
-Completeness can therefore be checked without the portal: compare `cached.size`
-against `download.bytes`, and `download.sha256` against the file. Cache hits
-downloaded before the manifest existed carry `cached` only (size, no digest) —
-the tool does not invent a hash it never computed.
+Completeness can be checked without the portal, with one nuance:
+
+- `payload: file` — `cached.size` must equal `download.bytes`, and re-hashing the
+  file must reproduce `download.sha256`.
+- `payload: extracted` — the archive the `download` block describes was removed
+  after extraction, so its digest cannot be re-checked; the extracted folder is
+  verifiable by size (`cached.size` is the recursive total) only. Re-fetch with
+  `--overwrite --no-extract` if you need the archive's digest again.
+- Cache hits downloaded before the manifest existed carry `cached` only (size, no
+  digest) — the tool does not invent a hash it never computed.
 
 `<ext>` comes from the server's content type (`pdf`, `zip`, `doc`, …) and is
 sniffed from the payload when the response offers nothing usable.
