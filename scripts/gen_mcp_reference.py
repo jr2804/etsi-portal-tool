@@ -35,6 +35,9 @@ MUTATING_RE = re.compile(r"\bMutating\b")
 LOGIN_REQUIRED_RE = re.compile(r"requires? login", re.IGNORECASE)
 NO_LOGIN_RE = re.compile(r"no login|public(?: endpoint)?\b", re.IGNORECASE)
 WRAP_COLS = 150
+# Page-level prose (the generated header and the traits paragraph) is
+# visible on every tool's section, so wrap tighter than tool descriptions.
+HEADER_WRAP_COLS = 100
 
 
 def main() -> None:
@@ -74,17 +77,23 @@ def generate(binary: Path) -> str:
     out.append("")
     out.append("## MCP tools reference")
     out.append("")
-    out.append(
-        f"Generated from `etsi-portal-tool` **{version}** — "
-        f"**{len(tools)} tools**. Regenerate with `mise run docs-gen-reference`; "
-        "do not edit by hand. The server speaks JSON-RPC 2.0 over stdio; start it "
-        "with `etsi-portal-tool -p <profile> mcp`."
+    out.extend(
+        soft_wrap(
+            f"Generated from `etsi-portal-tool` **{version}** — "
+            f"**{len(tools)} tools**. Regenerate with `mise run docs-gen-reference`; "
+            "do not edit by hand. The server speaks JSON-RPC 2.0 over stdio; start it "
+            "with `etsi-portal-tool -p <profile> mcp`.",
+            HEADER_WRAP_COLS,
+        )
     )
     out.append("")
-    out.append(
-        "A tool marked *mutating* creates, changes, or uploads portal state; "
-        "tools marked *login required* call `EnsureSession` first and fail with "
-        "the session error when no cached session can be established."
+    out.extend(
+        soft_wrap(
+            "A tool marked *mutating* creates, changes, or uploads portal state; "
+            "tools marked *login required* call `EnsureSession` first and fail with "
+            "the session error when no cached session can be established.",
+            HEADER_WRAP_COLS,
+        )
     )
     out.append("")
 

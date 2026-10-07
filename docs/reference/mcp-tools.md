@@ -7,9 +7,13 @@ title: MCP tools reference
 
 ## MCP tools reference
 
-Generated from `etsi-portal-tool` **2026.10.6** — **19 tools**. Regenerate with `mise run docs-gen-reference`; do not edit by hand. The server speaks JSON-RPC 2.0 over stdio; start it with `etsi-portal-tool -p <profile> mcp`.
+Generated from `etsi-portal-tool` **2026.10.6** — **19 tools**. Regenerate with `mise run
+docs-gen-reference`; do not edit by hand. The server speaks JSON-RPC 2.0 over stdio; start it with
+`etsi-portal-tool -p <profile> mcp`.
 
-A tool marked *mutating* creates, changes, or uploads portal state; tools marked *login required* call `EnsureSession` first and fail with the session error when no cached session can be established.
+A tool marked *mutating* creates, changes, or uploads portal state; tools marked *login required*
+call `EnsureSession` first and fail with the session error when no cached session can be
+established.
 
 ### `etsi_committees`
 
