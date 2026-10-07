@@ -62,6 +62,28 @@ redirect to `success.txt` is followed automatically); a body of `Failed` means
 bad credentials, account lockout, or an IP rate limit (ETSI throttles roughly
 1–2 logins per 5–15 minutes per source IP — reuse the cached session).
 
+A login that *looks* successful must also leave the session authenticated: the
+login endpoint can answer `200` while `IsLoggedIn` still reports false (a WAF
+handshake that did not run, throttling, or credentials the portal rejects without
+an error status). `Login` therefore confirms the session before returning and
+reports `login did not establish a session: …` when it did not take, instead of
+letting every later fetch fail.
+
+When an authenticated request is made *without* a session, the portal redirects
+to `http://portal.etsi.org//LoginRedirection.aspx?ReturnUrl=…` (plain http, with a
+doubled slash). That redirect is never followed: it is recognised and surfaces as
+its own error class, with the fix in the message.
+
+```text
+portal session not authenticated (login redirect): the portal redirected to
+/LoginRedirection.aspx — the session is not (or no longer) authenticated; run
+`auth login` for this profile
+```
+
+Any other redirect to a non-`https` target is refused explicitly (`refusing to
+follow a http:// redirect …: the fingerprinted transport speaks https only`)
+rather than failing deep inside the transport with an "unsupported scheme" error.
+
 ## Portal HTTP errors
 
 REST (WCF) and HTML endpoints wrap failures with the endpoint, the status code
