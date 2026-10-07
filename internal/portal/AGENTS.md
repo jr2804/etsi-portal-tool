@@ -95,6 +95,15 @@ Meetings.svc REST API), technical documents, and work items (via HTML scraping).
   `testdata/workitems_form1.html`.
 - **Rate limits:** ETSI throttles API calls ~1-2 logins per 5-15 min per
   source IP. Session caching is essential. DO NOT re-login on every command.
+- **`Client.Login` authenticates *and* confirms the session.** The portal's login
+  endpoint can answer 200 while `IsLoggedIn` still reports false, so a login that
+  did not take must fail right here rather than letting every later fetch trip
+  over a login redirect. Keep that confirmation when touching the login path.
+- **A login redirect is a first-class error, not a transport failure.**
+  `internal/tlsclient` refuses to follow the portal's
+  `http://…//LoginRedirection.aspx` redirect and returns `ErrLoginRedirect`
+  (matched with `errors.Is`) with an "auth login" hint, because a stale session
+  should say "authenticate again" rather than "unsupported scheme".
 - **TDoc write permission is NOT client-side checked.** `Meetings.svc/GetPermissions`
   (see `GetPermissions`) returns a flat array of account-scoped capability tokens
   (verified live 2026-10-07: `["CREATE_MEETING"]`) with no per-meeting or

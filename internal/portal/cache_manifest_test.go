@@ -172,6 +172,44 @@ func TestUpdateCacheManifestMergesRuns(t *testing.T) {
 	}
 }
 
+// A failed run must still report what is on disk: a reader has to be able to tell
+// "nothing to download" from "cache damaged" regardless of how the run went.
+func TestUpdateCacheManifestReportsDiskStateForUntouchedEntries(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "STQ(26)083004.doc"), []byte("0123456789"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	meeting := CacheMeeting{ID: 84544, TBID: 275, Directory: filepath.Base(dir)}
+
+	// The run failed: no transfer facts at all, so the entry arrives without a File.
+	err := updateCacheManifest(dir, meeting, []CacheDocument{
+		{UID: "STQ(26)083004", ID: "342949", Payload: "unknown"},
+		// A payload-less document has nothing to look for on disk.
+		{UID: "STQ(26)083003", ID: "338669", Payload: "none"},
+	})
+	if err != nil {
+		t.Fatalf("updateCacheManifest: %v", err)
+	}
+
+	m := loadCacheManifest(dir)
+	if len(m.Documents) != 2 {
+		t.Fatalf("documents = %d, want 2", len(m.Documents))
+	}
+	d := m.Documents[0]
+	if d.File != "STQ(26)083004.doc" {
+		t.Errorf("file = %q, want the artefact found on disk", d.File)
+	}
+	if d.Cached == nil || !d.Cached.Present || d.Cached.Size != 10 {
+		t.Errorf("cached block = %+v, want the on-disk state", d.Cached)
+	}
+	if d.Payload != "unknown" {
+		t.Errorf("payload = %q, want the run's honest \"unknown\"", d.Payload)
+	}
+	if none := m.Documents[1]; none.Cached != nil {
+		t.Errorf("payload-less document reported a cached block: %+v", none.Cached)
+	}
+}
+
 // End to end: a bulk cache run writes the manifest next to the documents, with
 // the mapping a consumer cannot reconstruct (UID ↔ numeric ID ↔ file name), the
 // fetched size and digest, and both URLs.

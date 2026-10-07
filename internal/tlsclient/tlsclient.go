@@ -13,9 +13,12 @@
 package tlsclient
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/cookiejar"
+	"net/url"
+	"strings"
 	"time"
 
 	fhttp "github.com/bogdanfinn/fhttp"
@@ -86,7 +89,41 @@ func newClient(imp impersonation) (*http.Client, error) {
 		Transport: &fingerprintTransport{client: inner, userAgent: userAgent},
 		Jar:       jar,
 		Timeout:   90 * time.Second,
+		CheckRedirect: checkRedirect,
 	}, nil
+}
+
+// checkRedirect is the client's redirect policy.
+//
+// The portal answers an unauthenticated request for a protected page with a
+// redirect to its login page, emitted as a plain-http URL with a doubled slash
+// (http://portal.etsi.org//LoginRedirection.aspx). Following it is both
+// impossible for the fingerprinted transport and pointless: the answer is
+// "authenticate again". Reporting it as its own error class makes a stale session
+// self-diagnosing instead of surfacing as a transport error.
+func checkRedirect(req *http.Request, via []*http.Request) error {
+	if isLoginRedirect(req.URL) {
+		return fmt.Errorf("%w: the portal redirected to %s — the session is not (or no longer) authenticated; run `auth login` for this profile",
+			ErrLoginRedirect, req.URL.Path)
+	}
+	if req.URL.Scheme != "https" {
+		return fmt.Errorf("refusing to follow a %s:// redirect to %s: the fingerprinted transport speaks https only",
+			req.URL.Scheme, req.URL.Host)
+	}
+	if len(via) >= 10 {
+		return fmt.Errorf("stopped after 10 redirects")
+	}
+	return nil
+}
+
+// ErrLoginRedirect reports that the portal answered with its login redirect:
+// the request was not authenticated. Callers match it with errors.Is.
+var ErrLoginRedirect = errors.New("portal session not authenticated (login redirect)")
+
+// isLoginRedirect reports whether a redirect target is the portal's login
+// redirection page.
+func isLoginRedirect(u *url.URL) bool {
+	return strings.Contains(strings.ToLower(u.Path), "loginredirection.aspx")
 }
 
 // fingerprintTransport adapts tls-client (fhttp fork types) to the standard

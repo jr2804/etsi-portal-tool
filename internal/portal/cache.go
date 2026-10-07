@@ -289,7 +289,15 @@ func updateCacheManifest(dir string, meeting CacheMeeting, docs []CacheDocument)
 	for _, doc := range docs {
 		m.upsert(doc)
 	}
+	// Derive the on-disk state for every entry, including documents whose download
+	// failed or was never attempted in this run: a reader must be able to tell
+	// "nothing to download" from "cache damaged" no matter how the run went.
 	for i := range m.Documents {
+		if m.Documents[i].File == "" && m.Documents[i].Payload != "none" {
+			if p, ok := findCachedArtifact(dir, cacheNameFor(m.Documents[i].UID, m.Documents[i].ID)); ok {
+				m.Documents[i].File = filepath.Base(p)
+			}
+		}
 		m.Documents[i].refreshCached(dir)
 	}
 	return saveCacheManifest(dir, m)

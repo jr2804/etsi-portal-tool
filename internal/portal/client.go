@@ -45,8 +45,21 @@ func NewClient(profile string) (*Client, error) {
 }
 
 // Login authenticates against the ETSI portal with the given credentials.
+// Login authenticates against the portal and then confirms the session.
+//
+// The confirmation matters: the portal's login endpoint can answer 200 while the
+// session stays unauthenticated (a WAF handshake that did not run, throttling, or
+// credentials it rejects without an error status). Without this check the caller
+// proceeds happily and every later fetch fails with a login redirect instead of
+// naming the real cause.
 func (c *Client) Login(username, password string) error {
-	return c.auth.Login(username, password)
+	if err := c.auth.Login(username, password); err != nil {
+		return err
+	}
+	if err := c.VerifySession(); err != nil {
+		return fmt.Errorf("login did not establish a session: %w", err)
+	}
+	return nil
 }
 
 // ImportCookies imports a browser Cookie header into the session.
