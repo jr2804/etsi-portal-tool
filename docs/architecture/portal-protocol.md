@@ -27,10 +27,11 @@ portal.etsi.org runs on:
 |---|---|---|---|
 | `/LoginEOL.ashx` | POST | Authenticate (JSON body) | ✅ Works |
 | `/webservices/Rest/Meetings.svc/IsLoggedIn` | GET | Session verification | ✅ Works |
-| `Meetings.svc/GetPermissions` | POST | User permissions | ✅ Works |
+| `Meetings.svc/GetPermissions` | POST | Capability tokens for the current account | ✅ Works (no request body; returns a token array) |
 | `Meetings.svc/GetMeetings` | POST | List meetings | ✅ Works (payload solved) |
 | `Meetings.svc/GetMeeting` | POST | Meeting detail | ❓ Untested |
-| `/ngppapp/ContributionPortlet.aspx` | GET/POST | List TDocs for a meeting | ✅ Works (plain HTTP) |
+| `/ngppapp/ContributionPortlet.aspx` | GET/POST | **Committee-wide** TDoc list (ignores `MeetingID`) | ✅ Works (plain HTTP) |
+| `/ngppapp/ContributionSearchForm.aspx` | GET/POST | TDoc list **for one meeting** (`?MeetingId=<id>`) | ✅ Works (plain HTTP) |
 | `/TDocOutput/TDoc.aspx` | GET | Download TDoc by numeric ID | ✅ Works |
 
 ### Authentication Flow
@@ -90,11 +91,19 @@ Implemented in `internal/portal/meetings.go` (`MeetingService.ListMeetings`).
 | Committees (`KnownCommittees`, TBIDs) | `internal/portal/committee.go` |
 | TDoc listing + download | `internal/portal/documents.go`, `download.go` |
 
-### Contribution Portlet (TDoc Listing) — Plain HTTP
+### Contribution Listing — Plain HTTP
 
-The contribution portlet at `/ngppapp/ContributionPortlet.aspx` is a
-**server-rendered ASP.NET WebForms** page (not a SPA). It works with
-plain HTTP requests — no browser needed.
+Two server-rendered ASP.NET WebForms pages cover TDocs, and the difference
+matters: `/ngppapp/ContributionPortlet.aspx` lists the **whole committee** and
+silently ignores `MeetingID`, while
+`/ngppapp/ContributionSearchForm.aspx?tbid=&SubTB=&Param=&MeetingId=<id>` is the
+page the portal itself uses for one meeting (it is the iframe target of
+`Contribution.aspx?MeetingId=<id>`, and it renders a Telerik RadGrid without the
+`colUID`-style classes). Verified live on 2026-10-07: the portlet returned the
+same 36 unique UIDs and 50 rows for meetings 84544, 82821 **and a bogus id**,
+while the search form returned 9–10 UIDs for 84544, 34 for 82821 and nothing for
+the bogus id. Use the search form whenever a meeting is meant; the portlet is
+only correct for committee-wide listings.
 
 #### How it works
 
@@ -185,4 +194,4 @@ STQ(26)082031    LSin    Available   LS from 3GPP SA2 on new study item         
 | 2026-06-22 | Worky | Initial document — 29+ payload probes, all failed |
 | 2026-06-22 | Worky | chromedp DOM scraping implemented and verified |
 | 2026-06-23 | Worky | **Solved GetMeetings payload** via SPA bundle analysis (`getMeetingsInput` wrapper, `Tbs` array, bare-array response, public/no-auth). `meetings list` now works. |
-| 2026-09-18 | jan   | Added a "Where This Lives in the Code" map and cross-links to the README and AUTHENTICATION.md. |
+| 2026-09-18 | jan   | Added a "Where This Lives in the Code" map and cross-links to the usage guides and the authentication internals. |

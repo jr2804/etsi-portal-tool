@@ -109,7 +109,20 @@ nav:
       - Authentication internals: architecture/authentication-internals.md
       - Portal protocol: architecture/portal-protocol.md
       - Download cache: architecture/download-cache.md
-      - Decisions: architecture/decisions/index.md
+      - Decisions:
+          - Overview: architecture/decisions/index.md
+          - 0001 Lean DOX framework: architecture/decisions/0001-lean-dox-framework.md
+          - 0002 SecretSpec as primary credential source: architecture/decisions/0002-secretspec-primary-credential-source.md
+          - 0003 Calendar versioning: architecture/decisions/0003-calendar-versioning.md
+          - 0004 Per-user state under ~/.config: architecture/decisions/0004-per-user-state-directory.md
+          - 0005 Per-profile state; profile required: architecture/decisions/0005-per-profile-state-partitioning.md
+          - 0006 Releases built and published locally: architecture/decisions/0006-local-release-publishing.md
+          - 0007 Generic package registry distribution: architecture/decisions/0007-generic-package-registry-distribution.md
+          - 0008 Deterministic release pipeline: architecture/decisions/0008-deterministic-release-pipeline.md
+          - 0009 SecretSpec inert in released binaries: architecture/decisions/0009-secretspec-inert-in-released-binaries.md
+          - 0010 Download cache: architecture/decisions/0010-download-cache.md
+          - 0011 TDoc writes not client-side gated: architecture/decisions/0011-tdoc-writes-not-client-side-gated.md
+          - 0012 Documentation site: architecture/decisions/0012-documentation-site.md
   - Development:
       - Contributing: development/contributing.md
       - Releases: development/releases.md

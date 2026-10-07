@@ -36,6 +36,11 @@ prose rules and ADR format:
 - **Strict build is the gate.** `mise run docs` (`mkdocs build --strict`) must
   pass: broken links, missing anchors, unresolved snippets and missing nav
   entries fail it. `mise run format-md` (rumdl) keeps Markdown formatted.
+- **Heading convention (rumdl MD025).** Content pages carry a frontmatter
+  `title:` **and** a body heading of the same name at level 2 — the linter
+  treats the frontmatter title as the document title and demotes a body `#`.
+  ADRs are the exception: they have no frontmatter and keep their single `#
+  NNNN — Title` heading.
 - **Traceable claims.** Every statement about the portal (endpoint, payload
   shape, header, cookie) is backed by live observation, the portal's own
   JS/HTML, or the Go code that implements it. Mark anything unverified as such.

@@ -408,7 +408,7 @@ etsi-portal-tool auth login --cookies "ASPSESSIONID...=...; .DOTNETNUKE=..."
 - **2026-09-18:** Documented the tool's credential-source precedence
   (SecretSpec → encrypted vault) and the removal of the
   `ETSI_USERNAME`/`ETSI_PASSWORD` env-var path; narrowed scope to the portal
-  protocol and cross-linked the README.
+  protocol and cross-linked the usage guides.
 - **2026-06-21:** Initial documentation. Discovered 302 redirect on success,
   login form always in HTML, Classic ASP iframe cookies needed for full
   session, Go HTTP/2 bypasses corporate WAF.

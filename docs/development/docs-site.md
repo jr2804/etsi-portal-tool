@@ -63,6 +63,10 @@ Follow the in-repo `project-docs` skill (`.agents/skills/project-docs/`):
   documented flags and tool schemas cannot drift from the code.
 - **Snippets** — `--8<--` includes use `base_path: [".", "docs"]`; paths are
   checked at build time.
+- **Headings** — a content page has a frontmatter `title:` plus a body heading
+  of the same name at level 2; rumdl (MD025) treats the frontmatter title as the
+  document title and demotes a body `#`. ADRs are the exception (no frontmatter,
+  single `# NNNN — Title`).
 
 ### Layout
 
