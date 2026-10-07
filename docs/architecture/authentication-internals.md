@@ -188,6 +188,14 @@ the user is logged in, but the HTML still contains it.
 | `.ASPXANONYMOUS` | Warmup GET | Anonymous user ticket (replaced by `.DOTNETNUKE` after login) | Yes |
 | `ASPSESSIONID*` | Classic ASP pages (iframes) | Classic ASP session IDs (one per ASP application) | Yes |
 
+Observed on a live login (2026-10-07, tool v2026.10.10, `/Portal_Pub/form1.asp`
+fetched without a query string): `dnn_IsMobile=False`,
+`.ASPXANONYMOUS=66sZXRKN3QEk…`, `.DOTNETNUKE=1FEB0FA7ABC4…`,
+`ASPSESSIONIDCWTSSDAA=OBCIAGMCKHCN…`. The suffix after `ASPSESSIONID`
+(`CWTSSDAA` here, `CUERDDAS` in the captured browser flow) varies per server
+instance and restarts — never match on the full name; the prefix is what
+matters, and that is what the login test asserts.
+
 #### Session/preference cookies
 
 | Cookie | Set By | Purpose | HttpOnly |
