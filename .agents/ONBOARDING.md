@@ -7,7 +7,8 @@ project structure or tooling changes significantly.
 
 CLI + web GUI for managing operations on the ETSI portal (`portal.etsi.org`)
 for ETSI delegates. Go single-static-binary, cross-platform, no runtime deps.
-Full docs at `README.md` and `docs/`.
+Full docs site at `docs/` (MkDocs Material, built with `mise run docs`); the
+README is the short front door.
 
 ## Quick start
 
@@ -97,8 +98,9 @@ and callers transparently fall back to the vault. The tree always compiles.
 
 ## Where to dig deeper
 
-- `docs/AUTHENTICATION.md` — EOL login flow
-- `docs/reverse-engineering-api.md` — Meetings.svc / tb.aspx findings
+- `docs/architecture/authentication-internals.md` — EOL login flow
+- `docs/architecture/portal-protocol.md` — Meetings.svc / tb.aspx findings
+- `docs/index.md` — landing page; `docs/AGENTS.md` — the site's own contract
 - `.agents/HISTORY.md` — past decisions and rationale
 - Subtree `internal/*/AGENTS.md` — local contracts per package
 
