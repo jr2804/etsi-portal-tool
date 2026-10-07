@@ -62,5 +62,5 @@ func tryLogin(pc *portal.Client) error {
 	}
 
 	return fmt.Errorf("no credentials available: configure SecretSpec " +
-		"(secretspec.toml) or use 'vault set etsi <username>'")
+		"(secretspec.toml) or use 'vault set <username>'")
 }

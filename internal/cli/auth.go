@@ -453,7 +453,7 @@ func resolveCredentials() (*secretspec.Credentials, error) {
 		return nil, fmt.Errorf("opening vault: %w", err)
 	}
 	if !v.Exists() {
-		return nil, fmt.Errorf("vault not initialized for profile %q — run `vault init -p %s` then `vault set etsi <username>`",
+		return nil, fmt.Errorf("vault not initialized for profile %q — run `vault init -p %s` then `vault set <username>`",
 			activeProfile, activeProfile)
 	}
 	if err := v.Open(); err != nil {
@@ -485,7 +485,7 @@ func authLoginFromVault(client *auth.Client) error {
 	}
 
 	if !v.Exists() {
-		return fmt.Errorf("vault not initialized for profile %q — run `vault init -p %s` then `vault set etsi <username>`",
+		return fmt.Errorf("vault not initialized for profile %q — run `vault init -p %s` then `vault set <username>`",
 			activeProfile, activeProfile)
 	}
 
@@ -520,7 +520,7 @@ func authLoginViaBrowser() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("resolving credentials for browser login: %w "+
 			"(configure SecretSpec or store credentials in the vault with "+
-			"'vault set etsi <username>')", err)
+			"'vault set <username>')", err)
 	}
 	u, p := creds.Username, creds.Password
 

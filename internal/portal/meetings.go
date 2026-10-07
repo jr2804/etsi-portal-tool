@@ -203,13 +203,10 @@ func (s *MeetingService) GetMeeting(tbid, meetingID int) (*MeetingListItem, erro
 	return nil, fmt.Errorf("meeting %d not found for TBID %d", meetingID, tbid)
 }
 
-// GetPermissionsRequest is the JSON body for GetPermissions.
-type GetPermissionsRequest struct {
-	MeetingID int `json:"meetingId"`
-	ItemID    int `json:"itemId,omitempty"`
-}
-
-// PermissionInfo describes a user's permissions for a meeting item.
+// PermissionInfo describes one permission record reported by GetPermissions.
+// NOTE: field names come from the original M2 reverse engineering and have not
+// been verified against a non-empty response (this account currently receives
+// an empty list), so treat them as provisional.
 type PermissionInfo struct {
 	ItemID                int    `json:"ItemID"`
 	CanWrite              bool   `json:"CanWrite"`
@@ -218,40 +215,51 @@ type PermissionInfo struct {
 }
 
 // GetPermissions retrieves user permissions for a meeting.
-func (s *MeetingService) GetPermissions(meetingID int) ([]PermissionInfo, error) {
+// GetPermissions returns the permission records the portal holds for the
+// current user (Meetings.svc/GetPermissions).
+//
+// Contract (verified live 2026-10-07): the service takes NO request body — the
+// portal's own SPA calls it bare — and answers with a bare JSON array (an empty
+// array means the user has no permission records). Passing a meetingId body is
+// ignored, so this is a user-scoped view, not a per-meeting query: callers that
+// care about one meeting filter the records by ItemID themselves (see CanWrite).
+func (s *MeetingService) GetPermissions() ([]PermissionInfo, error) {
 	url := s.client.authURL(meetingsAPIPath + "/GetPermissions")
-	payload := GetPermissionsRequest{MeetingID: meetingID}
 
-	body, err := s.client.doPostJSON(url, payload)
+	body, err := s.client.doPostJSON(url, nil)
 	if err != nil {
-		return nil, fmt.Errorf("get permissions for meeting %d: %w", meetingID, err)
+		return nil, fmt.Errorf("getting permissions: %w", err)
 	}
 
-	// GetPermissions uses the {"d":[...]} wrapper (unlike GetMeetings).
-	var resp struct {
-		Data []PermissionInfo `json:"d"`
-	}
-	if err := json.Unmarshal(body, &resp); err != nil {
+	// Bare JSON array, not the {"d":[...]} WCF wrapper.
+	var perms []PermissionInfo
+	if err := json.Unmarshal(body, &perms); err != nil {
 		return nil, fmt.Errorf("parsing permissions response: %w", err)
 	}
-	return resp.Data, nil
+	return perms, nil
 }
 
-// CanWrite reports whether the authenticated user holds write permission for
-// the given meeting, i.e. whether GetPermissions reports at least one item
-// with CanWrite=true. An empty response counts as no permission. This is the
-// gate used by the TDoc mutation operations (create/edit/upload).
+// CanWrite reports whether the authenticated user may write to the given
+// meeting, based on the permission records GetPermissions returns.
+//
+// The records are user-scoped, so the lookup is by ItemID:
+//
+//   - a record for this meeting is authoritative — its CanWrite decides;
+//   - no record at all (the common case today: the portal returns an empty list)
+//     means "not stated", NOT "denied": returning false there would block
+//     legitimate writes for every user without explicit records, so it reports
+//     true and lets the portal reject the write itself.
 func (s *MeetingService) CanWrite(meetingID int) (bool, error) {
-	perms, err := s.GetPermissions(meetingID)
+	perms, err := s.GetPermissions()
 	if err != nil {
 		return false, err
 	}
 	for _, p := range perms {
-		if p.CanWrite {
-			return true, nil
+		if p.ItemID == meetingID {
+			return p.CanWrite, nil
 		}
 	}
-	return false, nil
+	return true, nil
 }
 
 // RegistrationInfo contains the full meeting registration state.

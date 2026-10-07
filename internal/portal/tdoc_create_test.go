@@ -49,7 +49,7 @@ func TestCreateTDocCommunityNameComesFromRegistry(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetPermissions", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `{"d":[{"ItemID":82821,"CanWrite":true}]}`)
+		fmt.Fprint(w, `[{"ItemID":82821,"CanWrite":true}]`)
 	})
 	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetMeetings", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -79,7 +79,7 @@ func TestCreateTDocUnknownTbidFallsBackToRegistryDefault(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetPermissions", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `{"d":[{"ItemID":82821,"CanWrite":true}]}`)
+		fmt.Fprint(w, `[{"ItemID":82821,"CanWrite":true}]`)
 	})
 	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetMeetings", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -109,7 +109,7 @@ func TestCreateTDocMeetingLabelFromRealLookup(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetPermissions", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `{"d":[{"ItemID":82821,"CanWrite":true}]}`)
+		fmt.Fprint(w, `[{"ItemID":82821,"CanWrite":true}]`)
 	})
 	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetMeetings", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -143,7 +143,7 @@ func TestCreateTDocMeetingLookupFailureEmptyLabel(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetPermissions", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `{"d":[{"ItemID":82821,"CanWrite":true}]}`)
+		fmt.Fprint(w, `[{"ItemID":82821,"CanWrite":true}]`)
 	})
 	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetMeetings", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -169,7 +169,7 @@ func TestUploadFileTBIDFromContributionForm(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetPermissions", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `{"d":[{"ItemID":82821,"CanWrite":true}]}`)
+		fmt.Fprint(w, `[{"ItemID":82821,"CanWrite":true}]`)
 	})
 	mux.HandleFunc("/ngppapp/ContributionCreation.aspx", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")

@@ -112,7 +112,7 @@ func newStubDeps(t *testing.T) *stubDeps {
 		},
 		meetingsSvc + "/GetPermissions": func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
-			fmt.Fprint(w, `{"d":[{"ItemID":1,"CanWrite":true,"CanSharepointWrite":false,"SharepointWriteStatus":"Active"}]}`)
+			fmt.Fprint(w, `[{"ItemID":1,"CanWrite":true,"CanSharepointWrite":false,"SharepointWriteStatus":"Active"}]`)
 		},
 		"/ngppapp/ContributionUpload.aspx": func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "text/html")

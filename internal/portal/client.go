@@ -122,17 +122,25 @@ func (c *Client) doGet(url string) ([]byte, error) {
 
 // doPostJSON performs an authenticated POST with JSON body, returning the response body.
 func (c *Client) doPostJSON(url string, payload interface{}) ([]byte, error) {
-	data, err := json.Marshal(payload)
-	if err != nil {
-		return nil, fmt.Errorf("marshalling payload: %w", err)
+	// A nil payload posts no body at all — some endpoints (GetPermissions) take
+	// none, and the portal's own SPA calls them bare.
+	var reqBody io.Reader
+	if payload != nil {
+		data, err := json.Marshal(payload)
+		if err != nil {
+			return nil, fmt.Errorf("marshalling payload: %w", err)
+		}
+		reqBody = bytes.NewReader(data)
 	}
 
-	req, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(data))
+	req, err := http.NewRequest(http.MethodPost, url, reqBody)
 	if err != nil {
 		return nil, err
 	}
 	c.auth.SetUserAgent(req)
-	req.Header.Set("Content-Type", "application/json; charset=UTF-8")
+	if payload != nil {
+		req.Header.Set("Content-Type", "application/json; charset=UTF-8")
+	}
 	req.Header.Set("Accept", "application/json, text/javascript, */*; q=0.01")
 	req.Header.Set("X-Requested-With", "XMLHttpRequest")
 

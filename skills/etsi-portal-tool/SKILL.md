@@ -221,16 +221,23 @@ etsi-portal-tool register person
 # 4. List available roles for a meeting
 etsi-portal-tool register roles 82821
 
-# 5. Check write permissions (gates tdoc create/edit/upload)
-etsi-portal-tool register permissions 82821
-etsi-portal-tool register permissions 82821 --json
+# 5. Check your portal permission records (see the gate note below)
+etsi-portal-tool register permissions                 # all records held for you
+etsi-portal-tool register permissions 82821           # only records for this ItemID
+etsi-portal-tool register permissions --json
 ```
 
-### D: TDoc write operations (needs auth + write permission)
+### D: TDoc write operations (needs auth)
 
-`tdoc create`, `tdoc edit` and `tdoc upload` first check the portal's
-GetPermissions flags and fail with `no write permission for meeting N`
-without write access (see `register permissions`).
+`tdoc create`, `tdoc edit` and `tdoc upload` consult the portal's
+GetPermissions records for their meeting: a matching record decides, and
+no record means "not stated" (the portal itself still enforces the write).
+When a matching record denies write access the operation fails with
+`no write permission for meeting N`.
+
+Note: `GetPermissions` is account-scoped, not meeting-scoped — the service
+takes no request body and returns every record for you; the optional
+`register permissions <meeting-id>` argument filters those records locally.
 
 ```bash
 # 1. Show TDoc metadata (no side effects)
@@ -338,7 +345,7 @@ etsi-portal-tool meetings list --tc STQ -s 2026-01-01 -l 5
 
 ```bash
 etsi-portal-tool register status 82821 --json
-etsi-portal-tool register permissions 82821 --json
+etsi-portal-tool register permissions --json
 etsi-portal-tool tdoc show 339463 --json
 ```
 
@@ -389,9 +396,10 @@ or digit.
    `auth login --cookies` to bypass.
 
 3. **TDoc write-permission gate:** `tdoc create`, `tdoc edit` and
-   `tdoc upload` verify the portal-reported write permission first and
-   fail with `no write permission for meeting N` without it. Check ahead
-   with `register permissions <meeting-id>`.
+   `tdoc upload` consult the portal's GetPermissions records for their
+   meeting (a matching record decides; no record is not a denial, the
+   portal enforces the write). Inspect them with `register permissions`
+   (optionally filtered by meeting ID).
 
 4. **Registration endpoint:** The tool uses the `Register` REST endpoint
    with the full payload (`PersonId`, `RepresentingOrganisationId`,

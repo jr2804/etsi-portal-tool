@@ -10,7 +10,7 @@ import (
 )
 
 func TestGetTDocMetadataCuratedSubset(t *testing.T) {
-	mux, _, _ := permMux(t, `{"d":[]}`, formHTMLWith(map[string]string{
+	mux, _, _ := permMux(t, `[]`, formHTMLWith(map[string]string{
 		"hidContributionId": "339450",
 		"hidUID":            "STQ(26)082029",
 		"hidTitle":          "Existing Title",
@@ -57,7 +57,7 @@ func TestUploadFilePathUsesBaseName(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetPermissions", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `{"d":[{"ItemID":82821,"CanWrite":true}]}`)
+		fmt.Fprint(w, `[{"ItemID":82821,"CanWrite":true}]`)
 	})
 	mux.HandleFunc("/ngppapp/ContributionCreation.aspx", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")

@@ -66,12 +66,18 @@ Meetings.svc REST API), technical documents, and work items (via HTML scraping).
 - **Rate limits:** ETSI throttles API calls ~1-2 logins per 5-15 min per
   source IP. Session caching is essential. DO NOT re-login on every command.
 - **TDoc write-permission gate:** every TDoc mutation (`CreateTDoc`,
-  `EditTDocProperties`, `UploadFile`) first requires
-  `MeetingService.CanWrite(meetingID)` (≥1 `GetPermissions` item with
-  `CanWrite=true`; empty response = denied). Create knows the meeting;
-  edit/upload resolve it from the contribution's `hidFkMeeting` field and
-  fail closed when absent. The gate lives in the service layer so CLI, web
-  GUI, and MCP enforce it without duplication — do not bypass it in surfaces.
+  `EditTDocProperties`, `UploadFile`) first consults
+  `MeetingService.CanWrite(meetingID)`. `GetPermissions` is **account-scoped,
+  not meeting-scoped**: the service takes no request body and answers with a
+  bare JSON array of your records (verified live 2026-10-07; a meetingId body
+  is ignored). `CanWrite` therefore looks up the record whose `ItemID`
+  matches the meeting: a matching record decides, and **no matching record
+  means "not stated", not "denied"** (denying there would block every user
+  without explicit records — the portal enforces the write itself). Create
+  knows the meeting; edit/upload resolve it from the contribution's
+  `hidFkMeeting` field and fail closed when absent. The gate lives in the
+  service layer so CLI, web GUI, and MCP enforce it without duplication — do
+  not bypass it in surfaces.
 - **Curated TDoc metadata subset:** `TDocMetadataFields`/`TDocMetadataValue`
   (+ `GetTDocMetadata`, `UploadFilePath`) are the single source shared by the
   CLI show/upload commands and the MCP `etsi_tdoc_show`/`etsi_tdoc_upload`

@@ -15,6 +15,11 @@ func permMux(t *testing.T, permBody string, formHTML string) (*http.ServeMux, *i
 	formGETs := 0
 	mux := http.NewServeMux()
 	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetPermissions", func(w http.ResponseWriter, r *http.Request) {
+		// Contract (verified live): the service ignores the request body and the
+		// portal's own SPA calls it with none — so mustwe.
+		if r.ContentLength > 0 {
+			t.Errorf("GetPermissions must be sent without a body, got Content-Length %d", r.ContentLength)
+		}
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprint(w, permBody)
 	})
@@ -51,12 +56,12 @@ func formHTMLWith(fields map[string]string) string {
 	return b.String()
 }
 
-func TestGetPermissionsParsesDWrapper(t *testing.T) {
+func TestGetPermissionsParsesBareArray(t *testing.T) {
 	mux, _, _ := permMux(t,
-		`{"d":[{"ItemID":82821,"CanWrite":true,"CanSharepointWrite":false,"SharepointWriteStatus":"Pending"}]}`,
+		`[{"ItemID":82821,"CanWrite":true,"CanSharepointWrite":false,"SharepointWriteStatus":"Pending"}]`,
 		formHTMLWith(nil))
 	client := newTestPortalClient(t, mux)
-	perms, err := client.Meetings().GetPermissions(82821)
+	perms, err := client.Meetings().GetPermissions()
 	if err != nil {
 		t.Fatalf("GetPermissions: %v", err)
 	}
@@ -74,9 +79,10 @@ func TestCanWrite(t *testing.T) {
 		body string
 		want bool
 	}{
-		{"any item writable", `{"d":[{"ItemID":1,"CanWrite":false},{"ItemID":2,"CanWrite":true}]}`, true},
-		{"no item writable", `{"d":[{"ItemID":1,"CanWrite":false}]}`, false},
-		{"empty response", `{"d":[]}`, false},
+		{"record for this meeting, writable", `[{"ItemID":82821,"CanWrite":true}]`, true},
+		{"record for this meeting, not writable", `[{"ItemID":82821,"CanWrite":false}]`, false},
+		{"records for other meetings only (not stated != denied)", `[{"ItemID":1,"CanWrite":false},{"ItemID":2,"CanWrite":true}]`, true},
+		{"empty list (no records at all)", `[]`, true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -94,7 +100,7 @@ func TestCanWrite(t *testing.T) {
 }
 
 func TestCreateTDocDeniedByPermissions(t *testing.T) {
-	mux, posts, formGETs := permMux(t, `{"d":[{"ItemID":82821,"CanWrite":false}]}`, formHTMLWith(nil))
+	mux, posts, formGETs := permMux(t, `[{"ItemID":82821,"CanWrite":false}]`, formHTMLWith(nil))
 	client := newTestPortalClient(t, mux)
 	_, _, err := client.TDocs().CreateTDoc(TDocCreateInput{MeetingID: 82821, TBID: 275, Type: ContributionNewDraft, Title: "T"})
 	if err == nil || !strings.Contains(err.Error(), "no write permission for meeting 82821") {
@@ -113,7 +119,7 @@ func TestCreateTDocAllowedSubmitsForm(t *testing.T) {
 		"hidContributionId": "339999",
 		"hidUID":            "STQ(26)082030",
 	})
-	mux, posts, _ := permMux(t, `{"d":[{"ItemID":82821,"CanWrite":true}]}`, resultForm)
+	mux, posts, _ := permMux(t, `[{"ItemID":82821,"CanWrite":true}]`, resultForm)
 	client := newTestPortalClient(t, mux)
 	contribID, uid, err := client.TDocs().CreateTDoc(TDocCreateInput{
 		MeetingID: 82821, TBID: 275, Type: ContributionNewDraft,
@@ -131,7 +137,7 @@ func TestCreateTDocAllowedSubmitsForm(t *testing.T) {
 }
 
 func TestEditTDocPropertiesDeniedByPermissions(t *testing.T) {
-	mux, posts, _ := permMux(t, `{"d":[{"ItemID":82821,"CanWrite":false}]}`,
+	mux, posts, _ := permMux(t, `[{"ItemID":82821,"CanWrite":false}]`,
 		formHTMLWith(map[string]string{"hidFkMeeting": "82821"}))
 	client := newTestPortalClient(t, mux)
 	err := client.TDocs().EditTDocProperties(TDocEditInput{ContributionID: 339999, Title: "New"})
@@ -144,7 +150,7 @@ func TestEditTDocPropertiesDeniedByPermissions(t *testing.T) {
 }
 
 func TestEditTDocMissingMeetingField(t *testing.T) {
-	mux, _, _ := permMux(t, `{"d":[{"ItemID":82821,"CanWrite":true}]}`, formHTMLWith(nil))
+	mux, _, _ := permMux(t, `[{"ItemID":82821,"CanWrite":true}]`, formHTMLWith(nil))
 	client := newTestPortalClient(t, mux)
 	err := client.TDocs().EditTDocProperties(TDocEditInput{ContributionID: 339999, Title: "New"})
 	if err == nil || !strings.Contains(err.Error(), "cannot determine meeting for contribution 339999") {
@@ -153,7 +159,7 @@ func TestEditTDocMissingMeetingField(t *testing.T) {
 }
 
 func TestUploadFileDeniedByPermissions(t *testing.T) {
-	mux, posts, _ := permMux(t, `{"d":[{"ItemID":82821,"CanWrite":false}]}`,
+	mux, posts, _ := permMux(t, `[{"ItemID":82821,"CanWrite":false}]`,
 		formHTMLWith(map[string]string{"hidFkMeeting": "82821", "hidddlCommitte": "275"}))
 	client := newTestPortalClient(t, mux)
 	err := client.TDocs().UploadFile(339999, "doc.docx", strings.NewReader("x"))
