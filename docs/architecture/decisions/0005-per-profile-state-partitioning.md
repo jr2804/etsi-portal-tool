@@ -30,6 +30,11 @@ the OS login name is never used (`DefaultProfileName()` returns `""`).
 
 - Every command needs a profile or the environment variable; scripts must pass
   `-p` explicitly.
-- Supersedes the OS-login default from
-  [0004](0004-per-user-state-directory.md); a stale session and a fresh install
-  now fail the same way (clearly reported since 2026-10-07).
+- Replaces the earlier implicit default (the OS login name, via
+  `DefaultProfileName()`), which silently tied state to the local account and
+  leaked a personal name into the state path. The OS-login default shipped in
+  the 2026-09-09 changeset alongside the per-user state move recorded in
+  [0004](0004-per-user-state-directory.md); this record makes it explicit that
+  the requirement is a deliberate invariant, not an oversight, and is the
+  reason every CLI command surfaces a profile-missing error from the same
+  pre-run hook.
