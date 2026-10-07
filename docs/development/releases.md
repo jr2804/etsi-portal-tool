@@ -2,11 +2,51 @@
 title: Releases
 ---
 
-!!! note "Content in progress"
-    This page is being authored for the documentation site (bd `etsi-2n0.1`).
-    The page exists so the navigation and the strict build stay green; the
-    content lands with that task.
+## Releases
 
-Until then, the authoritative material is:
+Versioning is CalVer `vYYYY.M.N`, where `N` counts releases within the month and
+resets when the month changes (see [ADR 0003](../architecture/decisions/0003-calendar-versioning.md)).
 
-- `README.md` (current usage sections)`
+### Local publishing
+
+The forge has **no usable CI runner** — pipelines are created and never picked
+up — so releases are built and published from a workstation
+([ADR 0006](../architecture/decisions/0006-local-release-publishing.md)):
+
+```bash
+mise run release-check   # dry run: next CalVer, changelog preview, cross-compile into dist/
+mise run release         # sync, bump, changelog, test, tag, push, build, upload, verify
+```
+
+`ETSI_FORGE_TOKEN` (forge GitLab PAT with `api` scope) must be set; the task
+aborts before tagging when it is missing. The pipeline is deterministic
+([ADR 0008](../architecture/decisions/0008-deterministic-release-pipeline.md)):
+it syncs `origin/main` first (aborting when behind, so a tag is never orphaned),
+renders the release notes from conventional commits with
+`scripts/release_notes.py`, and after uploading anonymously re-downloads one
+binary to compare its SHA-256 with the published `SHA256SUMS.txt`.
+
+`scripts/release_build.sh` cross-compiles five targets — `linux` and `darwin` ×
+`amd64`/`arm64`, plus `windows-amd64` — and `.github/workflows/publish_forge.py`
+uploads them to the generic package registry
+([ADR 0007](../architecture/decisions/0007-generic-package-registry-distribution.md)).
+
+### Installing a release
+
+```toml title="mise config"
+[tools."gitlab:reimes/etsi-portal-tool"]
+version = "latest"
+api_url = "https://forge.etsi.org/rep/api/v4/"
+```
+
+`latest` resolves the newest release through the forge API, so upgrading is
+`mise install`. Binaries are also on the
+[release page](https://forge.etsi.org/rep/reimes/etsi-portal-tool/-/releases)
+with `SHA256SUMS.txt` for verification.
+
+### Known rough edges
+
+- Deleting a release does **not** delete its package files; the registry keeps
+  them until `DELETE /projects/:id/packages/:id` is called.
+- The mise inline-table form (`"gitlab:..." = { version, api_url }`) is ignored
+  on mise 2026.10.3; use the table header form above.
