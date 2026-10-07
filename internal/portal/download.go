@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 
 	"github.com/pterm/pterm"
@@ -62,11 +63,18 @@ func (d *MeetingDownloader) DownloadMeetingTDocs(tbid int, meetingID string, opt
 		opts = &DownloadOptions{}
 	}
 
-	// 1. Scrape the TDoc list for this meeting.
+	// 1. Scrape the TDoc list for this meeting (meeting-scoped page: the
+	// committee portlet ignores MeetingID and returns the whole committee).
 	spinner := pterm.DefaultSpinner.WithRemoveWhenDone(false)
 	spinner, _ = spinner.Start(fmt.Sprintf("Scraping TDoc list for meeting %s (TBID %d)...", meetingID, tbid))
 
-	tdocs, err := d.client.Documents().ListTDocsHTTP(tbid, meetingID)
+	meetingIDInt, convErr := strconv.Atoi(meetingID)
+	if convErr != nil {
+		spinner.Fail(fmt.Sprintf("Invalid meeting ID: %v", convErr))
+		return nil, fmt.Errorf("meeting ID must be a number, got %q", meetingID)
+	}
+
+	tdocs, err := d.client.Documents().ListTDocsForMeeting(meetingIDInt)
 	if err != nil {
 		spinner.Fail(fmt.Sprintf("Failed to list TDocs: %v", err))
 		return nil, fmt.Errorf("listing TDocs for meeting %s: %w", meetingID, err)

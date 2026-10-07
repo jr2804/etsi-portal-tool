@@ -16,11 +16,25 @@ Meetings.svc REST API), technical documents, and work items (via HTML scraping).
 | TDoc create/edit/upload + curated metadata show (permission-gated mutations) | `portal.TDocService` |
 | Committee list (live from TB selector) + offline registry | `portal.committee.go` |
 | TDoc list via HTML scraping (tb.aspx) | `portal.DocumentService` |
+| Meeting contribution list (ContributionSearchForm.aspx) | `portal.DocumentService` |
 | TDoc download via TDocOutput/TDoc.aspx | `portal.DocumentService` |
 | Work items via Portal_WI/form1.asp scraping | `portal.WorkItemService` |
 | Committee/TBID types and known mappings | `portal/types.go` |
 
 ## Local Contracts
+
+- **Meeting-scoped vs committee-wide contributions:** list a meeting's
+  documents with `DocumentService.ListTDocsForMeeting(meetingID)` — the
+  portal's own page (`ContributionSearchForm.aspx?...&MeetingId=<id>`, the
+  iframe target of `Contribution.aspx?MeetingId=`). Do NOT pass a meeting id
+  to `ListTDocsHTTP`: `ContributionPortlet.aspx` IGNORES `MeetingID` and
+  answers with the whole committee (verified live 2026-10-07: identical
+  36-uid/50-row page for 84544, 82821 and a bogus id), which is why meeting
+  scoping looked like it worked while pulling entire archives.
+  The search-form page is a Telerik RadGrid — no colUID/colTYPE classes: the
+  numeric id and status come from `span.gridChkBox` attributes (`pk`,
+  `contribStatus`) and the text columns are indexed from the END of the row
+  (type, source, status, title).
 
 - **Session dependency:** Portal methods always use the cached cookie jar from
   auth.Client. Callers (CLI commands) are responsible for ensuring an active

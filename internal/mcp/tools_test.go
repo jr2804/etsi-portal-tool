@@ -130,6 +130,23 @@ func newStubDeps(t *testing.T) *stubDeps {
 				`<td>1.0.0</td><td>Published</td><td></td><td>Doe, John</td></tr>`+
 				`</table></body></html>`)
 		},
+		"/ngppapp/ContributionSearchForm.aspx": func(w http.ResponseWriter, r *http.Request) {
+			// Portal's genuinely meeting-scoped page (RadGrid markup, no colUID
+			// classes): numeric id and status in attributes, text columns last.
+			if r.URL.Query().Get("MeetingId") == "999999" {
+				// Sentinal used by the error-path table to keep an HTTP failure reachable.
+				http.Error(w, "meeting not found", http.StatusNotFound)
+				return
+			}
+			w.Header().Set("Content-Type", "text/html")
+			fmt.Fprint(w, `<html><body><table><tr class="rgRow">`+
+				`<td class="rgResizeCol">&nbsp;</td>`+
+				`<td><span class="gridChkBox" contribStatus="Available" pk="345068"></span>`+
+				`<input type="hidden" name="ResultRadGrid$ctl00$ctl04$ctl00" value="345068" /></td>`+
+				`<td><a>STQ(26)083009</a></td>`+
+				`<td>Draft - M-Measure framework</td><td>Available</td>`+
+				`<td>HEAD acoustics GmbH</td><td>Draft</td></tr></table></body></html>`)
+		},
 		"/ngppapp/ContributionPortlet.aspx": func(w http.ResponseWriter, r *http.Request) {
 			if r.URL.Query().Has("MeetingID") {
 				// tdoc list flow (ASP.NET postback) stays on its error path.
@@ -331,7 +348,7 @@ func TestPublicToolsDoNotEnsureSession(t *testing.T) {
 		{"etsi_committees", `{}`, false},
 		{"etsi_meetings_list", `{"tc":"STQ"}`, false},
 		{"etsi_meeting_get", `{"tc":"STQ","meeting_id":82821}`, true}, // GetMeetings stub returns [] → not found
-		{"etsi_tdoc_list", `{"tc":"STQ","meeting_id":1}`, true},       // portlet stub 404s the list flow
+		{"etsi_tdoc_list", `{"meeting_id":1}`, false},
 		{"etsi_tdoc_get", `{"uid":"S4-260123"}`, true},                // stub row is STQ(26)082029 → UID mismatch
 	}
 	for _, tc := range tests {
@@ -456,7 +473,7 @@ func TestHandlerErrorPaths(t *testing.T) {
 		{"meetings_list null args (no tc)", "etsi_meetings_list", `null`, "empty TC specifier"},
 		{"meetings_list unknown tc", "etsi_meetings_list", `{"tc":"NOPE"}`, "unknown TC"},
 		{"meeting_get unknown tc", "etsi_meeting_get", `{"tc":"NOPE","meeting_id":1}`, "unknown TC"},
-		{"tdoc_list unknown tc", "etsi_tdoc_list", `{"tc":"NOPE","meeting_id":1}`, "unknown TC"},
+		{"tdoc_list unknown meeting id", "etsi_tdoc_list", `{"meeting_id":999999}`, "HTTP 404"},
 		{"tdoc_get empty uid", "etsi_tdoc_get", `{"uid":""}`, "not found"},
 		{"tdoc_get null args", "etsi_tdoc_get", `null`, "not found"},
 		{"documents_url empty uid", "etsi_documents_url", `null`, "uid is required"},

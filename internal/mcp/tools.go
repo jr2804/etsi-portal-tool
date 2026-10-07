@@ -150,24 +150,18 @@ func Tools(d Deps) []Tool {
 		},
 		{
 			Name:        "etsi_tdoc_list",
-			Description: "List TDoc contributions for a meeting (HTML scraping). tc: TBID or short code; meeting_id: numeric meeting ID. Public.",
+			Description: "List the contributions (TDocs) of ONE meeting (HTML scraping): uid, numeric id, type, title, status, download URL. Scoped by meeting_id through the portal's meeting-scoped contribution page. Public.",
 			InputSchema: obj(map[string]any{
-				"tc":         strReq("Committee spec (TBID or short code)."),
 				"meeting_id": prop("integer", true, "Numeric meeting ID."),
 			}),
 			Handler: withClient(false, func(raw json.RawMessage, pc *portal.Client) (string, error) {
 				var a struct {
-					TC        string `json:"tc"`
-					MeetingID int    `json:"meeting_id"`
+					MeetingID int `json:"meeting_id"`
 				}
 				if err := parseArgs(raw, &a); err != nil {
 					return "", err
 				}
-				tbid, err := portal.ResolveTC(a.TC)
-				if err != nil {
-					return "", err
-				}
-				tdocs, err := pc.Documents().ListTDocsHTTP(tbid, fmt.Sprintf("%d", a.MeetingID))
+				tdocs, err := pc.Documents().ListTDocsForMeeting(a.MeetingID)
 				if err != nil {
 					return "", err
 				}

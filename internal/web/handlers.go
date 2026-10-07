@@ -479,7 +479,7 @@ func (s *Server) handleMeetingDetail(w http.ResponseWriter, r *http.Request) {
 	// with a warning rather than erroring out the whole view.
 	var tdocs []portal.ScrapedTDoc
 	var tdocsErr string
-	docs, err := s.portal.Documents().ListTDocsHTTP(meeting.TBID, strconv.Itoa(meeting.ID))
+	docs, err := s.portal.Documents().ListTDocsForMeeting(meeting.ID)
 	if err != nil {
 		tdocsErr = err.Error()
 	} else {

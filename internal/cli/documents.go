@@ -4,6 +4,7 @@ package cli
 import (
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/portal"
@@ -330,7 +331,9 @@ Examples:
 	},
 }
 
-// scrapeTDocs is a shared helper that loads TDocs via plain HTTP (no browser needed).
+// scrapeTDocs is a shared helper that loads TDocs via plain HTTP (no browser
+// needed). With a meeting ID it uses the portal's meeting-scoped page; without
+// one it lists the whole committee.
 func scrapeTDocs(tbid int, meetingID string) ([]portal.ScrapedTDoc, error) {
 	pc, err := newPortalClient()
 	if err != nil {
@@ -338,7 +341,14 @@ func scrapeTDocs(tbid int, meetingID string) ([]portal.ScrapedTDoc, error) {
 	}
 	defer pc.Close()
 
-	return pc.Documents().ListTDocsHTTP(tbid, meetingID)
+	if meetingID != "" {
+		id, err := strconv.Atoi(meetingID)
+		if err != nil {
+			return nil, fmt.Errorf("meeting ID must be a number, got %q", meetingID)
+		}
+		return pc.Documents().ListTDocsForMeeting(id)
+	}
+	return pc.Documents().ListTDocsHTTP(tbid, "")
 }
 
 // filterTDocs applies a predicate filter to the TDoc list.

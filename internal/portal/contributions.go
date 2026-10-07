@@ -126,6 +126,121 @@ func extractFormField(html, fieldName string) string {
 	return ""
 }
 
+// uidDisplayRe matches the portal's display UID form, e.g. STQ(26)083009 or
+// STQ(26)083008a1 (revision suffix).
+var uidDisplayRe = regexp.MustCompile(`^[A-Z][A-Z0-9]*\(\d+\)\d+[A-Za-z0-9]*$`)
+
+// ListTDocsForMeeting returns the contributions of ONE meeting.
+//
+// It uses the portal's own meeting-scoped page — the iframe target of
+// Contribution.aspx?MeetingId=<id> and the SPA's docListURL. This is NOT the
+// same page as ListTDocsHTTP: ContributionPortlet.aspx IGNORES MeetingID and
+// answers with the entire committee (verified live 2026-10-07: identical 36-
+// UID/50-row page for meetings 84544, 82821 and a bogus id), which is why the
+// meeting-scoped listing used to return whole committee archives.
+func (s *DocumentService) ListTDocsForMeeting(meetingID int) ([]ScrapedTDoc, error) {
+	baseURL := s.client.authURL("")
+	pageURL := fmt.Sprintf("%s/ngppapp/ContributionSearchForm.aspx?tbid=&SubTB=&Param=&MeetingId=%d",
+		baseURL, meetingID)
+
+	html, err := s.fetchPage(pageURL)
+	if err != nil {
+		return nil, fmt.Errorf("fetching contributions for meeting %d: %w", meetingID, err)
+	}
+
+	// Same ASP.NET page family: expand the page-size dropdown when present.
+	if strings.Contains(string(html), `ddlNbItemsPerPage`) {
+		html, err = s.postbackAll(pageURL, string(html))
+		if err != nil {
+			return nil, fmt.Errorf("postback to select all items: %w", err)
+		}
+	}
+
+	return parseContributionSearchHTML(html)
+}
+
+// parseContributionSearchHTML extracts contributions from the RadGrid used by
+// ContributionSearchForm.aspx. Unlike the portlet page there are no colUID /
+// colTYPE classes; the row shape is:
+//
+//	<tr class="rgRow|rgAltRow">
+//	  <td class="rgResizeCol">   (optional leading cell)
+//	  <td> span.gridChkBox[pk][contribStatus] + hidden input      <- numeric id, status
+//	  <td><a>STQ(26)083009</a></td>                               <- display UID
+//	  <td>description/title</td><td>status</td><td>source</td><td>type</td>
+//	</tr>
+//
+// Numeric id and status come from attributes (semantic); the text columns are
+// indexed from the END, which is stable even when leading cells vary.
+func parseContributionSearchHTML(html []byte) ([]ScrapedTDoc, error) {
+	doc, err := goquery.NewDocumentFromReader(strings.NewReader(string(html)))
+	if err != nil {
+		return nil, fmt.Errorf("parsing HTML: %w", err)
+	}
+
+	var docs []ScrapedTDoc
+
+	doc.Find("tr.rgRow, tr.rgAltRow").Each(func(_ int, row *goquery.Selection) {
+		td := ScrapedTDoc{}
+
+		chk := row.Find("span.gridChkBox").First()
+		if pk, ok := chk.Attr("pk"); ok {
+			td.NumericID = strings.TrimSpace(pk)
+		}
+		if st, ok := chk.Attr("contribStatus"); ok {
+			td.Status = strings.TrimSpace(st)
+		}
+		if td.NumericID == "" {
+			row.Find("input[type=hidden]").EachWithBreak(func(_ int, in *goquery.Selection) bool {
+				if v, ok := in.Attr("value"); ok && isDigits(v) {
+					td.NumericID = v
+					return false
+				}
+				return true
+			})
+		}
+
+		row.Find("a").EachWithBreak(func(_ int, a *goquery.Selection) bool {
+			t := strings.TrimSpace(a.Text())
+			if uidDisplayRe.MatchString(t) {
+				td.UID = t
+				return false
+			}
+			return true
+		})
+		if td.UID == "" {
+			return
+		}
+
+		cells := row.Find("td")
+		if n := cells.Length(); n >= 5 {
+			td.Type = strings.TrimSpace(cells.Eq(n - 1).Text())
+			td.Source = strings.TrimSpace(cells.Eq(n - 2).Text())
+			if td.Status == "" {
+				td.Status = strings.TrimSpace(cells.Eq(n - 3).Text())
+			}
+			td.Title = cleanTitle(cells.Eq(n - 4).Text())
+		}
+
+		docs = append(docs, td)
+	})
+
+	return docs, nil
+}
+
+// isDigits reports whether s is a non-empty run of ASCII digits.
+func isDigits(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
+}
+
 // parseContributionHTML extracts TDoc entries from the server-rendered HTML.
 // Each data row has class "oddrow" (or "evenrow") with cells tagged by CSS class:
 // colUID, colTYPE, colTITLE, colSTATUS, colFOR, colMTG.
