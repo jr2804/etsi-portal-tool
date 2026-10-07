@@ -7,11 +7,13 @@
 
 A user asked to read their ETSI credential from Bitwarden. SecretSpec 0.21.1
 does ship both providers — `bw://` (Password Manager, via the `bw` CLI) and
-`bws://` (Secrets Manager, token-based) — but the SDK only compiles under the
-`embed_lib` tag and then needs a per-platform `libsecretspec` cdylib of
-40–59 MB staged next to the binary. Released builds are plain
-`CGO_ENABLED=0` without the tag, so SecretSpec always reports "not configured"
-there. The vault is what actually works today.
+`bws://` (Secrets Manager, token-based); that was verified on 2026-10-07 by
+scanning the installed `secretspec` 0.21.1 binary for the provider scheme
+strings and their parameters. The SDK only compiles under the `embed_lib` tag
+and then needs a per-platform `libsecretspec` cdylib of 40–59 MB (sizes taken
+from the published cachix/secretspec v0.21.1 release assets) staged next to the
+binary. Released builds are plain `CGO_ENABLED=0` without the tag, so SecretSpec
+always reports "not configured" there. The vault is what actually works today.
 
 ## Decision
 

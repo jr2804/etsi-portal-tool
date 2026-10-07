@@ -88,7 +88,7 @@ These require a session (cached or fresh) and do not modify the portal.
 | `etsi_tdoc_show` | Show a TDoc's current portal-side state |
 | `etsi_workitems` | List work items for a committee |
 | `etsi_meeting_roles` | List available meeting roles (Delegate, Chair, ...) |
-| `etsi_meeting_permissions` | Show the portal's per-item write-permission flags |
+| `etsi_permissions` | Show the portal's per-item write-permission flags |
 | `etsi_auth_status` | Whether the session is authenticated |
 | `etsi_whoami` | Current user's person data |
 | `etsi_registration_status` | Registration status for a meeting |
@@ -119,7 +119,7 @@ A few recipes for common agent tasks, all using only MCP tools:
 - "Am I registered for meeting 82821?"
   - `etsi_registration_status` with `meeting_id: 82821`
 - "Upload the report."
-  - `etsi_meeting_permissions` for the meeting (advisory)
+  - `etsi_permissions` for the meeting (advisory)
   - `etsi_tdoc_create` to create the contribution
   - `etsi_tdoc_upload` with the returned contribution id and the file
     path

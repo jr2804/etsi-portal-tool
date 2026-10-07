@@ -151,7 +151,7 @@ portal's error page in the body. The tool surfaces the HTTP status
 and a snippet of the response, exactly as it does for any portal
 submission error. To check ahead of time, use
 `etsi-portal-tool register permissions <meeting-id>` (also available
-as the MCP tool `etsi_meeting_permissions`) to see what the portal
+as the MCP tool `etsi_permissions`) to see what the portal
 would report — but treat it as advisory, not as a guarantee.
 
 ### What TDocs are not
