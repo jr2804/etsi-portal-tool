@@ -18,10 +18,25 @@ Meetings.svc REST API), technical documents, and work items (via HTML scraping).
 | TDoc list via HTML scraping (tb.aspx) | `portal.DocumentService` |
 | Meeting contribution list (ContributionSearchForm.aspx) | `portal.DocumentService` |
 | TDoc download via TDocOutput/TDoc.aspx | `portal.DocumentService` |
+| Download cache layout + hits (cache.go) | `portal.MeetingDownloader` |
 | Work items via Portal_WI/form1.asp scraping | `portal.WorkItemService` |
 | Committee/TBID types and known mappings | `portal/types.go` |
 
 ## Local Contracts
+
+- **Download cache (`cache.go`):** downloads default to the per-user cache
+  rooted at `config.CacheRoot()` —
+  `<root>/meetings/<YYYY-MM-DD>-<MeetingID>/<official TDoc number>.<ext>` —
+  with a hit being either that file or the extracted `<name>/` folder (the
+  `.zip` is removed after extraction, single level only). The cache is a plain
+  presence check on purpose: no size/mtime validation, no eviction. The cache
+  root is injected (CLI/MCP pass it in); this package must not read the
+  environment. An explicit output directory bypasses the cache entirely, and
+  `--overwrite` means "ignore the cache and download again" (there is no second
+  refresh flag). The meeting folder name needs the meeting's start date, so the
+  downloader calls `Meetings().GetMeeting`; when that fails it falls back to the
+  bare meeting ID (bulk) or `<root>/single/` (single UID) rather than losing the
+  file.
 
 - **Meeting-scoped vs committee-wide contributions:** list a meeting's
   documents with `DocumentService.ListTDocsForMeeting(meetingID)` — the

@@ -45,7 +45,9 @@ Public tools (no login required): `etsi_committees`, `etsi_meetings_list`,
 
 Authenticated, read-only (require login, do not modify the portal):
 `etsi_documents_url`, `etsi_documents_download` (writes the file to
-disk), `etsi_tdoc_show`, `etsi_workitems`, `etsi_meeting_roles`,
+disk — into the download cache unless `output` is given; `extract` defaults to
+true, `refresh` forces a re-download), `etsi_tdoc_show`, `etsi_workitems`,
+`etsi_meeting_roles`,
 `etsi_permissions` (your account's capability tokens), `etsi_auth_status`,
 `etsi_whoami`, `etsi_registration_status`.
 
@@ -186,23 +188,23 @@ etsi-portal-tool auth login
 etsi-portal-tool documents url 339450
 etsi-portal-tool documents url STQ(26)082029   # resolves via search
 
-# 3. Download a single document
-etsi-portal-tool documents download 339450 -o report.pdf
-etsi-portal-tool documents download STQ(26)082029
+# 3. Download a single document (goes into the download cache)
+etsi-portal-tool documents download 339450
+etsi-portal-tool documents download STQ(26)082029 -o report.pdf   # explicit path instead
 
-# 4. Bulk download all documents for a meeting
+# 4. Bulk download all documents for a meeting (into the cache, cache hits skipped)
 etsi-portal-tool download meeting -m 82821 -t stq
 
-# 5. Bulk download with ZIP auto-extraction, cap at 10 documents
-etsi-portal-tool download meeting -m 82821 -t stq --extract --max 10
+# 5. Bulk download, cap at 10 documents, keep the .zip archives unextracted
+etsi-portal-tool download meeting -m 82821 -t stq --no-extract --max 10
 
-# 6. Custom output dir, overwrite existing files
+# 6. Custom output dir; --overwrite re-downloads instead of using the cache
 etsi-portal-tool download meeting -m 82821 -t stq -o ./dl --overwrite
 
-# 7. List downloaded files / extract a ZIP / open a file
-etsi-portal-tool download list -m 82821
-etsi-portal-tool download extract STQ(26)082029.zip
-etsi-portal-tool download open STQ(26)082029.pdf
+# 7. List the cache / extract a ZIP / open a file
+etsi-portal-tool download list
+etsi-portal-tool download extract STQ(26)082029/STQ-326v031.zip
+etsi-portal-tool download open "STQ(26)082029/STQ-326v031.docx"
 ```
 
 ### C: Meeting registration (needs auth)

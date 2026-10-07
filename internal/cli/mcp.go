@@ -35,6 +35,7 @@ Register with an MCP client, e.g. Hermes:
 			ResolveIdentity: func(source, contact string) (string, string, error) {
 				return config.ResolveTDocIdentity(activeProfile, source, contact)
 			},
+			CacheRoot: config.CacheRoot,
 		})
 		if err := mcp.Serve(os.Stdin, os.Stdout, tools); err != nil {
 			return fmt.Errorf("mcp server: %w", err)

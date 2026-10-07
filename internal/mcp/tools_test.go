@@ -224,6 +224,9 @@ func newStubDeps(t *testing.T) *stubDeps {
 			}
 			return flagSource, flagContact, nil
 		},
+		CacheRoot: func() (string, error) {
+			return filepath.Join(t.TempDir(), "cache"), nil
+		},
 	}
 	return d
 }
@@ -393,7 +396,7 @@ func TestAuthToolsEnsureSessionThenSucceed(t *testing.T) {
 		{"etsi_workitems", `{"tc":"STQ"}`, `"DEG/STQ-0001"`, false, nil},
 		{"etsi_documents_url", `{"uid":"339450"}`, viewerURL, false, nil},
 		{"etsi_documents_url", `{"uid":"STQ(26)082029"}`, viewerURL, false, nil},
-		{"etsi_documents_download", `{"uid":"STQ(26)082029"}`, `"path":"STQ-26-082029.pdf","filename":"STQ-26-082029.pdf"`, true, nil},
+		{"etsi_documents_download", `{"uid":"STQ(26)082029"}`, `meetings\\1\\STQ(26)082029.pdf`, true, nil},
 		{"etsi_tdoc_create", `{"meeting_id":1,"tbid":275,"type":7,"title":"My Draft"}`, `"contribution_id":339450`, false, nil},
 		{"etsi_tdoc_edit", `{"contribution_id":339450,"title":"New"}`, `"updated":true`, false, nil},
 		{"etsi_tdoc_show", `{"contribution_id":339450}`, `"uid":"STQ(26)082029"`, false, nil},

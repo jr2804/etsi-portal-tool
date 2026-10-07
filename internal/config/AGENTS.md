@@ -17,12 +17,27 @@ Layout — identical on every platform, one directory per profile:
     └── ...
 ```
 
+The download cache is the one path that is *not* per profile (documents are
+account-independent), and it lives under the platform cache root instead:
+
+```text
+<cache root>/etsi-portal-tool/
+└── meetings/<YYYY-MM-DD>-<MeetingID>/<official TDoc number>.<ext>
+```
+
+`CacheRoot()` is its only resolver: `$ETSI_PORTAL_TOOL_HOME/cache` when that
+sandbox override is set, else `$XDG_CACHE_HOME/etsi-portal-tool`, else
+`$HOME/.cache/etsi-portal-tool` (the platform-native cache root only as a last
+resort). The per-meeting layout below that root belongs to `internal/portal`
+(`internal/portal/cache.go`).
+
 ## Local Contracts
 
 - **One resolver.** `Dir(profile)` is the only place a config path is computed.
   `internal/vault` and `internal/session` call `config.File(profile, ...)`; the
-  CLI calls `config.Dir(activeProfile)`. Never reintroduce a local path
-  computation.
+  CLI calls `config.Dir(activeProfile)`. `CacheRoot()` is the only place the
+  download cache root is computed (see the layout above). Never reintroduce a
+  local path computation.
 - **Profile = a complete isolated identity.** Its own vault, session and
   settings. That isolation is the feature: several accounts stay logged in
   simultaneously. Never share state across profiles.

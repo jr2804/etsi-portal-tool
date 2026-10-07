@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"forge.etsi.org/reimes/etsi-portal-tool/internal/config"
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/portal"
 	"github.com/pterm/pterm"
 	"github.com/spf13/cobra"
@@ -16,6 +17,8 @@ var (
 	docMeetingID    string
 	docTC           string
 	docOutput       string
+	docNoExtract    bool
+	docOverwrite    bool
 	docFilterType   string
 	docFilterText   string
 	docHead         int
@@ -216,6 +219,14 @@ The UID can be the display UID (e.g. STQ(26)082029) or the numeric ID
 (e.g. 339450). No --meeting-id or --tc flags needed — the UID alone
 is sufficient; the tool searches all committees' meetings to find it.
 
+Without -o/--output the document is stored in the per-user download cache:
+
+  ~/.cache/etsi-portal-tool/meetings/<YYYY-MM-DD>-<MeetingID>/<UID>.<ext>
+
+A document already in the cache is not downloaded again (--overwrite forces
+a fresh copy). ZIP archives are extracted into a folder named after the
+archive, which is then removed; pass --no-extract to keep the archive.
+
 The -m/--meeting-id and -t/--tc flags are accepted (parity with
 'documents list') but ignored: the UID resolution searches all
 committees, so passing them is harmless. They are kept so muscle
@@ -266,6 +277,29 @@ Examples:
 
 		if err := ensureSession(pc); err != nil {
 			return err
+		}
+
+		// Without -o/--output the document goes into the per-user download cache
+		// (<root>/meetings/<date>-<meeting>/<UID>.<ext>), which also means a
+		// second request is served from the cache instead of the portal.
+		if docOutput == "" {
+			cacheRoot, err := config.CacheRoot()
+			if err != nil {
+				return fmt.Errorf("resolving cache directory: %w", err)
+			}
+			res, err := pc.Downloader().DownloadTDocToCache(cacheRoot, uidArg, !docNoExtract, docOverwrite)
+			if err != nil {
+				return fmt.Errorf("downloading TDoc %s: %w", uidArg, err)
+			}
+			if res.Cached {
+				pterm.Success.Printfln("Already cached: %s", res.FilePath)
+			} else {
+				pterm.Success.Printfln("Downloaded TDoc %s → %s (%d bytes)", uidArg, res.FilePath, res.FileSize)
+				if res.Extracted != "" {
+					pterm.Info.Printfln("Extracted to %s (archive removed)", res.Extracted)
+				}
+			}
+			return nil
 		}
 
 		data, filename, err := pc.Documents().DownloadTDoc(numericID)
@@ -391,7 +425,9 @@ func init() {
 	// (kept for backward compatibility but unused)
 
 	// documents download flags
-	documentsDownloadCmd.Flags().StringVarP(&docOutput, "output", "o", "", "Output file path (default: auto)")
+	documentsDownloadCmd.Flags().StringVarP(&docOutput, "output", "o", "", "Output file path (default: per-user download cache)")
+	documentsDownloadCmd.Flags().BoolVar(&docNoExtract, "no-extract", false, "Keep ZIP archives instead of extracting them (default: extract and remove the archive)")
+	documentsDownloadCmd.Flags().BoolVar(&docOverwrite, "overwrite", false, "Ignore the cache and download again")
 	// -m/--meeting-id and -t/--tc are accepted but ignored on download
 	// (the UID resolution searches all committees). Kept for muscle-memory
 	// parity with `documents list -m <id> -t <tc>`.

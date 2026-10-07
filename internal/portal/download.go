@@ -30,8 +30,17 @@ func (c *Client) Downloader() *MeetingDownloader {
 // DownloadOptions configures the download behaviour.
 type DownloadOptions struct {
 	// OutputDir is the directory to save files into (default: ./<meeting-id>_<tc>).
+	// When CacheRoot is set and OutputDir is empty, the per-meeting cache
+	// directory is used instead.
 	OutputDir string
-	// ExtractZIP if true, automatically extracts ZIP archives after download.
+	// CacheRoot is the download cache root (config.CacheRoot). When set, files
+	// are stored as <CacheRoot>/meetings/<YYYY-MM-DD>-<MeetingID>/<UID>.<ext>,
+	// already-present documents are skipped without a network request, and
+	// OutputDir (when given) overrides the cache location.
+	CacheRoot string
+	// ExtractZIP if true, automatically extracts ZIP archives after download
+	// into a folder named after the archive, which is then removed. Callers
+	// decide the default (the CLI extracts unless --no-extract is given).
 	ExtractZIP bool
 	// FilterType restricts to specific document types (Draft, Report, LSin, etc.)
 	FilterType string
@@ -54,6 +63,9 @@ type DownloadResult struct {
 	FileSize  int64  `json:"file_size"`
 	IsZIP     bool   `json:"is_zip"`
 	Extracted string `json:"extracted,omitempty"`
+	// Cached marks a document that was already present in the download cache:
+	// no network request was made.
+	Cached bool `json:"cached,omitempty"`
 	// Skipped marks a document that legitimately has no payload (e.g. a
 	// Reserved report TDoc). It is not a failure and must not fail the run.
 	Skipped    bool   `json:"skipped,omitempty"`
@@ -110,8 +122,24 @@ func (d *MeetingDownloader) DownloadMeetingTDocs(tbid int, meetingID string, opt
 	}
 
 	// 4. Determine output directory.
+	// Cache mode: no explicit output directory, so use the per-meeting cache
+	// folder <root>/meetings/<YYYY-MM-DD>-<MeetingID>/.
+	cacheMode := opts.CacheRoot != "" && opts.OutputDir == ""
+
 	outDir := opts.OutputDir
-	if outDir == "" {
+	switch {
+	case cacheMode:
+		startDate := ""
+		if m, mErr := d.client.Meetings().GetMeeting(tbid, meetingIDInt); mErr == nil {
+			startDate = m.StartDate
+		}
+		cached, cErr := cacheDirForMeeting(opts.CacheRoot, startDate, meetingIDInt)
+		if cErr != nil {
+			return nil, cErr
+		}
+		outDir = cached
+		pterm.Info.Printfln("Cache: %s", outDir)
+	case outDir == "":
 		outDir = fmt.Sprintf("%s_%d", meetingID, tbid)
 	}
 
@@ -149,6 +177,19 @@ func (d *MeetingDownloader) DownloadMeetingTDocs(tbid int, meetingID string, opt
 		}
 		pb.UpdateTitle(fmt.Sprintf("%s — %s", tdoc.UID, title))
 
+		// Cache hit: the document is already there, so no network request at all.
+		name := cacheNameFor(tdoc.UID, tdoc.NumericID)
+		if cacheMode && !opts.Overwrite {
+			if p, ok := findCachedArtifact(outDir, name); ok {
+				results = append(results, DownloadResult{
+					UID: tdoc.UID, NumericID: tdoc.NumericID, Title: tdoc.Title,
+					FilePath: p, Cached: true,
+				})
+				pb.Increment()
+				continue
+			}
+		}
+
 		data, filename, err := d.client.Documents().DownloadTDoc(tdoc.NumericID)
 		if err != nil {
 			// A contribution with no payload (e.g. a Reserved report TDoc) is a
@@ -172,8 +213,17 @@ func (d *MeetingDownloader) DownloadMeetingTDocs(tbid int, meetingID string, opt
 			continue
 		}
 
-		// Determine output file path.
+		// Determine output file path: in cache mode name the file after the
+		// official document number (<UID><ext>), otherwise keep the name the
+		// server proposed.
 		outPath := filepath.Join(outDir, filename)
+		if cacheMode {
+			ext := filepath.Ext(filename)
+			if ext == "" {
+				ext = sniffExt(data)
+			}
+			outPath = cachePathFor(outDir, name, ext)
+		}
 
 		// Avoid overwriting unless told otherwise.
 		if !opts.Overwrite {
@@ -202,14 +252,18 @@ func (d *MeetingDownloader) DownloadMeetingTDocs(tbid int, meetingID string, opt
 			FilePath: outPath, FileSize: int64(len(data)), IsZIP: isZIPFile(filename),
 		}
 
-		// Extract ZIP files if requested.
-		if opts.ExtractZIP && isZIPFile(filename) {
-			extractDir := filepath.Join(outDir, strings.TrimSuffix(filename, ".zip"))
+		// Extract ZIP files if requested; the archive is removed afterwards, so
+		// a cached TDoc is either <UID>.<ext> or the extracted <UID>/ folder.
+		if opts.ExtractZIP && isZIPFile(outPath) {
+			extractDir := strings.TrimSuffix(outPath, filepath.Ext(outPath))
 			if err := ExtractZIP(outPath, extractDir); err != nil {
-				pterm.Warning.Printfln("  %s: EXTRACT ERROR — %v", filename, err)
+				pterm.Warning.Printfln("  %s: EXTRACT ERROR — %v", filepath.Base(outPath), err)
 				result.Error = fmt.Sprintf("extract: %v", err)
 			} else {
 				result.Extracted = extractDir
+				if rmErr := os.Remove(outPath); rmErr != nil {
+					pterm.Warning.Printfln("  %s: could not remove archive — %v", filepath.Base(outPath), rmErr)
+				}
 			}
 		}
 
@@ -224,6 +278,7 @@ func (d *MeetingDownloader) DownloadMeetingTDocs(tbid int, meetingID string, opt
 	success := 0
 	failed := 0
 	skipped := 0
+	cached := 0
 	extracted := 0
 	for _, r := range results {
 		switch {
@@ -231,6 +286,8 @@ func (d *MeetingDownloader) DownloadMeetingTDocs(tbid int, meetingID string, opt
 			failed++
 		case r.Skipped:
 			skipped++
+		case r.Cached:
+			cached++
 		default:
 			success++
 		}
@@ -239,8 +296,8 @@ func (d *MeetingDownloader) DownloadMeetingTDocs(tbid int, meetingID string, opt
 		}
 	}
 
-	pterm.Success.Printfln("Downloaded %d documents, %d skipped (no payload), %d failed, %d ZIPs extracted",
-		success, skipped, failed, extracted)
+	pterm.Success.Printfln("Downloaded %d documents (%d already cached), %d skipped (no payload), %d failed, %d archives extracted",
+		success, cached, skipped, failed, extracted)
 	pterm.Info.Printfln("Output: %s", outDir)
 
 	// Open the output directory if requested.

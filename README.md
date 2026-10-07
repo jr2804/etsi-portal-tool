@@ -285,16 +285,24 @@ etsi-portal-tool documents list -m 82821 -t stq --head 5
 etsi-portal-tool documents list -m 82821 -t stq --search "study item"
 etsi-portal-tool documents get 339450
 etsi-portal-tool documents url 339450
-etsi-portal-tool documents download 339463
-etsi-portal-tool documents download "STQ(26)082030" -o report.pdf
+etsi-portal-tool documents download 339463                 # into the download cache
+etsi-portal-tool documents download "STQ(26)082030" -o report.pdf   # explicit path instead
 ```
 
 ### Bulk download
 
+Downloads go into the per-user cache by default
+(`~/.cache/etsi-portal-tool/meetings/<YYYY-MM-DD>-<MeetingID>/<official TDoc number>.<ext>`),
+so a document is fetched once and later runs are cache hits. ZIP payloads are
+extracted into a folder named after the archive, which is then removed.
+
 ```bash
-etsi-portal-tool download meeting -m 82821 -t stq -o ./tdocs --extract
-etsi-portal-tool download list ./tdocs
-etsi-portal-tool download open ./tdocs
+etsi-portal-tool download meeting -m 82821 -t stq            # all docs into the cache
+etsi-portal-tool download meeting -m 82821 -t stq --overwrite # re-download, ignoring the cache
+etsi-portal-tool download meeting -m 82821 -t stq -o ./tdocs  # explicit directory instead
+etsi-portal-tool download meeting -m 82821 -t stq --no-extract # keep the .zip archives
+etsi-portal-tool download list                                # list the cache
+etsi-portal-tool download open "$HOME/.cache/etsi-portal-tool" # open the cache folder
 ```
 
 ### Meeting registration

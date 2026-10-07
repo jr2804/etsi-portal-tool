@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 
+	"forge.etsi.org/reimes/etsi-portal-tool/internal/config"
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/portal"
 	"github.com/pterm/pterm"
 	"github.com/spf13/cobra"
@@ -15,7 +16,7 @@ var (
 	dlMeetingID string
 	dlTC        string
 	dlOutput    string
-	dlExtract   bool
+	dlNoExtract bool
 	dlFilter    string
 	dlMax       int
 	dlOpen      bool
@@ -45,25 +46,30 @@ var downloadMeetingCmd = &cobra.Command{
 	Short: "Download all TDocs for a meeting",
 	Long: `Download all technical documents (TDocs) for a meeting.
 
-Scrapes the contribution list for the meeting, then downloads each
-document to a local directory. Supports ZIP extraction and filtering.
+Scrapes the contribution list for the meeting and downloads each document.
+By default everything is stored in the per-user download cache:
+
+  ~/.cache/etsi-portal-tool/meetings/<YYYY-MM-DD>-<MeetingID>/<UID>.<ext>
+
+Documents already in the cache are not downloaded again; ZIP archives are
+extracted into a folder named after the archive, which is then removed.
 
 Examples:
 
-  # Download all TDocs for STQ#82-Plenary
+  # Download all TDocs for STQ#82-Plenary into the cache
   etsi-portal-tool download meeting -m 82821 -t STQ
 
-  # Download only Draft documents and auto-extract ZIPs
-  etsi-portal-tool download meeting -m 82821 -t STQ --type Draft --extract
+  # Only Draft documents, keep the archives unextracted
+  etsi-portal-tool download meeting -m 82821 -t STQ --type Draft --no-extract
 
-  # Download to a custom directory
+  # Download to a custom directory instead of the cache
   etsi-portal-tool download meeting -m 82821 -t STQ -o ./stq82_docs
 
-  # Download, extract, and open the folder
-  etsi-portal-tool download meeting -m 82821 -t STQ --extract --open
+  # Re-download everything, ignoring the cache
+  etsi-portal-tool download meeting -m 82821 -t STQ --overwrite
 
-  # Limit to first 10 documents
-  etsi-portal-tool download meeting -m 82821 -t STQ --max 10
+  # Limit to first 10 documents and open the folder afterwards
+  etsi-portal-tool download meeting -m 82821 -t STQ --max 10 --open
 `,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if dlMeetingID == "" || dlTC == "" {
@@ -88,9 +94,20 @@ Examples:
 			return err
 		}
 
+		// Cache root: used unless an explicit output directory is given.
+		cacheRoot := ""
+		if dlOutput == "" {
+			root, err := config.CacheRoot()
+			if err != nil {
+				return fmt.Errorf("resolving cache directory: %w", err)
+			}
+			cacheRoot = root
+		}
+
 		opts := &portal.DownloadOptions{
 			OutputDir:  dlOutput,
-			ExtractZIP: dlExtract,
+			CacheRoot:  cacheRoot,
+			ExtractZIP: !dlNoExtract,
 			FilterType: dlFilter,
 			MaxDocs:    dlMax,
 			OpenAfter:  dlOpen,
@@ -186,9 +203,13 @@ Examples:
 `,
 	Args: cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
+		// Default to the download cache, which is where this tool stores
+		// documents; an explicit argument still wins.
 		dir := "."
 		if len(args) > 0 {
 			dir = args[0]
+		} else if root, err := config.CacheRoot(); err == nil {
+			dir = root
 		}
 
 		entries, err := os.ReadDir(dir)
@@ -248,12 +269,12 @@ func init() {
 	downloadMeetingCmd.MarkFlagRequired("meeting-id")
 	downloadMeetingCmd.Flags().StringVarP(&dlTC, "tc", "t", "", "Committee code or TBID (required)")
 	downloadMeetingCmd.MarkFlagRequired("tc")
-	downloadMeetingCmd.Flags().StringVarP(&dlOutput, "output", "o", "", "Output directory (default: ./<meeting-id>_<tbid>)")
-	downloadMeetingCmd.Flags().BoolVar(&dlExtract, "extract", false, "Auto-extract ZIP archives after download")
+	downloadMeetingCmd.Flags().StringVarP(&dlOutput, "output", "o", "", "Output directory (default: the per-user download cache)")
+	downloadMeetingCmd.Flags().BoolVar(&dlNoExtract, "no-extract", false, "Keep ZIP archives instead of extracting them (default: extract and remove the archive)")
 	downloadMeetingCmd.Flags().StringVar(&dlFilter, "type", "", "Filter by document type (Draft, Report, LSin, etc.)")
 	downloadMeetingCmd.Flags().IntVar(&dlMax, "max", 0, "Max documents to download (0 = unlimited)")
 	downloadMeetingCmd.Flags().BoolVar(&dlOpen, "open", false, "Open the output folder after download")
-	downloadMeetingCmd.Flags().BoolVar(&dlOverwrite, "overwrite", false, "Overwrite existing files")
+	downloadMeetingCmd.Flags().BoolVar(&dlOverwrite, "overwrite", false, "Ignore the cache and download again")
 	downloadCmd.AddCommand(downloadMeetingCmd)
 
 	// download extract flags

@@ -198,6 +198,35 @@ func ResolveTDocIdentity(profile, flagSource, flagContact string) (string, strin
 	return source, contact, nil
 }
 
+// CacheRoot returns the download cache root. Like Dir, the layout is the same
+// on every platform:
+//
+//   - $ETSI_PORTAL_TOOL_HOME/cache when that override is set (tests, sandboxes);
+//   - $XDG_CACHE_HOME/etsi-portal-tool when XDG_CACHE_HOME is set;
+//   - $HOME/.cache/etsi-portal-tool otherwise.
+//
+// It does not create the directory; callers create only the subdirectories
+// they actually write into.
+func CacheRoot() (string, error) {
+	if p := strings.TrimSpace(os.Getenv(EnvHome)); p != "" {
+		return filepath.Join(p, "cache"), nil
+	}
+	if xdg := strings.TrimSpace(os.Getenv("XDG_CACHE_HOME")); xdg != "" {
+		return filepath.Join(xdg, DirName), nil
+	}
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		return filepath.Join(home, ".cache", DirName), nil
+	}
+	// Last resort: the platform-native cache root (Windows %LocalAppData%,
+	// macOS ~/Library/Caches). Reached only when the home directory cannot be
+	// determined.
+	root, err := os.UserCacheDir()
+	if err != nil {
+		return "", fmt.Errorf("cannot determine cache directory: %w", err)
+	}
+	return filepath.Join(root, DirName), nil
+}
+
 // firstNonEmpty returns the first non-blank argument, or "".
 func firstNonEmpty(vals ...string) string {
 	for _, v := range vals {

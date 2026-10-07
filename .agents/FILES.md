@@ -17,6 +17,8 @@ Kept compact — agents hallucinate less when they know where definitions live.
 | SecretSpec Go SDK wrapper   | `internal/secretspec/`                         | `LoadETSI()`, `Credentials`, `ErrNotConfigured`, `ErrMissingSecret` |
 | SecretSpec native lib stage | `lib/` (gitignored)                            | `libsecretspec_ffi.{so,dylib,dll}`, build tag `-tags embed_lib`     |
 | Config dir + settings file | `internal/config/config.go`                | `Dir()`, `File()`, `Load()`, `Settings`; `EnvHome`, `SettingsFile`  |
+| Download cache root         | `internal/config/config.go`                | `CacheRoot()`; `$ETSI_PORTAL_TOOL_HOME/cache` → `$XDG_CACHE_HOME` → `~/.cache/etsi-portal-tool` |
+| Download cache layout       | `internal/portal/cache.go`                 | `meetings/<YYYY-MM-DD>-<MeetingID>/<UID>.<ext>`, cache hits, ZIP extraction |
 | Vault file                  | `internal/vault/vault.go`                      | `Open(configDir)`, `vault.enc`                                      |
 | Vault on-disk format        | `internal/vault/vault.go`                      | `[salt 32][nonce 12][ciphertext+tag]`, Argon2id params              |
 | Credential sources          | `internal/cli/auth.go` (`resolveCredentials`)  | SecretSpec → vault fallback; `ETSI_VAULT_PASSPHRASE` (vault only)   |

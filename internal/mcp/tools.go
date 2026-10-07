@@ -30,6 +30,20 @@ type Deps struct {
 	// (flag → environment → settings). Injected from the CLI layer, which owns
 	// the active profile; backed by config.ResolveTDocIdentity.
 	ResolveIdentity func(flagSource, flagContact string) (string, string, error)
+	// CacheRoot returns the download cache root (config.CacheRoot). Injected
+	// from the CLI layer so this package stays free of config/environment
+	// knowledge, like the other Deps fields.
+	CacheRoot func() (string, error)
+}
+
+// resolveCacheRoot applies the injected cache-root resolver, failing loudly
+// when the wiring omitted it rather than downloading into the working
+// directory silently.
+func (d Deps) resolveCacheRoot() (string, error) {
+	if d.CacheRoot == nil {
+		return "", fmt.Errorf("cache root resolver not wired")
+	}
+	return d.CacheRoot()
 }
 
 // resolveIdentity applies the injected identity resolver, failing loudly
@@ -231,15 +245,19 @@ func Tools(d Deps) []Tool {
 		},
 		{
 			Name:        "etsi_documents_download",
-			Description: "Download a TDoc document file (PDF/zip/doc) by UID and write it to disk. The file is written to output (default: the portal-provided filename in the current working directory); the binary is never embedded in the tool result — it returns {path, filename, bytes}. Requires login.",
+			Description: "Download a TDoc document file (PDF/zip/doc) by UID. Without output it goes into the per-user download cache (~/.cache/etsi-portal-tool/meetings/<YYYY-MM-DD>-<MeetingID>/<UID>.<ext>) and an already-cached document is not downloaded again; with output it is written to that exact path instead. ZIP archives are extracted into a folder named after the archive, which is then removed, unless extract=false. The binary is never embedded in the tool result — it returns {path, uid, bytes, cached, extracted}. Requires login.",
 			InputSchema: obj(map[string]any{
-				"uid":    prop("string", true, "TDoc UID: numeric ID (\"339450\") or display UID (\"STQ(26)082029\")."),
-				"output": prop("string", false, "Output file path (default: portal-provided filename in the working directory)."),
+				"uid":     prop("string", true, "TDoc UID: numeric ID (\"339450\") or display UID (\"STQ(26)082029\")."),
+				"output":  prop("string", false, "Output file path (default: the per-user download cache)."),
+				"extract": prop("boolean", false, "Extract ZIP archives into a folder of the same name and delete the archive (default: true)."),
+				"refresh": prop("boolean", false, "Re-download even if the document is already cached (default: false)."),
 			}),
 			Handler: withClient(true, func(raw json.RawMessage, pc *portal.Client) (string, error) {
 				var a struct {
-					UID    string `json:"uid"`
-					Output string `json:"output"`
+					UID     string `json:"uid"`
+					Output  string `json:"output"`
+					Extract *bool  `json:"extract"`
+					Refresh bool   `json:"refresh"`
 				}
 				if err := parseArgs(raw, &a); err != nil {
 					return "", err
@@ -248,6 +266,24 @@ func Tools(d Deps) []Tool {
 				if uid == "" {
 					return "", fmt.Errorf("uid is required")
 				}
+				extract := true
+				if a.Extract != nil {
+					extract = *a.Extract
+				}
+
+				// Cache mode: no explicit output path.
+				if strings.TrimSpace(a.Output) == "" {
+					cacheRoot, err := d.resolveCacheRoot()
+					if err != nil {
+						return "", fmt.Errorf("resolving cache directory: %w", err)
+					}
+					res, err := pc.Downloader().DownloadTDocToCache(cacheRoot, uid, extract, a.Refresh)
+					if err != nil {
+						return "", err
+					}
+					return marshal(res)
+				}
+
 				numeric := uid
 				if !isNumeric(uid) {
 					doc, err := pc.Documents().ResolveUID(uid)
