@@ -25,7 +25,7 @@ meeting registration, and TDoc write operations (create, edit, upload).
 | Auth          | `auth login`, `auth status`, `auth logout`, `auth refresh`, `diagnose`, `vault`                                   | No (creates session)                |
 | Committees    | `tc list`, `tc get`                                                                                               | No                                  |
 | Meetings      | `meetings list`, `meetings get`                                                                                   | No                                  |
-| Documents     | `documents list`, `documents get`, `documents url`, `documents download`                                          | No (list, get); Yes (download, url)
+| Documents     | `documents list`, `documents get`, `documents url`, `documents download`                                          | No (list, get); Yes (download, url) |
 | Bulk download | `download meeting`, `download extract`, `download list`, `download open`                                          | Yes                                 |
 | Registration  | `register status`, `register signup`, `register cancel`, `register person`, `register roles`, `register whoami`, `register permissions` | Yes                     |
 | TDoc ops      | `tdoc create`, `tdoc edit`, `tdoc show`, `tdoc upload`                                                            | Yes (+ write permission)            |
@@ -84,9 +84,9 @@ people up:
 
 | Secret | Where it comes from | Prompt |
 |---|---|---|
-| Vault master passphrase | You choose it at `vault init` (typed twice) | `Vault master passphrase (new): ` / `Repeat vault master passphrase: ` |
-| Vault master passphrase (again) | Required to unlock the vault | `Vault master passphrase: ` |
-| ETSI account password | Your portal.etsi.org password, stored *inside* the vault | `ETSI account password: ` |
+| Vault master passphrase | You choose it at `vault init` (typed twice) | `Vault master passphrase (new):` / `Repeat vault master passphrase:` |
+| Vault master passphrase (again) | Required to unlock the vault | `Vault master passphrase:` |
+| ETSI account password | Your portal.etsi.org password, stored *inside* the vault | `ETSI account password:` |
 
 Both are prompted by `vault set`; `ETSI_VAULT_PASSPHRASE` replaces only the
 **master passphrase** prompt (never the ETSI one). Every vault command needs

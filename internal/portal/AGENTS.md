@@ -37,7 +37,6 @@ Meetings.svc REST API), technical documents, and work items (via HTML scraping).
   downloader calls `Meetings().GetMeeting`; when that fails it falls back to the
   bare meeting ID (bulk) or `<root>/single/` (single UID) rather than losing the
   file.
-
 - **Meeting-scoped vs committee-wide contributions:** list a meeting's
   documents with `DocumentService.ListTDocsForMeeting(meetingID)` — the
   portal's own page (`ContributionSearchForm.aspx?...&MeetingId=<id>`, the
@@ -50,7 +49,6 @@ Meetings.svc REST API), technical documents, and work items (via HTML scraping).
   numeric id and status come from `span.gridChkBox` attributes (`pk`,
   `contribStatus`) and the text columns are indexed from the END of the row
   (type, source, status, title).
-
 - **Session dependency:** Portal methods always use the cached cookie jar from
   auth.Client. Callers (CLI commands) are responsible for ensuring an active
   session before calling portal methods.

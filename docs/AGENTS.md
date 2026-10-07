@@ -2,44 +2,46 @@
 
 ## Purpose
 
-User- and contributor-facing prose for the ETSI portal protocol and its
-reverse-engineering. These documents explain *how the portal works* and *how
-that knowledge was obtained*; the README explains *how to use the tool*.
+The documentation **site** (MkDocs Material) plus the protocol
+reverse-engineering prose. The README is a short front door; everything that
+explains *how the portal works*, *how to use the tool*, or *why a decision was
+taken* lives here.
 
-## Ownership
+## Site contract
 
-| Document                      | Owns                                                              |
-|-------------------------------|-------------------------------------------------------------------|
-| `README.md`                   | Index of this subtree; which doc answers which question           |
-| `AUTHENTICATION.md`           | EOL login flow, cookies, session verification, WAF workarounds    |
-| `reverse-engineering-api.md`  | Discovery of the REST/ASPX endpoints the tool calls               |
+| Piece | Owner |
+| ----- | ----- |
+| Site configuration + navigation (`mkdocs.yml`) | this subtree |
+| Toolchain (`pyproject.toml`, `uv.lock`, dependency group `docs`) | repo root, owned by this subtree |
+| Markdown sources (`docs/**/*.md`) | this subtree |
+| Figure generators (`scripts/gen_*.py`, committed SVGs) | this subtree |
+| Generated reference (`docs/reference/cli.md`, `docs/reference/mcp-tools.md`) | generated from the binary — never hand-edited |
+
+Structure follows Diátaxis, and the `project-docs` skill
+(`.agents/skills/project-docs/`) is the authority on layout, visual style,
+prose rules and ADR format:
+
+| Directory | Quadrant | Answers |
+| --------- | -------- | ------- |
+| `getting-started/` | Tutorials | "I have never used this, walk me through it" |
+| `guides/` | How-to | "I need to accomplish X" |
+| `reference/` | Reference | "What exactly does flag Y accept?" |
+| `architecture/` | Explanation | "Why is it built this way?" (incl. `decisions/` ADRs) |
+| `development/` | Project | contributing, releases, this site, credits |
 
 ## Local Contracts
 
+- **Every page is in `nav`.** Adding a page means adding its `mkdocs.yml` entry
+  in the same change; orphans are not allowed.
+- **Strict build is the gate.** `mise run docs` (`mkdocs build --strict`) must
+  pass: broken links, missing anchors, unresolved snippets and missing nav
+  entries fail it. `mise run format-md` (rumdl) keeps Markdown formatted.
 - **Traceable claims.** Every statement about the portal (endpoint, payload
-  shape, header, cookie) must be backed by live observation, the portal's own
-  JS/HTML, or the Go code that implements it. Mark anything unverified as
-  such — do not present guesses as fact.
-- **Explain, don't instruct.** This subtree is Diátaxis *explanation*. Usage
-  instructions belong in `README.md`; do not duplicate them here.
-- **No secrets.** Never put real credentials, passphrases, session cookies, or
-  auth tickets in a doc. Use placeholders (`<username>`, `ASPSESSIONIDxxx=...`).
-- **Append, don't rewrite history.** Each document ends with a dated
-  `## Changelog`. Add an entry when you change facts; keep the earlier ones.
-- **Cross-link, don't copy.** Link to `README.md` for CLI usage and to
-  `../internal/...` for implementation. One fact, one home.
-- **Index stays current.** Adding or renaming a document means updating
-  `docs/README.md` and the table above.
-
-## Verification
-
-- `rumdl fmt --config .config/rumdl.toml docs/` — formatting.
-- Relative links must resolve (rumdl `MD057` checks this). Fixes to a moved
-  file include its inbound links from `README.md`.
-
-## When Touching This
-
-- Portal behaviour changed → update the affected doc's tables and its
-  Changelog; if the change came from code, cite the `internal/` file.
-- New discovery → add it to the matching document, not a new file, unless it
-  is a genuinely new subsystem (then add it to the index and this table).
+  shape, header, cookie) is backed by live observation, the portal's own
+  JS/HTML, or the Go code that implements it. Mark anything unverified as such.
+- **No drift between docs and binary.** Reference pages are generated from
+  `--help` output and MCP `tools/list`; regenerate rather than retype.
+- **Explain, don't instruct** in `architecture/`. Usage instructions belong in
+  `guides/` or `getting-started/`; do not duplicate them.
+- **README stays short.** It is a front door (what it is, install, three
+  commands, links into this site). Depth belongs here, never in the README.

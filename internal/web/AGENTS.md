@@ -14,7 +14,7 @@ considered and rejected for now (2026-10-06) — see Pending work.
 
 ## Architecture
 
-```
+```text
 cmd/etsi-portal-tool
   └─ internal/cli/serve.go        ─┐ opens vault, builds portal.Client,
                                    │ injects LoginFunc, starts the server
@@ -119,8 +119,8 @@ The script is idempotent and overwrites existing PNGs.
 
 | Library  | Version | Source                                                          |
 |----------|---------|-----------------------------------------------------------------|
-| PicoCSS  | 2.0.6   | https://cdn.jsdelivr.net/npm/@picocss/pico@2.0.6/css/pico.min.css |
-| HTMX     | 2.0.4   | https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js                |
+| PicoCSS  | 2.0.6   | <https://cdn.jsdelivr.net/npm/@picocss/pico@2.0.6/css/pico.min.css> |
+| HTMX     | 2.0.4   | <https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js>                |
 
 ## Ownership
 

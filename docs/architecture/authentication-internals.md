@@ -1,4 +1,8 @@
-# ETSI Portal Authentication — Implementation Guide
+---
+title: Authentication internals
+---
+
+## ETSI Portal Authentication — Implementation Guide
 
 > **Comprehensive reference for authenticating against portal.etsi.org (and
 > portal.3gpp.org).** Based on reverse-engineering the portal's JavaScript,
@@ -7,11 +11,11 @@
 >
 > **Scope:** how the portal's auth *protocol* works. For the tool's own
 > login commands and credential setup, see
-> [../README.md](../README.md#authentication).
+> [../guides/authentication.md](../guides/authentication.md).
 >
 > **Last updated:** 2026-09-18
 
-## Overview
+### Overview
 
 The ETSI portal (`portal.etsi.org`) and the 3GPP portal (`portal.3gpp.org`)
 share the same **EOL (ETSI Online)** authentication system. ETSI maintains
@@ -22,9 +26,9 @@ The portal is a **mix of ASP.NET (DotNetNuke/DNN2)** and **Classic ASP**,
 running on IIS. This hybrid architecture means authentication involves
 multiple cookie domains and mechanisms.
 
-## Authentication Protocol
+### Authentication Protocol
 
-### Step 1: Warmup GET
+#### Step 1: Warmup GET
 
 Visit the portal to establish session cookies.
 
@@ -55,7 +59,7 @@ Upgrade-Insecure-Requests: 1
 | `Analytics_VisitorId` | Analytics tracking | Yes |
 | `Analytics` | Analytics session | Yes |
 
-### Step 2: Login POST (AJAX)
+#### Step 2: Login POST (AJAX)
 
 POST credentials as JSON to the EOL login handler.
 
@@ -78,9 +82,9 @@ Origin: https://portal.etsi.org
 > `EOLUsername`/`EOLPassword` (those are the HTML form input IDs, not the
 > JSON payload keys).
 
-### Step 3: Handle the Response
+#### Step 3: Handle the Response
 
-#### Success case (HTTP clients see different things)
+##### Success case (HTTP clients see different things)
 
 The server returns a **302 redirect** to `/ETSIPages/success.txt`:
 
@@ -95,7 +99,7 @@ browsers' `fetch()`) will see the **final 200 response** from `success.txt`
 with an **empty body**. The critical auth cookie (`.DOTNETNUKE`) is set in
 the **intermediate 302 response**, not the final 200.
 
-#### Failure case
+##### Failure case
 
 ```text
 HTTP/1.1 200 OK
@@ -106,7 +110,7 @@ Failed
 
 The body is literally `Failed` (6 bytes including newline).
 
-#### Detection logic
+##### Detection logic
 
 ```text
 if body == "Failed":
@@ -115,7 +119,7 @@ elif status == 200 and body == "":
     → success (auth cookie .DOTNETNUKE was set in the 302 redirect)
 ```
 
-### Step 4: Establish Full Session (Critical!)
+#### Step 4: Establish Full Session (Critical!)
 
 After the login POST succeeds, the `.DOTNETNUKE` cookie authenticates the
 DNN (ASP.NET) layer. However, the ETSI portal also uses **Classic ASP**
@@ -144,7 +148,7 @@ io.Copy(io.Discard, resp.Body)
 resp.Body.Close()
 ```
 
-### Step 5: Verify Authentication
+#### Step 5: Verify Authentication
 
 **DO NOT check for `EOLUsername` in the HTML** — it is ALWAYS present in the
 page HTML, even when authenticated. The login form is hidden by CSS/JS when
@@ -165,9 +169,9 @@ the user is logged in, but the HTML still contains it.
    → "true" (authenticated) or "false" (not authenticated)
    ```
 
-## Cookie Reference
+### Cookie Reference
 
-### Authentication cookies
+#### Authentication cookies
 
 | Cookie | Set By | Purpose | HttpOnly |
 |--------|--------|---------|----------|
@@ -175,7 +179,7 @@ the user is logged in, but the HTML still contains it.
 | `.ASPXANONYMOUS` | Warmup GET | Anonymous user ticket (replaced by `.DOTNETNUKE` after login) | Yes |
 | `ASPSESSIONID*` | Classic ASP pages (iframes) | Classic ASP session IDs (one per ASP application) | Yes |
 
-### Session/preference cookies
+#### Session/preference cookies
 
 | Cookie | Set By | Purpose | HttpOnly |
 |--------|--------|---------|----------|
@@ -186,9 +190,9 @@ the user is logged in, but the HTML still contains it.
 | `StartEndDates` | Page load | Date range type | No |
 | `PresenceTypeAllowed` | Page load | Presence type filter | No |
 
-## Key Endpoints
+### Key Endpoints
 
-### Authentication
+#### Authentication
 
 | Endpoint | Method | Purpose |
 |----------|--------|---------|
@@ -196,7 +200,7 @@ the user is logged in, but the HTML still contains it.
 | `/ETSIPages/success.txt` | GET | Redirect target after successful login |
 | `/login.aspx` | GET | Login page (warmup) |
 
-### REST APIs (authenticated)
+#### REST APIs (authenticated)
 
 | Endpoint | Method | Purpose |
 |----------|--------|---------|
@@ -204,7 +208,7 @@ the user is logged in, but the HTML still contains it.
 | `/webservices/Rest/Meetings.svc/GetMeetings` | POST | List meetings for a committee |
 | `/webservices/Rest/Meetings.svc/GetPermissions` | POST | Get user permissions |
 
-### Classic ASP pages (loaded as iframes)
+#### Classic ASP pages (loaded as iframes)
 
 | Endpoint | Purpose |
 |----------|---------|
@@ -212,7 +216,7 @@ the user is logged in, but the HTML still contains it.
 | `/Portal_TBofficials/form1.asp?...&Alone=1` | TB officials list |
 | `/Portal_MailingList/form1.asp?...&Alone=1` | Mailing list management |
 
-### 3GPP portal equivalents
+#### 3GPP portal equivalents
 
 | 3GPP Endpoint | Purpose |
 |---------------|---------|
@@ -220,9 +224,9 @@ the user is logged in, but the HTML still contains it.
 | `/ngppapp/DownloadTDoc.aspx?contributionUid=<ID>` | TDoc download |
 | `/webservices/Rest/Meetings.svc/GetMeetings` | Meeting list |
 
-## Known Issues & Gotchas
+### Known Issues & Gotchas
 
-### 1. IP-Based Rate Limiting
+#### 1. IP-Based Rate Limiting
 
 ETSI aggressively rate-limits login attempts from the same source IP.
 After **1–2 successful or failed logins**, subsequent attempts return `Failed`
@@ -232,7 +236,7 @@ work from a different IP during the lockout period.
 **Workaround:** Cache session cookies after a successful login and reuse them
 until expiry. Only re-authenticate when the session expires.
 
-### 2. Corporate WAF (Web Application Firewall)
+#### 2. Corporate WAF (Web Application Firewall)
 
 Corporate firewalls (FortiGate, Palo Alto, Zscaler) may block login POSTs
 that contain password-like patterns in the JSON body. The WAF returns a 403
@@ -246,7 +250,7 @@ naturally bypass WAF.
 **Workaround:** Use Go's HTTP/2 client, or a browser automation tool
 (Camoufox), or route through a non-corporate IP (VPN, cloud proxy).
 
-### 3. Login Form Always in HTML
+#### 3. Login Form Always in HTML
 
 The `EOLUsername` and `EOLPassword` input elements are ALWAYS present in the
 `tb.aspx` HTML, even when authenticated. They are hidden by CSS/JS. Do not
@@ -254,22 +258,22 @@ use their presence as an authentication indicator.
 
 **Correct checks:** `Welcome` text in HTML, or `IsLoggedIn` REST API.
 
-### 4. No `.ASPXAUTH` Cookie
+#### 4. No `.ASPXAUTH` Cookie
 
 Unlike standard ASP.NET Forms Authentication, ETSI's portal uses
 `.DOTNETNUKE` (DNN's auth ticket), not `.ASPXAUTH`. Don't look for
 `.ASPXAUTH`.
 
-### 5. HttpOnly Cookies
+#### 5. HttpOnly Cookies
 
 The critical auth cookies (`.DOTNETNUKE`, `ASPSESSIONID*`) are HttpOnly and
 cannot be read via `document.cookie` in JavaScript. To extract them from a
 browser session, use the browser's DevTools or a Playwright/Puppeteer API
 that accesses the browser context's cookie store directly.
 
-## Failed Approaches (What Doesn't Work)
+### Failed Approaches (What Doesn't Work)
 
-### Form-Encoded POST
+#### Form-Encoded POST
 
 ```text
 Content-Type: application/x-www-form-urlencoded
@@ -279,19 +283,19 @@ Body: username=user&password=pass
 → **HTTP 500** (ASP.NET runtime error). The handler expects JSON, not
 form-encoded data.
 
-### Cookie-Based Session Without Full Page Load
+#### Cookie-Based Session Without Full Page Load
 
 Performing the login POST and then a simple GET to `tb.aspx` without
 loading the Classic ASP iframes results in an incomplete session. The
 DNN layer sees `.DOTNETNUKE` and recognizes the user, but Classic ASP
 components don't have their `ASPSESSIONID*` cookies yet.
 
-### Checking `EOLUsername` for Authentication
+#### Checking `EOLUsername` for Authentication
 
 As noted above, `EOLUsername` is always in the HTML. Using it as an
 authentication check produces false negatives.
 
-### Vaultwarden Credential Retrieval
+#### Vaultwarden Credential Retrieval
 
 Three approaches were tried to retrieve ETSI credentials from a
 self-hosted Vaultwarden instance:
@@ -306,7 +310,7 @@ self-hosted Vaultwarden instance:
 All three failed. The tool's own encrypted vault (Argon2id + AES-256-GCM)
 is the recommended credential storage, not Vaultwarden retrieval.
 
-## Credential Sources (this tool)
+### Credential Sources (this tool)
 
 The portal protocol below is independent of how the tool obtains the username
 and password. Credential resolution lives in `internal/cli/auth.go`
@@ -322,9 +326,9 @@ The pure `ETSI_USERNAME` / `ETSI_PASSWORD` environment-variable path was
 by the tool itself. The Vaultwarden retrieval attempts below are recorded as
 rejected alternatives — the tool ships its own vault instead.
 
-## Recommended Architecture
+### Recommended Architecture
 
-### Primary: Direct HTTP Login (Go `net/http`)
+#### Primary: Direct HTTP Login (Go `net/http`)
 
 ```text
 warmup GET → login POST (JSON) → load Classic ASP page → cache cookies
@@ -334,7 +338,7 @@ warmup GET → login POST (JSON) → load Classic ASP page → cache cookies
 - Go's HTTP/2 TLS fingerprint bypasses corporate WAFs
 - Rate limiting is the main obstacle — cache sessions aggressively
 
-### Fallback: Camoufox Browser Automation
+#### Fallback: Camoufox Browser Automation
 
 When direct HTTP login is rate-limited or blocked:
 
@@ -346,7 +350,7 @@ When direct HTTP login is rate-limited or blocked:
 6. Extract all cookies via Playwright `context.cookies()`
 7. Import cookies into the HTTP client
 
-### Emergency: Manual Cookie Import
+#### Emergency: Manual Cookie Import
 
 User logs in via their regular browser, copies the `Cookie:` header from
 DevTools, and imports it:
@@ -355,43 +359,43 @@ DevTools, and imports it:
 etsi-portal-tool auth login --cookies "ASPSESSIONID...=...; .DOTNETNUKE=..."
 ```
 
-## Language/Framework Notes
+### Language/Framework Notes
 
-### Go (`net/http`)
+#### Go (`net/http`)
 
 - ✅ Bypasses corporate WAF (HTTP/2 TLS fingerprint)
 - ✅ Cookie jar handles redirects correctly (captures 302 Set-Cookie)
 - ✅ Single static binary, cross-platform
 - ⚠️ Rate limiting affects all clients equally
 
-### Python (`requests`/`niquests`)
+#### Python (`requests`/`niquests`)
 
 - ❌ WAF blocks POST with password in body (from corporate networks)
 - ✅ The 3gpp-crawler (`niquests`) works from non-corporate networks
 - ✅ `curl_cffi` with `impersonate="chrome131"` may bypass WAF
 
-### curl
+#### curl
 
 - ❌ WAF blocks from corporate networks (tested, confirmed)
 - ✅ Works from non-corporate IPs
 
-### Browser Automation (Camoufox, Playwright, Puppeteer)
+#### Browser Automation (Camoufox, Playwright, Puppeteer)
 
 - ✅ Always works (real browser TLS fingerprint)
 - ✅ Handles all cookies, redirects, JavaScript automatically
 - ⚠️ Heavier dependency (requires browser binary)
 - ✅ Camoufox adds anti-detect fingerprinting for bot-detection bypass
 
-## Related
+### Related
 
-- [../README.md](../README.md#authentication) — the tool's `auth login` modes
+- [../guides/authentication.md](../guides/authentication.md) — the tool's `auth login` modes
   (credentials / vault / cookies / browser) and vault setup.
-- [reverse-engineering-api.md](reverse-engineering-api.md) — how the REST and
+- [portal-protocol.md](portal-protocol.md) — how the REST and
   ASPX endpoints called after login were discovered.
 - `internal/auth/` — EOL login client, cookie import, session verification.
 - `internal/secretspec/`, `internal/vault/` — credential sources above.
 
-## References
+### References
 
 - ETSI Portal: <https://portal.etsi.org/>
 - 3GPP Portal: <https://portal.3gpp.org/>
@@ -399,7 +403,7 @@ etsi-portal-tool auth login --cookies "ASPSESSIONID...=...; .DOTNETNUKE=..."
 - 3gpp-crawler reference: `forge.3gpp.org/rep/reimes/3gpp-crawler` (Python, `niquests`)
 - WAF documentation: FortiGate Web Application Firewall, Event ID 110000003
 
-## Changelog
+### Changelog
 
 - **2026-09-18:** Documented the tool's credential-source precedence
   (SecretSpec → encrypted vault) and the removal of the

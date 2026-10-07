@@ -1,0 +1,13 @@
+# Documentation site tasks.
+#
+# The site toolchain lives in the uv dependency group "docs" (pyproject.toml,
+# lockfile uv.lock), so these tasks need no activated virtualenv and no global
+# mkdocs install.
+
+[tasks.docs]
+description = "Build the documentation site (strict: broken links and anchors fail the build)"
+run = "uv run --group docs mkdocs build --strict"
+
+[tasks.docs-serve]
+description = "Serve the documentation site locally with live reload (http://127.0.0.1:8000)"
+run = "uv run --group docs mkdocs serve --dev-addr 127.0.0.1:8000"

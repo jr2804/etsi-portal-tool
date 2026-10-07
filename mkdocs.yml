@@ -1,0 +1,118 @@
+# Documentation site for etsi-portal-tool.
+#
+# Build (strict: fails on broken links/anchors):  mise run docs
+# Serve with live reload:                        mise run docs-serve
+# Toolchain: uv dependency group "docs" (pyproject.toml + uv.lock).
+#
+# site_url is intentionally unset until the publishing target is decided
+# (local build today; a wrong canonical URL is worse than none).
+
+site_name: etsi-portal-tool
+site_description: CLI and MCP server for ETSI portal operations — meetings, TDocs, registrations.
+repo_url: https://forge.etsi.org/rep/reimes/etsi-portal-tool
+repo_name: reimes/etsi-portal-tool
+edit_uri: -/edit/main/docs/
+copyright: MIT — see LICENSE
+
+docs_dir: docs
+site_dir: site
+# DOX contracts are repository files, not site pages.
+exclude_docs: |
+  AGENTS.md
+  **/AGENTS.md
+
+theme:
+  name: material
+  language: en
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.indexes
+    - navigation.top
+    - navigation.footer
+    - toc.follow
+    - content.code.copy
+    - content.code.select
+    - content.tabs.link
+    - content.action.edit
+    - search.suggest
+    - search.highlight
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+
+plugins:
+  - search
+  - minify:
+      minify_html: true
+  - git-revision-date-localized:
+      enable_creation_date: false
+      type: date
+      fallback_to_build_date: false
+  - glightbox
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - footnotes
+  - toc:
+      permalink: true
+      title: On this page
+  - pymdownx.details
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets:
+      base_path:
+        - .
+        - docs
+      check_paths: true
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.keys
+
+# Every page under docs/ must appear here (project-docs contract).
+nav:
+  - Home: index.md
+  - Getting started:
+      - Installation: getting-started/installation.md
+      - Quickstart: getting-started/quickstart.md
+  - Guides:
+      - Authentication and profiles: guides/authentication.md
+      - Downloading documents: guides/downloads.md
+      - Working with TDocs: guides/tdocs.md
+      - Meeting reports: guides/meeting-reports.md
+      - MCP integration: guides/mcp.md
+      - Troubleshooting: guides/troubleshooting.md
+  - Reference:
+      - CLI: reference/cli.md
+      - MCP tools: reference/mcp-tools.md
+      - Configuration: reference/configuration.md
+      - Errors: reference/errors.md
+  - Architecture:
+      - Overview: architecture/overview.md
+      - Authentication internals: architecture/authentication-internals.md
+      - Portal protocol: architecture/portal-protocol.md
+      - Download cache: architecture/download-cache.md
+      - Decisions: architecture/decisions/index.md
+  - Development:
+      - Contributing: development/contributing.md
+      - Releases: development/releases.md
+      - Documentation site: development/docs-site.md
+      - Credits: development/credits.md
+  - License: license.md

@@ -73,3 +73,6 @@ CLAUDE.md
 .beads/proxieddb/
 /skills-lock.json
 .beads.gate.lock
+
+# MkDocs build output
+/site/

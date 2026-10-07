@@ -1,0 +1,18 @@
+[project]
+name = "etsi-portal-tool"
+version = "0.1.0"
+description = "Documentation toolchain for etsi-portal-tool (MkDocs Material, figure generators, doc tooling). The tool itself is Go; this project exists only for the docs site and its scripts."
+requires-python = ">=3.10"
+dependencies = []
+
+[dependency-groups]
+# Docs site toolchain. Kept as a dependency group so `uv sync` / `uv run
+# --group docs` provisions exactly the site build and nothing else; the
+# lockfile (uv.lock) is committed so builds are reproducible.
+docs = [
+    "mkdocs>=1.6.1",
+    "mkdocs-git-revision-date-localized-plugin>=1.6.0",
+    "mkdocs-glightbox>=0.5.2",
+    "mkdocs-material>=9.7.7",
+    "mkdocs-minify-plugin>=0.8.0",
+]

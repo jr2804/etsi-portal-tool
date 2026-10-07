@@ -1,13 +1,17 @@
-# Reverse-Engineering the ETSI Portal API
+---
+title: Portal protocol
+---
+
+## Reverse-Engineering the ETSI Portal API
 
 This document captures the reverse-engineering process for the ETSI portal's
 backend APIs, in support of the `etsi-portal-tool` Go project.
 
 > **Scope:** how the portal's *endpoints* were discovered. For the login
-> protocol itself see [AUTHENTICATION.md](AUTHENTICATION.md). For the tool's
-> CLI that calls these endpoints see [../README.md](../README.md).
+> protocol itself see [authentication-internals.md](authentication-internals.md). For the tool's
+> CLI that calls these endpoints see [../guides/authentication.md](../guides/authentication.md).
 
-## Architecture Overview
+### Architecture Overview
 
 portal.etsi.org runs on:
 
@@ -17,7 +21,7 @@ portal.etsi.org runs on:
 - **WCF REST API**: ASP.NET WCF services at `/webservices/Rest/Meetings.svc/`
 - **ASP.NET WebForms**: Server-rendered pages (contribution portlet, TDoc output)
 
-## Known API Endpoints
+### Known API Endpoints
 
 | Endpoint | Method | Purpose | Status |
 |---|---|---|---|
@@ -29,7 +33,7 @@ portal.etsi.org runs on:
 | `/ngppapp/ContributionPortlet.aspx` | GET/POST | List TDocs for a meeting | ✅ Works (plain HTTP) |
 | `/TDocOutput/TDoc.aspx` | GET | Download TDoc by numeric ID | ✅ Works |
 
-## Authentication Flow
+### Authentication Flow
 
 ```text
 GET  /login.aspx                     → Sets ASP.NET_SessionId
@@ -39,7 +43,7 @@ POST /ETSIPages/LoginEOL.ashx        → JSON: {"username":"...","password":"...
 GET  /tb.aspx?tbid=275               → DNN module page + SPA init
 ```
 
-## The GetMeetings Payload (solved)
+### The GetMeetings Payload (solved)
 
 The SPA calls `POST /webservices/Rest/Meetings.svc/GetMeetings` and receives
 HTTP 200 with meeting data. Earlier, 29+ guessed payloads returned HTTP 400.
@@ -77,7 +81,7 @@ Key facts (verified live):
 
 Implemented in `internal/portal/meetings.go` (`MeetingService.ListMeetings`).
 
-## Where This Lives in the Code
+### Where This Lives in the Code
 
 | Endpoint / surface | Implementation |
 |--------------------|----------------|
@@ -86,13 +90,13 @@ Implemented in `internal/portal/meetings.go` (`MeetingService.ListMeetings`).
 | Committees (`KnownCommittees`, TBIDs) | `internal/portal/committee.go` |
 | TDoc listing + download | `internal/portal/documents.go`, `download.go` |
 
-## Contribution Portlet (TDoc Listing) — Plain HTTP
+### Contribution Portlet (TDoc Listing) — Plain HTTP
 
 The contribution portlet at `/ngppapp/ContributionPortlet.aspx` is a
 **server-rendered ASP.NET WebForms** page (not a SPA). It works with
 plain HTTP requests — no browser needed.
 
-### How it works
+#### How it works
 
 1. **GET** the page with `?tbid=275&MeetingID=82821&Alone=1`
 2. The server returns a Telerik RadGrid with the first 50 TDocs
@@ -103,7 +107,7 @@ plain HTTP requests — no browser needed.
      (value `0` = "All")
 4. Parse the resulting HTML with goquery
 
-### URL Parameters
+#### URL Parameters
 
 | Parameter | Description |
 |---|---|
@@ -111,7 +115,7 @@ plain HTTP requests — no browser needed.
 | `MeetingID` | Portal meeting ID (e.g. 82821 for STQ#82) |
 | `Alone=1` | Render without DNN chrome (clean page) |
 
-### DOM Structure (per TDoc row)
+#### DOM Structure (per TDoc row)
 
 ```html
 <tr class="oddrow">
@@ -130,7 +134,7 @@ The numeric download ID is extracted from `onclick` handlers:
 <img onclick="viewContribution(339450)" ... />
 ```
 
-### Page Size Dropdown Options
+#### Page Size Dropdown Options
 
 | Value | Label |
 |---|---|
@@ -140,7 +144,7 @@ The numeric download ID is extracted from `onclick` handlers:
 | 400 | 400 |
 | 0 | All |
 
-### Key Findings
+#### Key Findings
 
 - **No authentication required** — contributions are publicly visible
 - The RadGrid is server-rendered; the "All" postback triggers a full
@@ -150,7 +154,7 @@ The numeric download ID is extracted from `onclick` handlers:
 - The postback response contains the complete dataset (95+ rows for
   STQ#82) with all columns
 
-## TDoc Download
+### TDoc Download
 
 TDocs are downloaded via a simple GET:
 
@@ -163,7 +167,7 @@ GET https://portal.etsi.org/TDocOutput/TDoc.aspx?uid=339450
   `Content-Type` and `Content-Disposition` headers
 - No authentication required for public TDocs
 
-## Sample Output (STQ#82, June 2026)
+### Sample Output (STQ#82, June 2026)
 
 ```text
 UID              Type    Status      Title                                                         DL-ID
@@ -174,7 +178,7 @@ STQ(26)082031    LSin    Available   LS from 3GPP SA2 on new study item         
 ...95 rows total...
 ```
 
-## Changelog
+### Changelog
 
 | Date | Author | Change |
 |---|---|---|
