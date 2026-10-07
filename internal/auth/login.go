@@ -144,6 +144,12 @@ func (c *Client) Login(username, password string) error {
 	return nil
 }
 
+// sessionCookieURL is the Classic ASP page fetched after the credential POST to
+// complete the cookie chain: fetching it makes the server issue an ASPSESSIONID*
+// cookie. It must stay committee-agnostic — it used to carry an STQ work-item
+// query string, which pinned one committee into every login.
+const sessionCookieURL = PortalBase + "/Portal_Pub/form1.asp"
+
 // fetchAuthCookie completes the authentication chain after the login POST.
 //
 // The login POST sets .DOTNETNUKE (DNN auth ticket) via a 302 redirect.
@@ -151,8 +157,14 @@ func (c *Client) Login(username, password string) error {
 // own session cookies (ASPSESSIONID*). Loading a Classic ASP page (normally
 // loaded as an iframe during a full page load) establishes these sessions.
 func (c *Client) fetchAuthCookie() error {
-	// Load a Classic ASP page to pick up ASPSESSIONID* cookies.
-	aspURL := PortalBase + "/Portal_Pub/form1.asp?tbid=275&SubTB=275,634&Alone=1"
+	// Load a Classic ASP page to pick up ASPSESSIONID* cookies. The page carries
+	// no query string on purpose: verified anonymously on 2026-10-07 that
+	// /Portal_Pub/form1.asp sets ASPSESSIONID by itself, so the committee
+	// parameters it used to carry (?tbid=275&SubTB=275,634&Alone=1) only baked
+	// one committee into every login. The directory matters — each ASP
+	// application path issues its own ASPSESSIONID* cookie, and Portal_Pub is
+	// the one the pages this tool uses are served from.
+	aspURL := sessionCookieURL
 	req, err := http.NewRequest(http.MethodGet, aspURL, nil)
 	if err != nil {
 		return err

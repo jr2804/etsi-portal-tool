@@ -148,6 +148,15 @@ io.Copy(io.Discard, resp.Body)
 resp.Body.Close()
 ```
 
+!!! note "This tool fetches the page without a query string"
+    The browser's iframe URLs above show a committee because the iframe was
+    rendering committee information — the query is irrelevant to the cookie. The
+    tool fetches the bare `/Portal_Pub/form1.asp` (verified anonymously on
+    2026-10-07: it issues `ASPSESSIONID*` by itself), which keeps one committee
+    out of every login. The *directory* does matter — each ASP application path
+    issues its own `ASPSESSIONID*` cookie, and `Portal_Pub` is the one this
+    tool's pages are served from.
+
 #### Step 5: Verify Authentication
 
 **DO NOT check for `EOLUsername` in the HTML** — it is ALWAYS present in the

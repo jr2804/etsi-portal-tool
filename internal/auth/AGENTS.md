@@ -19,7 +19,7 @@ Handle ETSI portal authentication via the EOL (ETSI Online) login system at `Log
 - **Request flow order:** warmup GET (login.aspx) → JSON POST (LoginEOL.ashx) → Classic ASP page GET (form1.asp) for ASPSESSIONID cookies.
 - **Login POST:** `Content-type: application/json; charset=UTF-8`, body `{"username":"...","password":"..."}`. Do NOT send form-encoded.
 - **Success detection:** empty response body (the 302 redirect to `success.txt` is followed by Go's `net/http`). Body `"Failed"` means bad credentials, lockout, or IP rate limit.
-- **Cookie completion:** after login POST, load a Classic ASP page (`Portal_Pub/form1.asp?...&Alone=1`) to establish ASPSESSIONID cookies that the DNN layer needs.
+- **Cookie completion:** after login POST, load a Classic ASP page (`Portal_Pub/form1.asp`, **no query string**) to establish ASPSESSIONID cookies that the DNN layer needs. It used to carry `?tbid=275&SubTB=275,634&Alone=1`, which pinned one committee into every login (bd etsi-hr5); the page issues its cookie without parameters. Keep it committee-agnostic, and keep the `Portal_Pub` directory — each ASP application path sets its own ASPSESSIONID* cookie and that is the one this tool's pages use.
 - **Verification:** use `IsLoggedIn` REST API — do NOT check for `EOLUsername` in HTML (it's always present, even when authenticated).
 - **User-Agent:** SURF provides the correct UA for the chosen impersonation profile. Leave `UserAgent` empty (default) unless overriding explicitly.
 - **Rate limits:** ETSI throttles ~1-2 logins per 5-15 min per source IP. Cache sessions aggressively.

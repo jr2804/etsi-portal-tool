@@ -132,6 +132,58 @@ func newAuthTestClient(t *testing.T, handler http.Handler) *Client {
 // Tests
 // ---------------------------------------------------------------------------
 
+// The post-login Classic ASP fetch must stay committee-agnostic: it exists only
+// to make the server issue an ASPSESSIONID* cookie, and it used to carry an STQ
+// work-item query string (?tbid=275&SubTB=275,634&Alone=1), which pinned one
+// committee into every login on every platform.
+func TestLoginSessionCookieFetchIsCommitteeAgnostic(t *testing.T) {
+	var paths []string
+	mux := http.NewServeMux()
+	record := func(w http.ResponseWriter, r *http.Request) {
+		paths = append(paths, r.URL.RequestURI())
+		w.Header().Set("Set-Cookie", "ASPSESSIONIDTEST=abc; path=/")
+		_, _ = w.Write([]byte("ok"))
+	}
+	mux.HandleFunc("/login.aspx", record)
+	mux.HandleFunc("/ETSIPages/LoginEOL.ashx", record)
+	mux.HandleFunc("/Portal_Pub/form1.asp", record)
+
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	target, err := url.Parse(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	jar, _ := cookiejar.New(nil)
+	client := &Client{
+		HTTP:      &http.Client{Transport: &portalTransport{target: target, parent: http.DefaultTransport}, Jar: jar},
+		UserAgent: "test-agent",
+	}
+
+	if err := client.Login("user", "pw"); err != nil {
+		t.Fatalf("Login: %v", err)
+	}
+
+	cookieFetch := ""
+	for _, p := range paths {
+		if strings.HasPrefix(p, "/Portal_Pub/form1.asp") {
+			cookieFetch = p
+		}
+	}
+	if cookieFetch == "" {
+		t.Fatalf("no Classic ASP cookie fetch happened (requests: %v)", paths)
+	}
+	if cookieFetch != "/Portal_Pub/form1.asp" {
+		t.Errorf("cookie fetch = %q, want exactly /Portal_Pub/form1.asp with no query", cookieFetch)
+	}
+	for _, forbidden := range []string{"tbid", "SubTB", "MeetingID", "?"} {
+		if strings.Contains(sessionCookieURL, forbidden) {
+			t.Errorf("sessionCookieURL %q contains %q — it must stay committee-agnostic", sessionCookieURL, forbidden)
+		}
+	}
+}
+
 func TestNewClient(t *testing.T) {
 	// NewClient uses SURF to build the transport. We can't easily intercept
 	// that, but we can at least verify it doesn't error and returns a usable client.
