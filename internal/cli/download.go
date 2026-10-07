@@ -54,6 +54,10 @@ By default everything is stored in the per-user download cache:
 Documents already in the cache are not downloaded again; ZIP archives are
 extracted into a folder named after the archive, which is then removed.
 
+-o/--output writes a one-off copy into that directory instead: the cache is
+left untouched and files already present there are skipped unless --overwrite
+is given.
+
 Examples:
 
   # Download all TDocs for STQ#82-Plenary into the cache
@@ -269,7 +273,7 @@ func init() {
 	downloadMeetingCmd.MarkFlagRequired("meeting-id")
 	downloadMeetingCmd.Flags().StringVarP(&dlTC, "tc", "t", "", "Committee code or TBID (required)")
 	downloadMeetingCmd.MarkFlagRequired("tc")
-	downloadMeetingCmd.Flags().StringVarP(&dlOutput, "output", "o", "", "Output directory (default: the per-user download cache)")
+	downloadMeetingCmd.Flags().StringVarP(&dlOutput, "output", "o", "", "Write a one-off copy here instead of the cache (cache untouched; existing files skipped unless --overwrite)")
 	downloadMeetingCmd.Flags().BoolVar(&dlNoExtract, "no-extract", false, "Keep ZIP archives instead of extracting them (default: extract and remove the archive)")
 	downloadMeetingCmd.Flags().StringVar(&dlFilter, "type", "", "Filter by document type (Draft, Report, LSin, etc.)")
 	downloadMeetingCmd.Flags().IntVar(&dlMax, "max", 0, "Max documents to download (0 = unlimited)")

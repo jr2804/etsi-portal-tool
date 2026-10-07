@@ -63,8 +63,8 @@ type DownloadResult struct {
 	FileSize  int64  `json:"file_size"`
 	IsZIP     bool   `json:"is_zip"`
 	Extracted string `json:"extracted,omitempty"`
-	// Cached marks a document that was already present in the download cache:
-	// no network request was made.
+	// Cached marks a document that was already present (in the download cache or
+	// an explicit output directory): no network request was made for it.
 	Cached bool `json:"cached,omitempty"`
 	// Skipped marks a document that legitimately has no payload (e.g. a
 	// Reserved report TDoc). It is not a failure and must not fail the run.
@@ -177,9 +177,16 @@ func (d *MeetingDownloader) DownloadMeetingTDocs(tbid int, meetingID string, opt
 		}
 		pb.UpdateTitle(fmt.Sprintf("%s — %s", tdoc.UID, title))
 
-		// Cache hit: the document is already there, so no network request at all.
+		// Already-present check BEFORE any network request — in cache mode and in
+		// an explicit output directory alike, so repeat runs (or -o runs into a
+		// directory that already has the file) never re-download. The derived name
+		// differs per mode: the cache uses the official UID, an -o directory keeps
+		// the portal's tdoc_<id> naming.
 		name := cacheNameFor(tdoc.UID, tdoc.NumericID)
-		if cacheMode && !opts.Overwrite {
+		if !cacheMode {
+			name = "tdoc_" + tdoc.NumericID
+		}
+		if !opts.Overwrite {
 			if p, ok := findCachedArtifact(outDir, name); ok {
 				results = append(results, DownloadResult{
 					UID: tdoc.UID, NumericID: tdoc.NumericID, Title: tdoc.Title,
@@ -225,12 +232,14 @@ func (d *MeetingDownloader) DownloadMeetingTDocs(tbid int, meetingID string, opt
 			outPath = cachePathFor(outDir, name, ext)
 		}
 
-		// Avoid overwriting unless told otherwise.
+		// Avoid overwriting unless told otherwise (the pre-flight check above
+		// normally catches this; this covers a name the check could not predict).
 		if !opts.Overwrite {
 			if _, err := os.Stat(outPath); err == nil {
 				results = append(results, DownloadResult{
 					UID: tdoc.UID, NumericID: tdoc.NumericID, Title: tdoc.Title,
-					FilePath: outPath, FileSize: int64(len(data)), IsZIP: isZIPFile(filename),
+					FilePath: outPath, FileSize: int64(len(data)), IsZIP: isZIPFile(outPath),
+					Cached: true,
 				})
 				pb.Increment()
 				continue

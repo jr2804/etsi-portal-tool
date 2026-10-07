@@ -227,6 +227,9 @@ A document already in the cache is not downloaded again (--overwrite forces
 a fresh copy). ZIP archives are extracted into a folder named after the
 archive, which is then removed; pass --no-extract to keep the archive.
 
+-o/--output writes a one-off copy to that path instead and leaves the cache
+alone (the old "download into the working directory" behaviour).
+
 The -m/--meeting-id and -t/--tc flags are accepted (parity with
 'documents list') but ignored: the UID resolution searches all
 committees, so passing them is harmless. They are kept so muscle
@@ -425,7 +428,7 @@ func init() {
 	// (kept for backward compatibility but unused)
 
 	// documents download flags
-	documentsDownloadCmd.Flags().StringVarP(&docOutput, "output", "o", "", "Output file path (default: per-user download cache)")
+	documentsDownloadCmd.Flags().StringVarP(&docOutput, "output", "o", "", "Write a one-off copy to this file instead of the cache (cache untouched)")
 	documentsDownloadCmd.Flags().BoolVar(&docNoExtract, "no-extract", false, "Keep ZIP archives instead of extracting them (default: extract and remove the archive)")
 	documentsDownloadCmd.Flags().BoolVar(&docOverwrite, "overwrite", false, "Ignore the cache and download again")
 	// -m/--meeting-id and -t/--tc are accepted but ignored on download
