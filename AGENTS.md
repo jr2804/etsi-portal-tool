@@ -100,7 +100,7 @@ docs unchanged, but the DOX pass still must happen.
 
 | Child                           | Scope                  | Purpose                                                                             |
 | ------------------------------- | ---------------------- | ----------------------------------------------------------------------------------- |
-| `docs/AGENTS.md`                | `docs/`                | Documentation site (MkDocs Material): quadrants, nav rule, generated reference, ADRs |
+| `docs/AGENTS.md`                | `docs/`                | Portal protocol + reverse-engineering documentation contracts                       |
 | `internal/auth/AGENTS.md`       | `internal/auth/`       | EOL authentication against portal.etsi.org (LoginEOL.ashx)                          |
 | `internal/config/AGENTS.md`     | `internal/config/`     | Per-user config dir + settings file resolution                                      |
 | `internal/secretspec/AGENTS.md` | `internal/secretspec/` | SecretSpec Go SDK wrapper (credential resolution; build tag `embed_lib`)            |

@@ -2,67 +2,11 @@
 title: Contributing
 ---
 
-## Contributing
+!!! note "Content in progress"
+    This page is being authored for the documentation site (bd `etsi-2n0.1`).
+    The page exists so the navigation and the strict build stay green; the
+    content lands with that task.
 
-The work contract for this repository lives in the `AGENTS.md` files: the root
-one is the rail, each source subtree carries its own. Read the chain from the
-root down to the files you touch before editing, and update the owning
-`AGENTS.md` in the same change when a purpose, contract, path or workflow moves.
+Until then, the authoritative material is:
 
-### Prerequisites
-
-| Tool | For | Notes |
-| ---- | --- | ----- |
-| [mise](https://mise.jdx.dev/) | all tasks, pinned toolchain | `mise install` picks up Go, uv, rumdl, mkdocs deps |
-| Go 1.26+ | building the tool | `mise` pins it; no CGO anywhere |
-| uv | the documentation site | dependency group `docs` in `pyproject.toml` |
-
-### The gate
-
-```bash
-mise run build     # go build ./...
-mise run vet       # go vet ./...
-mise run test      # go test ./...
-mise run docs      # mkdocs build --strict (documentation changes)
-mise run format-md # rumdl: Markdown formatting
-```
-
-All five must pass before a change is considered done. A change to the
-documentation site must additionally keep `mkdocs build --strict` green —
-broken links, missing anchors and pages missing from the navigation fail the
-build.
-
-### Conventions
-
-- **Reuse the cached session.** Never log in per command; ETSI throttles logins
-  per source IP. Auto-login resolves cached session → SecretSpec → vault.
-- **No secrets in files.** Credentials come from SecretSpec or the vault;
-  `mise.local.toml` (gitignored) holds local tokens. Never log a passphrase.
-- **No hardcoded personal identity.** TDoc source and contact come from the
-  flag, `ETSI_SOURCE`/`ETSI_CONTACT` or `config.json` — never a literal.
-- **No new dependencies without an instruction.** Standard library first.
-- **Paths are resolved in `internal/config`.** No other package computes a
-  state or cache path.
-- **Commits** are conventional, atomic and descriptive; never `git add .` while
-  unrelated work sits in the tree. Substantial or risky work goes through a
-  branch.
-- **Bulk edits are scripted.** Repetitive changes are done by an idempotent
-  script, not by hand.
-
-### Issue tracking
-
-Local-first with [beads](https://github.com/gastownhall/beads), an embedded
-Dolt-backed tracker; issues live in the repository next to the code:
-
-```bash
-bd ready          # what can be worked on
-bd show <id>      # details, dependencies, notes
-bd close <id> --reason "..."
-```
-
-### Project layout
-
-`internal/portal` is the single core that talks to the portal; the CLI, the MCP
-server and the web GUI are surfaces over it and must stay aligned with each
-other (`.agents/POLICIES.md`). The package-by-package map is in
-[Architecture overview](../architecture/overview.md).
+- `README.md` (current usage sections)`
