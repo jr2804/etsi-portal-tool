@@ -49,7 +49,10 @@ func TestCreateTDocCommunityNameComesFromRegistry(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetPermissions", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `[{"ItemID":82821,"CanWrite":true}]`)
+		// No client-side write gate any more: TDoc mutations must not consult
+		// GetPermissions (its tokens are account-scoped, not per-meeting).
+		t.Errorf("unexpected GetPermissions call: TDoc mutations must not gate on it")
+		http.Error(w, "no gate expected", http.StatusInternalServerError)
 	})
 	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetMeetings", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -79,7 +82,10 @@ func TestCreateTDocUnknownTbidFallsBackToRegistryDefault(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetPermissions", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `[{"ItemID":82821,"CanWrite":true}]`)
+		// No client-side write gate any more: TDoc mutations must not consult
+		// GetPermissions (its tokens are account-scoped, not per-meeting).
+		t.Errorf("unexpected GetPermissions call: TDoc mutations must not gate on it")
+		http.Error(w, "no gate expected", http.StatusInternalServerError)
 	})
 	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetMeetings", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -109,7 +115,10 @@ func TestCreateTDocMeetingLabelFromRealLookup(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetPermissions", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `[{"ItemID":82821,"CanWrite":true}]`)
+		// No client-side write gate any more: TDoc mutations must not consult
+		// GetPermissions (its tokens are account-scoped, not per-meeting).
+		t.Errorf("unexpected GetPermissions call: TDoc mutations must not gate on it")
+		http.Error(w, "no gate expected", http.StatusInternalServerError)
 	})
 	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetMeetings", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -143,7 +152,10 @@ func TestCreateTDocMeetingLookupFailureEmptyLabel(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetPermissions", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `[{"ItemID":82821,"CanWrite":true}]`)
+		// No client-side write gate any more: TDoc mutations must not consult
+		// GetPermissions (its tokens are account-scoped, not per-meeting).
+		t.Errorf("unexpected GetPermissions call: TDoc mutations must not gate on it")
+		http.Error(w, "no gate expected", http.StatusInternalServerError)
 	})
 	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetMeetings", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -169,7 +181,10 @@ func TestUploadFileTBIDFromContributionForm(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetPermissions", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `[{"ItemID":82821,"CanWrite":true}]`)
+		// No client-side write gate any more: TDoc mutations must not consult
+		// GetPermissions (its tokens are account-scoped, not per-meeting).
+		t.Errorf("unexpected GetPermissions call: TDoc mutations must not gate on it")
+		http.Error(w, "no gate expected", http.StatusInternalServerError)
 	})
 	mux.HandleFunc("/ngppapp/ContributionCreation.aspx", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")

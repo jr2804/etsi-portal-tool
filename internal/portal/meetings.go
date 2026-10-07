@@ -202,28 +202,22 @@ func (s *MeetingService) GetMeeting(tbid, meetingID int) (*MeetingListItem, erro
 	}
 	return nil, fmt.Errorf("meeting %d not found for TBID %d", meetingID, tbid)
 }
-
-// PermissionInfo describes one permission record reported by GetPermissions.
-// NOTE: field names come from the original M2 reverse engineering and have not
-// been verified against a non-empty response (this account currently receives
-// an empty list), so treat them as provisional.
-type PermissionInfo struct {
-	ItemID                int    `json:"ItemID"`
-	CanWrite              bool   `json:"CanWrite"`
-	CanSharepointWrite    bool   `json:"CanSharepointWrite"`
-	SharepointWriteStatus string `json:"SharepointWriteStatus"`
-}
-
-// GetPermissions retrieves user permissions for a meeting.
-// GetPermissions returns the permission records the portal holds for the
-// current user (Meetings.svc/GetPermissions).
+// GetPermissions returns the portal permission tokens held for the current
+// user (Meetings.svc/GetPermissions).
 //
-// Contract (verified live 2026-10-07): the service takes NO request body — the
-// portal's own SPA calls it bare — and answers with a bare JSON array (an empty
-// array means the user has no permission records). Passing a meetingId body is
-// ignored, so this is a user-scoped view, not a per-meeting query: callers that
-// care about one meeting filter the records by ItemID themselves (see CanWrite).
-func (s *MeetingService) GetPermissions() ([]PermissionInfo, error) {
+// Contract (verified live 2026-10-07 against an authenticated session): the
+// service takes NO request body — the portal's own SPA calls it bare — and
+// answers with a flat JSON array of SCREAMING_CASE capability tokens, e.g.
+//
+//	["CREATE_MEETING"]
+//
+// There is no per-meeting or per-contribution data in it, so it cannot answer
+// "may I write to meeting X?". Do NOT build an authorization gate on these
+// tokens: an account holding only CREATE_MEETING can still create and upload
+// TDocs, and the portal enforces write rights itself when the form is
+// submitted. Exposed for inspection (CLI `register permissions`, MCP
+// etsi_permissions) only.
+func (s *MeetingService) GetPermissions() ([]string, error) {
 	url := s.client.authURL(meetingsAPIPath + "/GetPermissions")
 
 	body, err := s.client.doPostJSON(url, nil)
@@ -231,35 +225,11 @@ func (s *MeetingService) GetPermissions() ([]PermissionInfo, error) {
 		return nil, fmt.Errorf("getting permissions: %w", err)
 	}
 
-	// Bare JSON array, not the {"d":[...]} WCF wrapper.
-	var perms []PermissionInfo
-	if err := json.Unmarshal(body, &perms); err != nil {
+	var tokens []string
+	if err := json.Unmarshal(body, &tokens); err != nil {
 		return nil, fmt.Errorf("parsing permissions response: %w", err)
 	}
-	return perms, nil
-}
-
-// CanWrite reports whether the authenticated user may write to the given
-// meeting, based on the permission records GetPermissions returns.
-//
-// The records are user-scoped, so the lookup is by ItemID:
-//
-//   - a record for this meeting is authoritative — its CanWrite decides;
-//   - no record at all (the common case today: the portal returns an empty list)
-//     means "not stated", NOT "denied": returning false there would block
-//     legitimate writes for every user without explicit records, so it reports
-//     true and lets the portal reject the write itself.
-func (s *MeetingService) CanWrite(meetingID int) (bool, error) {
-	perms, err := s.GetPermissions()
-	if err != nil {
-		return false, err
-	}
-	for _, p := range perms {
-		if p.ItemID == meetingID {
-			return p.CanWrite, nil
-		}
-	}
-	return true, nil
+	return tokens, nil
 }
 
 // RegistrationInfo contains the full meeting registration state.

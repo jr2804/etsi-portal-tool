@@ -3,6 +3,7 @@ package portal
 
 import (
 	"archive/zip"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -53,7 +54,11 @@ type DownloadResult struct {
 	FileSize  int64  `json:"file_size"`
 	IsZIP     bool   `json:"is_zip"`
 	Extracted string `json:"extracted,omitempty"`
-	Error     string `json:"error,omitempty"`
+	// Skipped marks a document that legitimately has no payload (e.g. a
+	// Reserved report TDoc). It is not a failure and must not fail the run.
+	Skipped    bool   `json:"skipped,omitempty"`
+	SkipReason string `json:"skip_reason,omitempty"`
+	Error      string `json:"error,omitempty"`
 }
 
 // DownloadMeetingTDocs downloads all TDocs for a given meeting.
@@ -146,6 +151,18 @@ func (d *MeetingDownloader) DownloadMeetingTDocs(tbid int, meetingID string, opt
 
 		data, filename, err := d.client.Documents().DownloadTDoc(tdoc.NumericID)
 		if err != nil {
+			// A contribution with no payload (e.g. a Reserved report TDoc) is a
+			// normal outcome, not a failure: report it as skipped so scripts and
+			// exit codes do not treat it as an error.
+			if errors.Is(err, ErrNoPayload) {
+				pterm.Info.Printfln("  [%d/%d] %s: skipped (no payload — %s)", i+1, len(tdocs), tdoc.UID, tdoc.Status)
+				results = append(results, DownloadResult{
+					UID: tdoc.UID, NumericID: tdoc.NumericID, Title: tdoc.Title,
+					Skipped: true, SkipReason: "no payload",
+				})
+				pb.Increment()
+				continue
+			}
 			pterm.Warning.Printfln("  [%d/%d] %s: FAILED — %v", i+1, len(tdocs), tdoc.UID, err)
 			results = append(results, DownloadResult{
 				UID: tdoc.UID, NumericID: tdoc.NumericID, Title: tdoc.Title,
@@ -206,19 +223,24 @@ func (d *MeetingDownloader) DownloadMeetingTDocs(tbid int, meetingID string, opt
 	// Summary
 	success := 0
 	failed := 0
+	skipped := 0
 	extracted := 0
 	for _, r := range results {
-		if r.Error == "" {
-			success++
-		} else {
+		switch {
+		case r.Error != "":
 			failed++
+		case r.Skipped:
+			skipped++
+		default:
+			success++
 		}
 		if r.Extracted != "" {
 			extracted++
 		}
 	}
 
-	pterm.Success.Printfln("Downloaded %d documents, %d failed, %d ZIPs extracted", success, failed, extracted)
+	pterm.Success.Printfln("Downloaded %d documents, %d skipped (no payload), %d failed, %d ZIPs extracted",
+		success, skipped, failed, extracted)
 	pterm.Info.Printfln("Output: %s", outDir)
 
 	// Open the output directory if requested.

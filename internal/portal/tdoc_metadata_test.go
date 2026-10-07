@@ -10,7 +10,7 @@ import (
 )
 
 func TestGetTDocMetadataCuratedSubset(t *testing.T) {
-	mux, _, _ := permMux(t, `[]`, formHTMLWith(map[string]string{
+	form := formHTMLWith(map[string]string{
 		"hidContributionId": "339450",
 		"hidUID":            "STQ(26)082029",
 		"hidTitle":          "Existing Title",
@@ -18,7 +18,12 @@ func TestGetTDocMetadataCuratedSubset(t *testing.T) {
 		"hidEmpty":          "",
 		"hidZero":           "0",
 		"hidUnlisted":       "not part of the curated subset",
-	}))
+	})
+	mux := http.NewServeMux()
+	mux.HandleFunc("/ngppapp/ContributionCreation.aspx", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, form)
+	})
 	client := newTestPortalClient(t, mux)
 
 	meta, err := client.TDocs().GetTDocMetadata(339450)
@@ -57,7 +62,10 @@ func TestUploadFilePathUsesBaseName(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetPermissions", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `[{"ItemID":82821,"CanWrite":true}]`)
+		// No client-side write gate any more: TDoc mutations must not consult
+		// GetPermissions (its tokens are account-scoped, not per-meeting).
+		t.Errorf("unexpected GetPermissions call: TDoc mutations must not gate on it")
+		http.Error(w, "no gate expected", http.StatusInternalServerError)
 	})
 	mux.HandleFunc("/ngppapp/ContributionCreation.aspx", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")

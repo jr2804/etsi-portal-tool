@@ -60,31 +60,6 @@ type TDocEditInput struct {
 	Status         string // New status value
 }
 
-// requireWritePermission fails unless the authenticated user holds write
-// permission for the meeting (Meetings.svc/GetPermissions). It gates all TDoc
-// mutations so every surface (CLI, web GUI, MCP) enforces the same check
-// without duplicating it.
-func (s *TDocService) requireWritePermission(meetingID int) error {
-	ok, err := s.client.Meetings().CanWrite(meetingID)
-	if err != nil {
-		return fmt.Errorf("checking write permission for meeting %d: %w", meetingID, err)
-	}
-	if !ok {
-		return fmt.Errorf("no write permission for meeting %d", meetingID)
-	}
-	return nil
-}
-
-// meetingIDForContribution resolves the meeting a contribution belongs to by
-// reading hidFkMeeting from its ContributionCreation form.
-func (s *TDocService) meetingIDForContribution(contributionID int) (int, error) {
-	form, err := s.fetchCreationForm(contributionID)
-	if err != nil {
-		return 0, fmt.Errorf("fetching contribution %d: %w", contributionID, err)
-	}
-	return meetingIDFromForm(form, contributionID)
-}
-
 // fetchCreationForm loads the ContributionCreation form of an existing
 // contribution (the edit view).
 func (s *TDocService) fetchCreationForm(contributionID int) (*ASPXForm, error) {
@@ -125,11 +100,12 @@ func tbidFromForm(f *ASPXForm, contributionID int) (int, error) {
 
 // CreateTDoc creates a new TDoc/contribution via the ASPX form.
 // Returns the contribution ID and TDoc UID (e.g. "STQ(26)082030").
+//
+// No client-side write-permission pre-check: GetPermissions exposes only
+// account-scoped capability tokens and cannot express "may write to this
+// meeting" (an account holding just CREATE_MEETING can still upload). The
+// portal enforces the write when the form is submitted.
 func (s *TDocService) CreateTDoc(input TDocCreateInput) (int, string, error) {
-	if err := s.requireWritePermission(input.MeetingID); err != nil {
-		return 0, "", err
-	}
-
 	// Fetch the creation form
 	createURL := fmt.Sprintf("https://portal.etsi.org/ngppapp/ContributionCreation.aspx?selected=%d&primarykeys=&MEETING_ID=%d&Tbid=%d",
 		input.Type, input.MeetingID, input.TBID)
@@ -324,15 +300,6 @@ func (s *TDocService) EditTDocProperties(input TDocEditInput) error {
 		return fmt.Errorf("fetching edit form for contribution %d: %w", input.ContributionID, err)
 	}
 
-	// Gate the mutation on write permission for the contribution's meeting.
-	meetingID, err := meetingIDFromForm(editForm, input.ContributionID)
-	if err != nil {
-		return err
-	}
-	if err := s.requireWritePermission(meetingID); err != nil {
-		return err
-	}
-
 	// Build the fields to update
 	fields := make(map[string]string)
 	for k, v := range editForm.RawFields {
@@ -429,21 +396,14 @@ func (s *TDocService) GetTDocMetadata(contributionID int) (map[string]string, er
 // UploadFile uploads a file to an existing TDoc/contribution.
 // Uses the existing form engine's UploadFile method.
 func (s *TDocService) UploadFile(contributionID int, filename string, fileContent io.Reader) error {
-	// The contribution form carries both the meeting FK (for the write-permission
-	// gate) and the committee TBID (for the upload URL). Fetch it once.
+	// The contribution form carries the committee TBID, which the upload page
+	// needs (it is rendered per committee).
 	form, err := s.fetchCreationForm(contributionID)
 	if err != nil {
 		return fmt.Errorf("fetching contribution %d: %w", contributionID, err)
 	}
-	meetingID, err := meetingIDFromForm(form, contributionID)
-	if err != nil {
-		return err
-	}
 	tbid, err := tbidFromForm(form, contributionID)
 	if err != nil {
-		return err
-	}
-	if err := s.requireWritePermission(meetingID); err != nil {
 		return err
 	}
 

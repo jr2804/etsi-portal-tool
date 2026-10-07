@@ -112,7 +112,7 @@ func newStubDeps(t *testing.T) *stubDeps {
 		},
 		meetingsSvc + "/GetPermissions": func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
-			fmt.Fprint(w, `[{"ItemID":1,"CanWrite":true,"CanSharepointWrite":false,"SharepointWriteStatus":"Active"}]`)
+			fmt.Fprint(w, `["CREATE_MEETING"]`)
 		},
 		"/ngppapp/ContributionUpload.aspx": func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "text/html")
@@ -259,7 +259,7 @@ var knownTools = []string{
 	"etsi_registration_status",
 	"etsi_registration_signup",
 	"etsi_registration_cancel",
-	"etsi_meeting_permissions",
+	"etsi_permissions",
 	"etsi_documents_url",
 	"etsi_documents_download",
 	"etsi_meeting_roles",
@@ -388,7 +388,7 @@ func TestAuthToolsEnsureSessionThenSucceed(t *testing.T) {
 		{"etsi_registration_status", `{"meeting_id":1}`, `"Registered":true`, false, nil},
 		{"etsi_registration_signup", `{"meeting_id":1}`, `"registered":true`, false, nil},
 		{"etsi_registration_cancel", `{"meeting_id":1}`, `"cancelled":true`, false, nil},
-		{"etsi_meeting_permissions", `{"meeting_id":1}`, `"CanWrite":true`, false, nil},
+		{"etsi_permissions", `{}`, `"CREATE_MEETING"`, false, nil},
 		{"etsi_meeting_roles", `{"meeting_id":1}`, `"Name":"Delegate"`, false, nil},
 		{"etsi_workitems", `{"tc":"STQ"}`, `"DEG/STQ-0001"`, false, nil},
 		{"etsi_documents_url", `{"uid":"339450"}`, viewerURL, false, nil},

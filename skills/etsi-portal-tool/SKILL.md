@@ -46,13 +46,14 @@ Public tools (no login required): `etsi_committees`, `etsi_meetings_list`,
 Authenticated, read-only (require login, do not modify the portal):
 `etsi_documents_url`, `etsi_documents_download` (writes the file to
 disk), `etsi_tdoc_show`, `etsi_workitems`, `etsi_meeting_roles`,
-`etsi_meeting_permissions`, `etsi_auth_status`, `etsi_whoami`,
-`etsi_registration_status`.
+`etsi_permissions` (your account's capability tokens), `etsi_auth_status`,
+`etsi_whoami`, `etsi_registration_status`.
 
-Mutating: `etsi_tdoc_create`, `etsi_tdoc_edit`, `etsi_tdoc_upload` (all
-three gated on the portal-reported write permission — they fail with
-`no write permission for meeting N` without it), `etsi_registration_signup`,
-`etsi_registration_cancel`.
+Mutating: `etsi_tdoc_create`, `etsi_tdoc_edit`, `etsi_tdoc_upload`,
+`etsi_registration_signup`, `etsi_registration_cancel`. There is no
+client-side write-permission pre-check on the TDoc operations: the portal's
+permission endpoint carries account-scoped capability tokens only, so the
+portal itself rejects a write that is not permitted.
 
 Auth for authenticated tools is resolved exactly like the CLI (cached
 session → SecretSpec → vault).
@@ -221,23 +222,19 @@ etsi-portal-tool register person
 # 4. List available roles for a meeting
 etsi-portal-tool register roles 82821
 
-# 5. Check your portal permission records (see the gate note below)
-etsi-portal-tool register permissions                 # all records held for you
-etsi-portal-tool register permissions 82821           # only records for this ItemID
+# 5. Check your portal permission tokens
+etsi-portal-tool register permissions                 # e.g. CREATE_MEETING
 etsi-portal-tool register permissions --json
 ```
 
 ### D: TDoc write operations (needs auth)
 
-`tdoc create`, `tdoc edit` and `tdoc upload` consult the portal's
-GetPermissions records for their meeting: a matching record decides, and
-no record means "not stated" (the portal itself still enforces the write).
-When a matching record denies write access the operation fails with
-`no write permission for meeting N`.
-
-Note: `GetPermissions` is account-scoped, not meeting-scoped — the service
-takes no request body and returns every record for you; the optional
-`register permissions <meeting-id>` argument filters those records locally.
+`tdoc create`, `tdoc edit` and `tdoc upload` have **no client-side write
+pre-check**: the portal's `GetPermissions` endpoint returns only
+account-scoped capability tokens (e.g. `CREATE_MEETING`) with no per-meeting
+information, so it cannot say whether you may write to a given meeting — the
+portal itself rejects a write that is not permitted. Inspect your tokens with
+`register permissions` (informational only).
 
 ```bash
 # 1. Show TDoc metadata (no side effects)
@@ -395,11 +392,12 @@ or digit.
    credentials, use `auth login --browser` (Camoufox) or
    `auth login --cookies` to bypass.
 
-3. **TDoc write-permission gate:** `tdoc create`, `tdoc edit` and
-   `tdoc upload` consult the portal's GetPermissions records for their
-   meeting (a matching record decides; no record is not a denial, the
-   portal enforces the write). Inspect them with `register permissions`
-   (optionally filtered by meeting ID).
+3. **No TDoc write-permission pre-check:** `tdoc create`, `tdoc edit` and
+   `tdoc upload` rely on the portal to accept or reject the write; the
+   permission endpoint exposes account-scoped tokens only (e.g.
+   `CREATE_MEETING`) and cannot answer "may I write to meeting N?". A
+   Reserved TDoc with no payload downloads as "skipped", not as a failure.
+   Inspect your tokens with `register permissions`.
 
 4. **Registration endpoint:** The tool uses the `Register` REST endpoint
    with the full payload (`PersonId`, `RepresentingOrganisationId`,

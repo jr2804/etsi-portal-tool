@@ -359,32 +359,15 @@ func Tools(d Deps) []Tool {
 			}),
 		},
 		{
-			Name:        "etsi_meeting_permissions",
-			Description: "Show the portal permission records for the current account (CanWrite, CanSharepointWrite, SharepointWriteStatus per ItemID). The endpoint is account-scoped, not meeting-scoped: pass meeting_id only to filter the returned records to that ItemID. TDoc create/edit/upload consult the record for their meeting; no record means not stated (the portal enforces the write). Requires login.",
-			InputSchema: obj(map[string]any{
-				"meeting_id": prop("integer", false, "Optional: filter the account's permission records to this ItemID (meeting)."),
-			}),
-			Handler: withClient(true, func(raw json.RawMessage, pc *portal.Client) (string, error) {
-				var a struct {
-					MeetingID int `json:"meeting_id"`
-				}
-				if err := parseArgs(raw, &a); err != nil {
-					return "", err
-				}
-				perms, err := pc.Meetings().GetPermissions()
+			Name:        "etsi_permissions",
+			Description: "Show the permission tokens the portal reports for the current account (e.g. CREATE_MEETING). These are account-scoped capability tokens — they do NOT encode per-meeting write rights, so do not use them to decide whether a TDoc create/edit/upload is allowed; the portal enforces that itself when the form is submitted. Requires login.",
+			InputSchema: obj(map[string]any{}),
+			Handler: withClient(true, func(_ json.RawMessage, pc *portal.Client) (string, error) {
+				tokens, err := pc.Meetings().GetPermissions()
 				if err != nil {
 					return "", err
 				}
-				if a.MeetingID != 0 {
-					filtered := make([]portal.PermissionInfo, 0, len(perms))
-					for _, p := range perms {
-						if p.ItemID == a.MeetingID {
-							filtered = append(filtered, p)
-						}
-					}
-					perms = filtered
-				}
-				return marshal(perms)
+				return marshal(tokens)
 			}),
 		},
 		{

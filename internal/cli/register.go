@@ -322,38 +322,25 @@ Examples:
 }
 
 var meetingPermsCmd = &cobra.Command{
-	Use:   "permissions [meeting-id]",
+	Use:   "permissions",
 	Aliases: []string{"perms"},
-	Short: "Show the portal permission records for your account",
-	Long: `Show the permission records the portal holds for the current user
-(Meetings.svc/GetPermissions).
+	Short: "Show the portal permission tokens for your account",
+	Long: `Show the capability tokens the portal reports for the current account
+(Meetings.svc/GetPermissions), e.g. CREATE_MEETING.
 
-The endpoint is account-scoped, not meeting-scoped: it returns every
-permission record for you, and the service accepts no filter (a meetingId
-body is ignored server-side — verified live 2026-10-07). Pass a meeting ID
-to filter the records down to that ItemID locally.
-
-tdoc create/edit/upload consult the record for their meeting: a matching
-record decides, and no record means "not stated" (the portal enforces the
-write itself).
+The endpoint is account-scoped: it takes no request body (the portal's own
+SPA calls it bare) and returns a flat array of tokens. It carries no
+per-meeting or per-contribution information, so it cannot answer "may I write
+to meeting N?" — tdoc create/edit/upload therefore have no client-side write
+pre-check and rely on the portal to reject a write that is not permitted.
 
 Examples:
 
-  etsi-portal-tool register permissions              # all records for you
-  etsi-portal-tool register permissions 82821        # only this meeting
+  etsi-portal-tool register permissions
   etsi-portal-tool register permissions --json
 `,
-	Args: cobra.MaximumNArgs(1),
+	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		meetingID := 0
-		if len(args) == 1 {
-			id, err := strconv.Atoi(args[0])
-			if err != nil {
-				return fmt.Errorf("meeting ID must be a number, got %q", args[0])
-			}
-			meetingID = id
-		}
-
 		pc, err := newPortalClient()
 		if err != nil {
 			return fmt.Errorf("creating portal client: %w", err)
@@ -364,40 +351,22 @@ Examples:
 			return err
 		}
 
-		perms, err := pc.Meetings().GetPermissions()
+		tokens, err := pc.Meetings().GetPermissions()
 		if err != nil {
 			return fmt.Errorf("getting permissions: %w", err)
 		}
-		if meetingID != 0 {
-			// In-place filter (same slice type, no extra import).
-			filtered := perms[:0]
-			for _, p := range perms {
-				if p.ItemID == meetingID {
-					filtered = append(filtered, p)
-				}
-			}
-			perms = filtered
-		}
 
 		if useJSON {
-			return printJSON(perms)
+			return printJSON(tokens)
 		}
 
-		if len(perms) == 0 {
-			if meetingID != 0 {
-				fmt.Printf("No permission record for meeting %d (the portal holds no record, which is not a denial).\n", meetingID)
-			} else {
-				fmt.Println("No permission records for this account.")
-			}
+		if len(tokens) == 0 {
+			fmt.Println("No permission tokens reported for this account.")
 			return nil
 		}
-		w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-		fmt.Fprintf(w, "Item ID\tCan Write\tSharePoint Write\tSP Status\n")
-		fmt.Fprintf(w, "-------\t---------\t----------------\t---------\n")
-		for _, p := range perms {
-			fmt.Fprintf(w, "%d\t%t\t%t\t%s\n", p.ItemID, p.CanWrite, p.CanSharepointWrite, p.SharepointWriteStatus)
+		for _, t := range tokens {
+			fmt.Println(t)
 		}
-		w.Flush()
 		return nil
 	},
 }

@@ -49,47 +49,31 @@ func newPermissionsTestDeps(t *testing.T, permBody string, sessions *int) Deps {
 	}
 }
 
-func TestMeetingPermissionsTool(t *testing.T) {
+// The portal answers GetPermissions with a flat array of SCREAMING_CASE
+// capability tokens (verified live: ["CREATE_MEETING"]).
+func TestPermissionsToolReturnsTokens(t *testing.T) {
 	sessions := 0
-	d := newPermissionsTestDeps(t,
-		`[{"ItemID":82821,"CanWrite":true,"CanSharepointWrite":false,"SharepointWriteStatus":"Active"}]`,
-		&sessions)
-	tool := toolByName(t, Tools(d), "etsi_meeting_permissions")
+	d := newPermissionsTestDeps(t, `["CREATE_MEETING","VIEW_MEETINGS"]`, &sessions)
+	tool := toolByName(t, Tools(d), "etsi_permissions")
 
-	out, err := tool.Handler([]byte(`{"meeting_id":82821}`))
+	out, err := tool.Handler([]byte(`{}`))
 	if err != nil {
 		t.Fatalf("handler: %v", err)
 	}
-	if !strings.Contains(out, `"CanWrite":true`) || !strings.Contains(out, `"ItemID":82821`) {
-		t.Errorf("output = %s, want permission records from GetPermissions", out)
+	if !strings.Contains(out, `"CREATE_MEETING"`) || !strings.Contains(out, `"VIEW_MEETINGS"`) {
+		t.Errorf("output = %s, want the permission tokens", out)
 	}
 	if sessions != 1 {
 		t.Errorf("EnsureSession calls = %d, want 1 (tool requires auth)", sessions)
 	}
 }
 
-// Without meeting_id the tool returns the account's records unfiltered.
-func TestMeetingPermissionsToolNoFilter(t *testing.T) {
-	d := newPermissionsTestDeps(t,
-		`[{"ItemID":7,"CanWrite":true},{"ItemID":82821,"CanWrite":false}]`, nil)
-	tool := toolByName(t, Tools(d), "etsi_meeting_permissions")
+// An empty token list is a valid answer, not an error.
+func TestPermissionsToolAcceptsEmptyList(t *testing.T) {
+	d := newPermissionsTestDeps(t, `[]`, nil)
+	tool := toolByName(t, Tools(d), "etsi_permissions")
 
 	out, err := tool.Handler([]byte(`{}`))
-	if err != nil {
-		t.Fatalf("handler: %v", err)
-	}
-	if !strings.Contains(out, `"ItemID":7`) || !strings.Contains(out, `"ItemID":82821`) {
-		t.Errorf("output = %s, want both records", out)
-	}
-}
-
-// A meeting_id filter that matches nothing must return an empty list, not an
-// error: "no record" is not a denial.
-func TestMeetingPermissionsToolFilterNoMatch(t *testing.T) {
-	d := newPermissionsTestDeps(t, `[{"ItemID":7,"CanWrite":true}]`, nil)
-	tool := toolByName(t, Tools(d), "etsi_meeting_permissions")
-
-	out, err := tool.Handler([]byte(`{"meeting_id":82821}`))
 	if err != nil {
 		t.Fatalf("handler: %v", err)
 	}
@@ -98,21 +82,31 @@ func TestMeetingPermissionsToolFilterNoMatch(t *testing.T) {
 	}
 }
 
-func TestMeetingPermissionsToolSchemaMeetingIDIsOptional(t *testing.T) {
+// A response that is not a token array must surface as a tool error, not as a
+// silently empty permission list.
+func TestPermissionsToolSurfacesShapeChange(t *testing.T) {
+	d := newPermissionsTestDeps(t, `{"d":[{"ItemID":1,"CanWrite":true}]}`, nil)
+	tool := toolByName(t, Tools(d), "etsi_permissions")
+
+	if _, err := tool.Handler([]byte(`{}`)); err == nil {
+		t.Fatal("expected an error for a non-token response shape")
+	}
+}
+
+// The tool takes no arguments — it reports the whole account's tokens, since
+// the endpoint carries no per-meeting information.
+func TestPermissionsToolSchemaTakesNoArguments(t *testing.T) {
 	d := newPermissionsTestDeps(t, `[]`, nil)
-	tool := toolByName(t, Tools(d), "etsi_meeting_permissions")
+	tool := toolByName(t, Tools(d), "etsi_permissions")
 
 	if req, ok := tool.InputSchema["required"].([]string); ok && len(req) != 0 {
-		t.Errorf("schema required = %v, want none (meeting_id is an optional filter)", req)
+		t.Errorf("schema required = %v, want none", req)
 	}
 	props, ok := tool.InputSchema["properties"].(map[string]interface{})
 	if !ok {
 		t.Fatalf("schema properties has type %T, want map[string]interface{}", tool.InputSchema["properties"])
 	}
-	if p, ok := props["meeting_id"].(map[string]interface{}); !ok || p["type"] != "integer" {
-		t.Errorf("meeting_id property = %v, want integer type", props["meeting_id"])
-	}
-	if _, isReq := props["meeting_id"].(map[string]interface{})["required"]; isReq {
-		t.Errorf("meeting_id property must not carry an inline required key (hoisted by obj())")
+	if len(props) != 0 {
+		t.Errorf("schema properties = %v, want none (account-scoped, no filter)", props)
 	}
 }

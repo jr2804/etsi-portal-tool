@@ -79,19 +79,18 @@ Meetings.svc REST API), technical documents, and work items (via HTML scraping).
   `testdata/workitems_form1.html`.
 - **Rate limits:** ETSI throttles API calls ~1-2 logins per 5-15 min per
   source IP. Session caching is essential. DO NOT re-login on every command.
-- **TDoc write-permission gate:** every TDoc mutation (`CreateTDoc`,
-  `EditTDocProperties`, `UploadFile`) first consults
-  `MeetingService.CanWrite(meetingID)`. `GetPermissions` is **account-scoped,
-  not meeting-scoped**: the service takes no request body and answers with a
-  bare JSON array of your records (verified live 2026-10-07; a meetingId body
-  is ignored). `CanWrite` therefore looks up the record whose `ItemID`
-  matches the meeting: a matching record decides, and **no matching record
-  means "not stated", not "denied"** (denying there would block every user
-  without explicit records — the portal enforces the write itself). Create
-  knows the meeting; edit/upload resolve it from the contribution's
-  `hidFkMeeting` field and fail closed when absent. The gate lives in the
-  service layer so CLI, web GUI, and MCP enforce it without duplication — do
-  not bypass it in surfaces.
+- **TDoc write permission is NOT client-side checked.** `Meetings.svc/GetPermissions`
+  (see `GetPermissions`) returns a flat array of account-scoped capability tokens
+  (verified live 2026-10-07: `["CREATE_MEETING"]`) with no per-meeting or
+  per-contribution data, so it cannot express "may write to meeting X". An earlier
+  design gated `CreateTDoc`/`EditTDocProperties`/`UploadFile` on it (bd etsi-6lg);
+  that was removed (bd etsi-35i) after the live contract disproved it — an account
+  holding only CREATE_MEETING can create and upload TDocs, so the gate would have
+  blocked legitimate writes. The portal enforces write rights when the form is
+  submitted; surfaces must not reintroduce a pre-check on these tokens.
+  `GetPermissions` stays exposed for inspection only (CLI `register permissions`,
+  MCP `etsi_permissions`). `hidFkMeeting` is still parsed where the TBID/meeting
+  context is genuinely needed (`tbidFromForm` for the per-committee upload page).
 - **Curated TDoc metadata subset:** `TDocMetadataFields`/`TDocMetadataValue`
   (+ `GetTDocMetadata`, `UploadFilePath`) are the single source shared by the
   CLI show/upload commands and the MCP `etsi_tdoc_show`/`etsi_tdoc_upload`

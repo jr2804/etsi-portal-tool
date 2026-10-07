@@ -1,6 +1,7 @@
 package portal
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -137,9 +138,15 @@ func ContributionViewerURL(numericID string) string {
 	return fmt.Sprintf("https://portal.etsi.org/ngppapp/ContributionCreation.aspx?primarykeys=%s", numericID)
 }
 
+// ErrNoPayload reports that a contribution has no downloadable file — e.g. a
+// Reserved report TDoc, which exists as an entry but has no document behind it.
+// Callers classify it as "skipped", not as a download failure.
+var ErrNoPayload = errors.New("contribution has no downloadable payload")
+
 // ResolveDocboxURL loads the contribution viewer page and extracts the
 // actual document file URL on docbox.etsi.org.
 // Requires an authenticated session (the page redirects to login otherwise).
+// Returns ErrNoPayload when the contribution exists but carries no file.
 func (s *DocumentService) ResolveDocboxURL(numericID string) (string, error) {
 	pageURL := ContributionViewerURL(numericID)
 	html, err := s.fetchPage(pageURL)
@@ -154,7 +161,7 @@ func (s *DocumentService) ResolveDocboxURL(numericID string) (string, error) {
 
 	href, exists := doc.Find("#Tabs_TabGeneral_hlinkFile").Attr("href")
 	if !exists || href == "" {
-		return "", fmt.Errorf("no download link found on contribution page for TDoc %s", numericID)
+		return "", fmt.Errorf("%w (TDoc %s)", ErrNoPayload, numericID)
 	}
 
 	return href, nil
