@@ -879,7 +879,7 @@ Authentication flow:
    and verifies it via IsLoggedIn. If valid, the web UI is pre-authenticated.
 
 2. Otherwise, the /login form prompts for a vault service name (default
-   "etsi") and authenticates via the encrypted vault. ETSI_VAULT_PASSPHRASE
+   "etsi") and authenticates via the encrypted vault. ETSI_PORTAL_TOOL_VAULT_PASSPHRASE
    must be set in the environment (the server does not prompt interactively
    for the master passphrase once running, only at startup).
 
@@ -1106,7 +1106,7 @@ TWO DIFFERENT SECRETS are involved — do not confuse them:
 
 1. Vault master passphrase — you choose it at 'vault init' (prompted twice).
    It protects the vault file and is required by every vault operation.
-   Set ETSI_VAULT_PASSPHRASE to skip the prompt (headless / agent use).
+   Set ETSI_PORTAL_TOOL_VAULT_PASSPHRASE to skip the prompt (headless / agent use).
 2. ETSI account password — your portal.etsi.org password. This is the value
    stored INSIDE the vault (by 'vault set'), not the key to it.
 
@@ -1127,7 +1127,7 @@ Usage: `etsi-portal-tool vault [command]`
 Retrieve the stored ETSI credential.
 
 The vault master passphrase is prompted ("Vault master passphrase: "), or
-taken from ETSI_VAULT_PASSPHRASE when set.
+taken from ETSI_PORTAL_TOOL_VAULT_PASSPHRASE when set.
 
 By default the password is masked. Pass --show-password to display it in
 cleartext (useful for debugging; avoid in shared terminals).
@@ -1149,7 +1149,7 @@ the vault file and is required by every later vault/--vault operation. It is
 NOT your ETSI account password — that is stored inside the vault afterwards
 with 'vault set'.
 
-Set ETSI_VAULT_PASSPHRASE to supply the master passphrase non-interactively
+Set ETSI_PORTAL_TOOL_VAULT_PASSPHRASE to supply the master passphrase non-interactively
 (headless / agent / CI use).
 
 WARNING: This will overwrite any existing vault!
@@ -1197,7 +1197,7 @@ Two secrets are involved (run 'vault --help' for the full explanation):
                                   positional argument to skip this prompt.
   "Vault master passphrase: " -> the passphrase you chose at 'vault init'
                                   (the key to the vault). Set
-                                  ETSI_VAULT_PASSPHRASE to skip this prompt.
+                                  ETSI_PORTAL_TOOL_VAULT_PASSPHRASE to skip this prompt.
 
 Each is asked once; the vault is re-encrypted with the passphrase you
 unlocked it with.
@@ -1209,7 +1209,7 @@ Examples:
 ```text
 etsi-portal-tool -p <profile> vault set <username> # both prompted
 etsi-portal-tool -p <profile> vault set <username> <password> # ETSI password on the CLI
-ETSI_VAULT_PASSPHRASE=... etsi-portal-tool -p <profile> vault set <username>
+ETSI_PORTAL_TOOL_VAULT_PASSPHRASE=... etsi-portal-tool -p <profile> vault set <username>
 ```
 
 | Flag | Type | Default | Description |

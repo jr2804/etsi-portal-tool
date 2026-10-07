@@ -42,7 +42,7 @@ Authentication flow:
      and verifies it via IsLoggedIn. If valid, the web UI is pre-authenticated.
 
   2. Otherwise, the /login form prompts for a vault service name (default
-     "etsi") and authenticates via the encrypted vault. ETSI_VAULT_PASSPHRASE
+     "etsi") and authenticates via the encrypted vault. ETSI_PORTAL_TOOL_VAULT_PASSPHRASE
      must be set in the environment (the server does not prompt interactively
      for the master passphrase once running, only at startup).
 
@@ -112,7 +112,7 @@ Security:
 }
 
 // buildVaultCallbacks returns the callback bundle used by the /vault web UI.
-// Each operation re-opens the vault using ETSI_VAULT_PASSPHRASE so the web
+// Each operation re-opens the vault using ETSI_PORTAL_TOOL_VAULT_PASSPHRASE so the web
 // package never needs direct knowledge of the vault implementation.
 //
 // The vault stores exactly one ETSI credential pair (no per-service entries
@@ -130,7 +130,7 @@ func buildVaultCallbacks() web.VaultCallbacks {
 			return nil, fmt.Errorf("opening vault: %w", err)
 		}
 		if err := v.Open(); err != nil {
-			return nil, fmt.Errorf("unlocking vault (set ETSI_VAULT_PASSPHRASE): %w", err)
+			return nil, fmt.Errorf("unlocking vault (set ETSI_PORTAL_TOOL_VAULT_PASSPHRASE): %w", err)
 		}
 		return v, nil
 	}
@@ -222,7 +222,7 @@ func buildWebLoginFunc(pc *portal.Client) web.LoginFunc {
 			return "", fmt.Errorf("opening vault: %w", err)
 		}
 		if err := v.Open(); err != nil {
-			return "", fmt.Errorf("unlocking vault (set ETSI_VAULT_PASSPHRASE): %w", err)
+			return "", fmt.Errorf("unlocking vault (set ETSI_PORTAL_TOOL_VAULT_PASSPHRASE): %w", err)
 		}
 		entry, err := v.Get()
 		if err != nil {

@@ -15,7 +15,7 @@ Authentication involves two different secrets and they are easy to mix up:
 | Secret | Where it lives | What it unlocks |
 |--------|----------------|-----------------|
 | **ETSI account password** | Inside the encrypted vault (or SecretSpec) | The portal — `LoginEOL.ashx` |
-| **Vault master passphrase** | Your head, or `ETSI_VAULT_PASSPHRASE` env var | The vault file on disk |
+| **Vault master passphrase** | Your head, or `ETSI_PORTAL_TOOL_VAULT_PASSPHRASE` env var | The vault file on disk |
 
 The CLI prints prompt labels that name which secret is being asked for;
 never paste one into the other's prompt.
@@ -36,9 +36,12 @@ order:
    the standard pre-built binary.
 
 `ETSI_USERNAME` and `ETSI_PASSWORD` are **not** read from the
-environment by the tool. The only environment variables it reads are
-`ETSI_VAULT_PASSPHRASE` (the vault master passphrase) and the
-`SECRETSPEC_*` pair.
+environment by the tool. The only *credential* environment variables it reads are
+`ETSI_PORTAL_TOOL_VAULT_PASSPHRASE` (the vault master passphrase) and the
+`SECRETSPEC_*` pair; everything else is tool configuration
+(`ETSI_PORTAL_TOOL_PROFILE`, `ETSI_PORTAL_TOOL_HOME`) or your TDoc identity
+(`ETSI_SOURCE`, `ETSI_CONTACT`) — see the
+[configuration reference](../reference/configuration.md#environment-variables).
 
 !!! note "SecretSpec is inert in released binaries"
     The pre-built binary on the forge release page is **not** built with
@@ -170,9 +173,14 @@ For headless or agent use, set the master passphrase in the environment
 so nothing prompts:
 
 ```bash
-export ETSI_VAULT_PASSPHRASE="your-master-passphrase"
+export ETSI_PORTAL_TOOL_VAULT_PASSPHRASE="your-master-passphrase"
 etsi-portal-tool -p mywork auth login --vault
 ```
+
+!!! note "The variable was renamed (`ETSI_VAULT_PASSPHRASE`)"
+    The vault passphrase used to sit outside the tool's namespace. The old name
+    still works for one release and prints a deprecation warning on stderr; after
+    that it is ignored — move it now (mise config, shell profile, CI secret).
 
 ### Headless / agent auto-login
 
@@ -183,7 +191,7 @@ up a passphrase change without a restart:
 
 ```toml title="mise.local.toml (gitignored)"
 [env]
-ETSI_VAULT_PASSPHRASE = "your-master-passphrase"
+ETSI_PORTAL_TOOL_VAULT_PASSPHRASE = "your-master-passphrase"
 # Plus, for TDoc write operations:
 ETSI_SOURCE = "<your-org>"
 ETSI_CONTACT = "<your-name>"
@@ -217,7 +225,7 @@ Caveats:
 ### Web GUI
 
 ```bash
-export ETSI_VAULT_PASSPHRASE="your-master-passphrase"   # so the server can read the vault
+export ETSI_PORTAL_TOOL_VAULT_PASSPHRASE="your-master-passphrase"   # so the server can read the vault
 etsi-portal-tool serve                                  # http://127.0.0.1:8080
 ```
 

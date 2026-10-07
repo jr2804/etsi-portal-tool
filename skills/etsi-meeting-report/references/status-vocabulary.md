@@ -71,6 +71,7 @@ A TDoc paragraph from the verified report reads:
 > is **Noted as agreed** for basis for further work.
 
 That paragraph carries:
+
 - Decision status: **Noted** + **Agreed** (compound outcome).
 - No work-item lifecycle code — the contribution creates a new WI
   (Table 3's WI `DTS/STQ-332` starts at status `-` / `0a`).

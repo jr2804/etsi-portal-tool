@@ -88,7 +88,7 @@ people up:
 | Vault master passphrase (again) | Required to unlock the vault | `Vault master passphrase:` |
 | ETSI account password | Your portal.etsi.org password, stored *inside* the vault | `ETSI account password:` |
 
-Both are prompted by `vault set`; `ETSI_VAULT_PASSPHRASE` replaces only the
+Both are prompted by `vault set`; `ETSI_PORTAL_TOOL_VAULT_PASSPHRASE` replaces only the
 **master passphrase** prompt (never the ETSI one). Every vault command needs
 the master passphrase.
 
@@ -109,7 +109,7 @@ etsi-portal-tool -p <profile> vault get
 etsi-portal-tool -p <profile> auth login --vault --verify
 
 # Headless / agent / CI: supply the MASTER passphrase via env so it cannot prompt
-$env:ETSI_VAULT_PASSPHRASE = "your-master-passphrase"   # bash: export ...
+$env:ETSI_PORTAL_TOOL_VAULT_PASSPHRASE = "your-master-passphrase"   # bash: export ...
 etsi-portal-tool -p <profile> vault set <username> <your-etsi-password>   # non-interactive
 ```
 

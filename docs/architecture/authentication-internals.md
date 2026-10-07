@@ -322,7 +322,7 @@ and password. Credential resolution lives in `internal/cli/auth.go`
 | 2 | **Encrypted vault** (`~/.config/etsi-portal-tool/<profile>/vault.enc`) | always | Argon2id + AES-256-GCM; the source available in the standard build |
 
 The pure `ETSI_USERNAME` / `ETSI_PASSWORD` environment-variable path was
-**removed** when SecretSpec was adopted; only `ETSI_VAULT_PASSPHRASE` is read
+**removed** when SecretSpec was adopted; only `ETSI_PORTAL_TOOL_VAULT_PASSPHRASE` is read
 by the tool itself. The Vaultwarden retrieval attempts below are recorded as
 rejected alternatives — the tool ships its own vault instead.
 

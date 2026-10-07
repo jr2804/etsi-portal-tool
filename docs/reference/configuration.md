@@ -74,17 +74,34 @@ attribute a contribution to whoever wrote the binary.
 
 ## Environment variables
 
-| Variable | Purpose |
-| -------- | ------- |
-| `ETSI_PORTAL_TOOL_PROFILE` | Selects the profile (after the `-p` flag) |
-| `ETSI_PORTAL_TOOL_HOME` | Overrides the config root (and puts the download cache in `<override>/cache`) |
-| `ETSI_VAULT_PASSPHRASE` | Vault master passphrase for headless use (otherwise prompted) |
-| `ETSI_SOURCE` | TDoc source organisation (between the `--source` flag and `config.json` in precedence) |
-| `ETSI_CONTACT` | TDoc main contact (between the `--contact` flag and `config.json` in precedence) |
-| `XDG_CONFIG_HOME` | Base for the config root when set |
-| `XDG_CACHE_HOME` | Base for the download cache when set |
-| `SECRETSPEC_PROVIDER` | SecretSpec provider backing `secretspec.toml` (e.g. `keyring`, `env`, `dotenv`) |
-| `SECRETSPEC_PROFILE` | SecretSpec profile |
+Three families, and the distinction is deliberate:
+
+- **Tool configuration** — `ETSI_PORTAL_TOOL_*`: the profile, the config-root
+  override and the vault passphrase. Anything that configures *this tool* lives
+  here.
+- **Your ETSI identity** — `ETSI_SOURCE`, `ETSI_CONTACT`: facts about *you* that
+  end up on a contribution, not tool setup.
+- **Upstream and standard variables** — `SECRETSPEC_*`, `XDG_*`: named by their
+  owners (SecretSpec, the XDG base-directory spec) and never renamed here.
+
+| Variable | Family | Purpose |
+| -------- | ------ | ------- |
+| `ETSI_PORTAL_TOOL_PROFILE` | tool | Selects the profile (after the `-p` flag) |
+| `ETSI_PORTAL_TOOL_HOME` | tool | Overrides the config root (and puts the download cache in `<override>/cache`) |
+| `ETSI_PORTAL_TOOL_VAULT_PASSPHRASE` | tool | Vault master passphrase for headless use (otherwise prompted) |
+| `ETSI_SOURCE` | identity | TDoc source organisation (between the `--source` flag and `config.json` in precedence) |
+| `ETSI_CONTACT` | identity | TDoc main contact (between the `--contact` flag and `config.json` in precedence) |
+| `XDG_CONFIG_HOME` | standard | Base for the config root when set |
+| `XDG_CACHE_HOME` | standard | Base for the download cache when set |
+| `SECRETSPEC_PROVIDER` | upstream | SecretSpec provider backing `secretspec.toml` (e.g. `keyring`, `env`, `dotenv`) |
+| `SECRETSPEC_PROFILE` | upstream | SecretSpec profile |
+
+!!! warning "Renamed: `ETSI_VAULT_PASSPHRASE` is deprecated"
+    The vault passphrase used to be `ETSI_VAULT_PASSPHRASE`, outside the tool's
+    namespace. It is now `ETSI_PORTAL_TOOL_VAULT_PASSPHRASE`. The old name still
+    works for one release and prints a deprecation warning; after that it is
+    ignored. Move it in your `mise.local.toml`, shell profile or CI secret
+    store — one renamed variable, nothing else changed.
 
 There are no `ETSI_USERNAME` / `ETSI_PASSWORD` environment variables: raw
 env-var credential reads were removed when SecretSpec was adopted. Provision

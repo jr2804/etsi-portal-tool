@@ -11,7 +11,7 @@ Extracted via `officecli query` + `get` on the report's `tbl[1]`.
 
 ### Shape (3-day meeting)
 
-```
+```text
               | Monday – 22nd June | Tuesday – 23rd June | Wednesday – 24th June
 0900 - 0930  |                    | STQ(26)082009       | STQ(26)082020
                                   | STQ(26)082006r1    |

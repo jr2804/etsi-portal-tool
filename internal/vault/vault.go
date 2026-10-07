@@ -58,13 +58,23 @@ const (
 	// currentVersion is the on-disk format version written by this package.
 	currentVersion = 2
 
-	// EnvPassphrase is the env var holding the vault master passphrase. When
-	// set it is used instead of prompting (headless / agent / CI use).
-	EnvPassphrase = "ETSI_VAULT_PASSPHRASE"
+	// EnvPassphrase is the env var holding the vault master passphrase. When set
+	// it is used instead of prompting (headless / agent / CI use).
+	EnvPassphrase = "ETSI_PORTAL_TOOL_VAULT_PASSPHRASE"
+
+	// EnvPassphraseDeprecated is the former name of EnvPassphrase. It is still
+	// read for one release (with a warning) and then stops working: tool
+	// configuration lives in the ETSI_PORTAL_TOOL_* family, so the vault
+	// passphrase belongs there with the profile and the config-root override.
+	EnvPassphraseDeprecated = "ETSI_VAULT_PASSPHRASE"
 
 	// passphrasePrompt is shown when the passphrase must be read interactively.
 	passphrasePrompt = "Vault master passphrase:"
 )
+
+// deprecatedWarningOnce keeps the deprecation warning to one line per process
+// (the web GUI re-opens the vault for every request).
+var deprecatedWarningOnce sync.Once
 
 // ErrOutdatedFormat is returned when the on-disk vault uses the version 1
 // per-service entries map. It is a sentinel so callers can detect and
@@ -120,7 +130,7 @@ func WithPassphraseFunc(fn func() (string, error)) Option {
 // If the vault file doesn't exist yet, call Init() to create it.
 //
 // The master passphrase is resolved by defaultPassphrase: the
-// ETSI_VAULT_PASSPHRASE env var when set, otherwise an interactive prompt.
+// ETSI_PORTAL_TOOL_VAULT_PASSPHRASE env var when set, otherwise an interactive prompt.
 func Open(configDir string, opts ...Option) (*Vault, error) {
 	v := &Vault{
 		path:           filepath.Join(configDir, vaultFile),
@@ -391,11 +401,20 @@ func decryptAESGCM(key, nonce, ciphertext []byte) ([]byte, error) {
 	return gcm.Open(nil, nonce, ciphertext, nil)
 }
 
-// defaultPassphrase resolves the vault master passphrase: ETSI_VAULT_PASSPHRASE
-// when set (headless / agent / CI use), otherwise an interactive prompt with
-// echo disabled. The passphrase is never echoed and never written to disk.
+// defaultPassphrase resolves the vault master passphrase: EnvPassphrase when set
+// (headless / agent / CI use), then the deprecated former name with a one-time
+// warning, otherwise an interactive prompt with echo disabled. The passphrase is
+// never echoed and never written to disk.
 func defaultPassphrase() (string, error) {
 	if p := os.Getenv(EnvPassphrase); p != "" {
+		return p, nil
+	}
+	if p := os.Getenv(EnvPassphraseDeprecated); p != "" {
+		deprecatedWarningOnce.Do(func() {
+			fmt.Fprintf(os.Stderr,
+				"WARNING: %s is deprecated and stops working in the next release - use %s instead\n",
+				EnvPassphraseDeprecated, EnvPassphrase)
+		})
 		return p, nil
 	}
 

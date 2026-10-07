@@ -32,7 +32,7 @@ CLI:
 ```toml title="mise.local.toml (gitignored)"
 [env]
 ETSI_PORTAL_TOOL_PROFILE = "agent"
-ETSI_VAULT_PASSPHRASE    = "your-master-passphrase"
+ETSI_PORTAL_TOOL_VAULT_PASSPHRASE    = "your-master-passphrase"
 ```
 
 ```json title="mcp config (agent)"
@@ -57,7 +57,7 @@ session:
 
 ```bash
 export ETSI_PORTAL_TOOL_PROFILE=agent
-export ETSI_VAULT_PASSPHRASE='...'
+export ETSI_PORTAL_TOOL_VAULT_PASSPHRASE='...'
 etsi-portal-tool mcp
 ```
 

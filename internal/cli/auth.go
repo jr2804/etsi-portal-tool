@@ -489,9 +489,9 @@ func authLoginFromVault(client *auth.Client) error {
 			activeProfile, activeProfile)
 	}
 
-	// Try ETSI_VAULT_PASSPHRASE env var first, then prompt.
+	// Try ETSI_PORTAL_TOOL_VAULT_PASSPHRASE env var first, then prompt.
 	if err := v.Open(); err != nil {
-		return fmt.Errorf("opening vault (set ETSI_VAULT_PASSPHRASE or use --browser/--cookies): %w", err)
+		return fmt.Errorf("opening vault (set ETSI_PORTAL_TOOL_VAULT_PASSPHRASE or use --browser/--cookies): %w", err)
 	}
 
 	entry, err := v.Get()

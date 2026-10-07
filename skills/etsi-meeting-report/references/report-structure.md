@@ -35,6 +35,7 @@ Source: ETSI Secretariat, TO Antoine Burckard
 ```
 
 Fields:
+
 - TC name + TDoc display UID on the first line, separated by tabs to
   align right vs left.
 - Meeting number + date range + location on the second line.
@@ -56,12 +57,14 @@ is Noted as agreed for basis for further work.
 ```
 
 Each paragraph carries:
+
 - TDoc UID + title + contributing organisation (header line, bold).
 - Presenter name + outcome sentence (one to three lines).
 - Sometimes a "Schedule is updated as follows: ..." line.
 - Sometimes a "Decision: ..." prefix for formal approvals.
 
 The agent's draft step parses each paragraph into:
+
 - `uid`, `title`, `organisation`, `presenter`, `outcome` (status),
   `next_step`, `decision?`.
 

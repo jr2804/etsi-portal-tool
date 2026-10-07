@@ -31,7 +31,7 @@ Credential resolution tries, in order:
    when it *is* configured but a secret is missing, the mismatch is reported on
    stderr (`SecretSpec: <detail> (falling back to vault)`) before falling back.
 2. **Encrypted vault** (`<profile>/vault.enc`), unlocked with
-   `ETSI_VAULT_PASSPHRASE` or an interactive prompt.
+   `ETSI_PORTAL_TOOL_VAULT_PASSPHRASE` or an interactive prompt.
 3. **Explicit alternatives** for `auth login` only: `--vault` (vault only) and
    `--cookies "<header>"` (import a captured Cookie header); `--browser`
    delegates to the Camoufox bridge. These are mutually exclusive.
@@ -55,7 +55,7 @@ Stable vault messages and their fixes:
 | `vault not initialized for profile "<p>" — run `vault init -p <p>` then `vault set <username>`` | initialise the vault |
 | `no credential stored in vault (run `vault set <username>`)` | store a credential |
 | `vault is in the outdated version 1 format — run `vault init --force -p <p>` to recreate it` | recreate the vault |
-| `opening vault (set ETSI_VAULT_PASSPHRASE or use --browser/--cookies): ...` | wrong/missing passphrase |
+| `opening vault (set ETSI_PORTAL_TOOL_VAULT_PASSPHRASE or use --browser/--cookies): ...` | wrong/missing passphrase |
 
 Portal login semantics: the EOL login POST succeeds with an empty body (the
 redirect to `success.txt` is followed automatically); a body of `Failed` means

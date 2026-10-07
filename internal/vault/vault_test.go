@@ -3,9 +3,11 @@ package vault
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"golang.org/x/term"
@@ -368,6 +370,59 @@ func TestDefaultPassphrasePrefersEnv(t *testing.T) {
 	if p != "from-env" {
 		t.Errorf("got %q, want %q", p, "from-env")
 	}
+}
+
+// The new name wins when both are set; the deprecated former name still works
+// (with a one-time warning) so released docs, mise configs and agent recipes
+// keep functioning for the deprecation window.
+func TestPassphraseEnvPrecedence(t *testing.T) {
+	t.Run("new name wins over the deprecated one", func(t *testing.T) {
+		t.Setenv(EnvPassphrase, "new")
+		t.Setenv(EnvPassphraseDeprecated, "old")
+		p, err := defaultPassphrase()
+		if err != nil {
+			t.Fatalf("defaultPassphrase: %v", err)
+		}
+		if p != "new" {
+			t.Errorf("got %q, want the new variable's value", p)
+		}
+	})
+
+	t.Run("deprecated name still works and warns once", func(t *testing.T) {
+		t.Setenv(EnvPassphrase, "")
+		t.Setenv(EnvPassphraseDeprecated, "legacy")
+
+		// The warning is emitted once per process; reset the guard so this test
+		// observes it regardless of earlier calls.
+		deprecatedWarningOnce = sync.Once{}
+		r, w, err := os.Pipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		orig := os.Stderr
+		os.Stderr = w
+		defer func() { os.Stderr = orig }()
+
+		p, err := defaultPassphrase()
+		p2, err2 := defaultPassphrase() // second call must stay quiet
+		_ = w.Close()
+		os.Stderr = orig
+		out, _ := io.ReadAll(r)
+
+		if err != nil || err2 != nil {
+			t.Fatalf("defaultPassphrase: %v / %v", err, err2)
+		}
+		if p != "legacy" || p2 != "legacy" {
+			t.Errorf("got %q / %q, want the deprecated variable's value", p, p2)
+		}
+		warnings := strings.Count(string(out), "deprecated")
+		if warnings != 1 {
+			t.Errorf("deprecation warnings = %d, want exactly 1 (stderr %q)", warnings, out)
+		}
+		if !strings.Contains(string(out), EnvPassphrase) {
+			t.Errorf("warning %q does not name the replacement variable", out)
+		}
+	})
 }
 
 // Regression guard: without the env var the provider must fall back to an

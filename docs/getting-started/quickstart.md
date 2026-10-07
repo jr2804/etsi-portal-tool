@@ -50,7 +50,7 @@ unlocks it.
 
 ```bash
 etsi-portal-tool auth login --vault --verify
-# prompts for the master passphrase (unless ETSI_VAULT_PASSPHRASE is set)
+# prompts for the master passphrase (unless ETSI_PORTAL_TOOL_VAULT_PASSPHRASE is set)
 ```
 
 `--verify` probes the portal's `IsLoggedIn` after authenticating and

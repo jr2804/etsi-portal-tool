@@ -12,12 +12,12 @@ A symptom → cause → fix table. For deeper auth flow details, see
 | Symptom | Likely cause | Fix |
 |---------|--------------|-----|
 | `opening vault: <err>` and the prompt cycles | Wrong master passphrase | Re-run and type the passphrase you used at `vault init` |
-| `SecretSpec: <details> (falling back to vault)` on stderr | SecretSpec is configured but a required secret is missing | Either provision the secret through your provider, or set `ETSI_VAULT_PASSPHRASE` to ensure the vault fallback succeeds |
-| `opening vault (set ETSI_VAULT_PASSPHRASE or use --browser/--cookies): ...` | No cached session and the vault master passphrase is not available non-interactively | For a headless / agent run, set `ETSI_VAULT_PASSPHRASE`; for a one-off behind a WAF, use `auth login --browser` or `--cookies` |
+| `SecretSpec: <details> (falling back to vault)` on stderr | SecretSpec is configured but a required secret is missing | Either provision the secret through your provider, or set `ETSI_PORTAL_TOOL_VAULT_PASSPHRASE` to ensure the vault fallback succeeds |
+| `opening vault (set ETSI_PORTAL_TOOL_VAULT_PASSPHRASE or use --browser/--cookies): ...` | No cached session and the vault master passphrase is not available non-interactively | For a headless / agent run, set `ETSI_PORTAL_TOOL_VAULT_PASSPHRASE`; for a one-off behind a WAF, use `auth login --browser` or `--cookies` |
 | `Failed` from `LoginEOL.ashx` on a correct password | IP rate-limited (1–2 attempts, then a 5–15 minute block) | Reuse the cached session; from a different network use `--browser` or `--cookies` |
 | `auth status` says the session is no longer authenticated | Portal session expired | `auth login --vault` (or `auth refresh` to reuse the same credential source) |
 | `etsi-portal-tool diagnose` reports cookies but `auth status` says unauthenticated | Stale cookie jar (e.g. an old `.ASPXAUTH` mixed with a fresh session) | `auth logout` then `auth login --vault` to clear and rebuild |
-| Every `auth login` re-prompts even though the master passphrase is in `ETSI_VAULT_PASSPHRASE` | Profile mismatch — the env var is set but the wrong profile is selected | Check `ETSI_PORTAL_TOOL_PROFILE` and `-p` align; the vault lives at `~/.config/etsi-portal-tool/<profile>/vault.enc` |
+| Every `auth login` re-prompts even though the master passphrase is in `ETSI_PORTAL_TOOL_VAULT_PASSPHRASE` | Profile mismatch — the env var is set but the wrong profile is selected | Check `ETSI_PORTAL_TOOL_PROFILE` and `-p` align; the vault lives at `~/.config/etsi-portal-tool/<profile>/vault.enc` |
 | The `vault set` prompt asks for the same secret twice but the labels differ | The two prompts are intentionally distinct (ETSI account password vs vault master passphrase) | Read the label: "ETSI account password:" → portal password; "Vault master passphrase:" → key for the vault file |
 
 ### TDoc and registration
@@ -47,7 +47,7 @@ A symptom → cause → fix table. For deeper auth flow details, see
 | Symptom | Likely cause | Fix |
 |---------|--------------|-----|
 | The MCP client logs "no tools" or "no such tool" | The binary did not start, or the JSON-RPC handshake failed | Run `echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' \| etsi-portal-tool mcp` manually and inspect the response |
-| Tool calls return `isError: true` with "no credentials" | The cached session is gone, and SecretSpec/vault could not be reached from the agent's environment | Add `ETSI_VAULT_PASSPHRASE` and `ETSI_PORTAL_TOOL_PROFILE` to the agent's `mise.local.toml`; restart the agent so it picks up the env |
+| Tool calls return `isError: true` with "no credentials" | The cached session is gone, and SecretSpec/vault could not be reached from the agent's environment | Add `ETSI_PORTAL_TOOL_VAULT_PASSPHRASE` and `ETSI_PORTAL_TOOL_PROFILE` to the agent's `mise.local.toml`; restart the agent so it picks up the env |
 | `etsi_tdoc_create` returns an HTTP error from the portal | Same as the CLI case — the portal rejected the form | See the TDoc and registration section above |
 | A tool that should not need login (e.g. `etsi_meetings_list`) errors with "creating portal client" | The portal client construction failed; often a bad config dir | Check `~/.config/etsi-portal-tool/<profile>/` is writable; the `ETSIPORTALTOOL_HOME` env var is correctly spelled |
 
