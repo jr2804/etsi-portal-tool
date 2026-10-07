@@ -170,17 +170,28 @@ func (s *DocumentService) ResolveDocboxURL(numericID string) (string, error) {
 // DownloadTDoc resolves the docbox URL from the contribution page and
 // downloads the actual document file. Portal session cookies are forwarded
 // to docbox.etsi.org so the request is authenticated.
+// DownloadTDoc downloads a TDoc's payload, returning the bytes and a suggested
+// file name built from the numeric ID and the response content type.
 func (s *DocumentService) DownloadTDoc(uid string) ([]byte, string, error) {
+	data, name, _, err := s.DownloadTDocWithURL(uid)
+	return data, name, err
+}
+
+// DownloadTDocWithURL is DownloadTDoc plus the resolved docbox URL. The download
+// cache records that URL in its manifest because docbox file names embed a
+// sanitised, mid-word truncated title slug and therefore cannot be rebuilt from
+// the UID later.
+func (s *DocumentService) DownloadTDocWithURL(uid string) ([]byte, string, string, error) {
 	// Step 1: resolve the docbox URL from the contribution viewer page.
 	docboxURL, err := s.ResolveDocboxURL(uid)
 	if err != nil {
-		return nil, "", err
+		return nil, "", "", err
 	}
 
 	// Step 2: download the file from docbox.etsi.org.
 	req, err := http.NewRequest(http.MethodGet, docboxURL, nil)
 	if err != nil {
-		return nil, "", fmt.Errorf("creating download request for %s: %w", uid, err)
+		return nil, "", "", fmt.Errorf("creating download request for %s: %w", uid, err)
 	}
 
 	s.client.SetUserAgent(req)
@@ -197,21 +208,21 @@ func (s *DocumentService) DownloadTDoc(uid string) ([]byte, string, error) {
 
 	resp, err := s.client.auth.HTTP.Do(req)
 	if err != nil {
-		return nil, "", fmt.Errorf("downloading TDoc %s from docbox: %w", uid, err)
+		return nil, "", "", fmt.Errorf("downloading TDoc %s from docbox: %w", uid, err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, "", fmt.Errorf("downloading TDoc %s from docbox: HTTP %d", uid, resp.StatusCode)
+		return nil, "", "", fmt.Errorf("downloading TDoc %s from docbox: HTTP %d", uid, resp.StatusCode)
 	}
 
 	filename := extractFilename(resp, uid)
 	body, err := readResponse(resp)
 	if err != nil {
-		return nil, "", fmt.Errorf("reading TDoc %s response: %w", uid, err)
+		return nil, "", "", fmt.Errorf("reading TDoc %s response: %w", uid, err)
 	}
 
-	return body, filename, nil
+	return body, filename, docboxURL, nil
 }
 
 // extractFilename tries to get the filename from Content-Disposition or falls back.

@@ -66,6 +66,13 @@ type DownloadResult struct {
 	// Cached marks a document that was already present (in the download cache or
 	// an explicit output directory): no network request was made for it.
 	Cached bool `json:"cached,omitempty"`
+	// SHA256 is the digest of the payload fetched in this run (empty for cache
+	// hits and for documents that were not fetched).
+	SHA256 string `json:"sha256,omitempty"`
+	// DocboxURL is the file URL the portal linked for this document. It is not
+	// derivable from the ID (docbox names embed a truncated title slug), so it is
+	// carried through and recorded in the cache manifest.
+	DocboxURL string `json:"docbox_url,omitempty"`
 	// Skipped marks a document that legitimately has no payload (e.g. a
 	// Reserved report TDoc). It is not a failure and must not fail the run.
 	Skipped    bool   `json:"skipped,omitempty"`
@@ -127,12 +134,16 @@ func (d *MeetingDownloader) DownloadMeetingTDocs(tbid int, meetingID string, opt
 	cacheMode := opts.CacheRoot != "" && opts.OutputDir == ""
 
 	outDir := opts.OutputDir
+	meetingTitle := ""
+	meetingStartDate := ""
 	switch {
 	case cacheMode:
 		startDate := ""
 		if m, mErr := d.client.Meetings().GetMeeting(tbid, meetingIDInt); mErr == nil {
 			startDate = m.StartDate
+			meetingTitle = m.Title
 		}
+		meetingStartDate = startDate
 		cached, cErr := cacheDirForMeeting(opts.CacheRoot, startDate, meetingIDInt)
 		if cErr != nil {
 			return nil, cErr
@@ -197,7 +208,7 @@ func (d *MeetingDownloader) DownloadMeetingTDocs(tbid int, meetingID string, opt
 			}
 		}
 
-		data, filename, err := d.client.Documents().DownloadTDoc(tdoc.NumericID)
+		data, filename, docboxURL, err := d.client.Documents().DownloadTDocWithURL(tdoc.NumericID)
 		if err != nil {
 			// A contribution with no payload (e.g. a Reserved report TDoc) is a
 			// normal outcome, not a failure: report it as skipped so scripts and
@@ -259,6 +270,7 @@ func (d *MeetingDownloader) DownloadMeetingTDocs(tbid int, meetingID string, opt
 		result := DownloadResult{
 			UID: tdoc.UID, NumericID: tdoc.NumericID, Title: tdoc.Title,
 			FilePath: outPath, FileSize: int64(len(data)), IsZIP: isZIPFile(filename),
+			SHA256: sha256Of(data), DocboxURL: docboxURL,
 		}
 
 		// Extract ZIP files if requested; the archive is removed afterwards, so
@@ -282,6 +294,34 @@ func (d *MeetingDownloader) DownloadMeetingTDocs(tbid int, meetingID string, opt
 
 	// Stop progress bar.
 	pb.Stop()
+
+	// Cache mode keeps a derived manifest in the meeting folder: the complete
+	// document set with the UID ↔ numeric ID ↔ file-name mapping, the transfer
+	// facts of this run, and the current on-disk state. Failure to write it is
+	// reported but never fails the download — it is metadata, the files are the
+	// record.
+	if cacheMode {
+		entries := make([]CacheDocument, 0, len(tdocs))
+		for _, tdoc := range tdocs {
+			var res *DownloadResult
+			for ri := range results {
+				if results[ri].UID == tdoc.UID {
+					res = &results[ri]
+					break
+				}
+			}
+			entries = append(entries, cacheEntryFor(tdoc, res))
+		}
+		meeting := CacheMeeting{
+			ID: meetingIDInt, TBID: tbid, Title: meetingTitle,
+			StartDate: meetingStartDate, Directory: filepath.Base(outDir),
+		}
+		if mErr := updateCacheManifest(outDir, meeting, entries); mErr != nil {
+			pterm.Warning.Printfln("  cache manifest not written: %v", mErr)
+		} else {
+			pterm.Info.Printfln("Manifest: %s", cacheManifestPath(outDir))
+		}
+	}
 
 	// Summary
 	success := 0

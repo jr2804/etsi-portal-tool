@@ -30,6 +30,12 @@ By default, every download lands in the per-user cache:
 - `download list` shows the cache contents; `download open
   ~/.cache/etsi-portal-tool` opens the cache root in your file
   manager.
+- Each meeting folder also holds a `manifest.json`: the official UID, the numeric
+  DL-ID, the cached file name, the fetched size and SHA-256, and the current
+  on-disk size for every document of that meeting (including the ones with no
+  payload). Read it instead of guessing file names — docbox names embed a
+  truncated title slug and cannot be rebuilt. Format:
+  [Download cache](../architecture/download-cache.md#manifest).
 
 ### Single-document download
 

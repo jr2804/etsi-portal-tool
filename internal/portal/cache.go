@@ -12,12 +12,19 @@
 package portal
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
+
+	"github.com/pterm/pterm"
 )
 
 // cacheMeetingsDir is the subdirectory of the cache root holding per-meeting
@@ -101,6 +108,236 @@ func findCachedArtifact(dir, name string) (string, bool) {
 	return "", false
 }
 
+// cacheManifestName is the derived metadata file inside each meeting folder.
+const cacheManifestName = "manifest.json"
+
+// cacheManifestSchema versions the manifest layout.
+const cacheManifestSchema = 1
+
+// CacheManifest documents one meeting's document set as it sits in the cache.
+//
+// It is DERIVED metadata, refreshed on every run — the files on disk stay the
+// source of truth for cache hits, so a deleted or stale manifest can never make
+// a missing file look present. What it adds is the mapping a consumer cannot
+// reconstruct: official UID ↔ numeric DL-ID ↔ cached file name, plus the sizes
+// (and, for freshly fetched payloads, the SHA-256 of the fetched bytes) that
+// make a download verifiable after the fact.
+//
+type CacheManifest struct {
+	Schema    int             `json:"schema"`
+	Meeting   CacheMeeting    `json:"meeting"`
+	Updated   string          `json:"updated"`
+	Documents []CacheDocument `json:"documents"`
+}
+
+// CacheMeeting identifies the folder's meeting.
+type CacheMeeting struct {
+	ID        int    `json:"id"`
+	TBID      int    `json:"tbid,omitempty"`
+	Title     string `json:"title,omitempty"`
+	StartDate string `json:"start_date,omitempty"`
+	Directory string `json:"directory"`
+}
+
+// CacheDocument is one document's entry. Payload states what the portal holds
+// ("file", "extracted" for a ZIP that was unpacked, or "none" for a
+// payload-less contribution such as a Reserved report TDoc); Cached states what
+// is on disk right now.
+type CacheDocument struct {
+	UID       string         `json:"uid"`
+	ID        string         `json:"id"`
+	Title     string         `json:"title,omitempty"`
+	Type      string         `json:"type,omitempty"`
+	Status    string         `json:"status,omitempty"`
+	Payload   string         `json:"payload"`
+	File      string         `json:"file,omitempty"`
+	Download  *CacheTransfer `json:"download,omitempty"`
+	Cached    *CacheCached   `json:"cached,omitempty"`
+	PortalURL string         `json:"portal_url,omitempty"`
+	DocboxURL string         `json:"docbox_url,omitempty"`
+}
+
+// CacheTransfer records the payload as it was fetched. It is written once, at
+// download time, and never recomputed — for an extracted ZIP the archive is
+// gone afterwards, so these are the only surviving facts about it.
+type CacheTransfer struct {
+	Bytes  int64  `json:"bytes"`
+	SHA256 string `json:"sha256"`
+}
+
+// CacheCached records what is on disk now: the file size, or for an extracted
+// archive the total size of the folder.
+type CacheCached struct {
+	Path    string `json:"path"`
+	Kind    string `json:"kind"`
+	Size    int64  `json:"size"`
+	Present bool   `json:"present"`
+}
+
+// cacheManifestPath is the manifest location for a meeting folder.
+func cacheManifestPath(dir string) string {
+	return filepath.Join(dir, cacheManifestName)
+}
+
+// loadCacheManifest reads a meeting folder's manifest, returning an empty one
+// when the file does not exist yet.
+func loadCacheManifest(dir string) *CacheManifest {
+	m := &CacheManifest{Schema: cacheManifestSchema}
+	data, err := os.ReadFile(cacheManifestPath(dir))
+	if err != nil {
+		return m
+	}
+	if err := json.Unmarshal(data, m); err != nil {
+		// A corrupt manifest is metadata, not data: start over rather than fail.
+		return &CacheManifest{Schema: cacheManifestSchema}
+	}
+	m.Schema = cacheManifestSchema
+	return m
+}
+
+// saveCacheManifest writes the manifest atomically (temp file + rename).
+func saveCacheManifest(dir string, m *CacheManifest) error {
+	m.Schema = cacheManifestSchema
+	m.Updated = time.Now().UTC().Format(time.RFC3339)
+	data, err := json.MarshalIndent(m, "", "  ")
+	if err != nil {
+		return fmt.Errorf("encoding cache manifest: %w", err)
+	}
+	data = append(data, '\n')
+
+	tmp := cacheManifestPath(dir) + ".tmp"
+	if err := os.WriteFile(tmp, data, 0644); err != nil {
+		return fmt.Errorf("writing cache manifest: %w", err)
+	}
+	if err := os.Rename(tmp, cacheManifestPath(dir)); err != nil {
+		_ = os.Remove(tmp)
+		return fmt.Errorf("replacing cache manifest: %w", err)
+	}
+	return nil
+}
+
+// upsert replaces the entry for a document (matched by UID, or by numeric ID
+// when the UID is unknown) and keeps the list ordered as it was.
+func (m *CacheManifest) upsert(doc CacheDocument) {
+	for i := range m.Documents {
+		match := doc.UID != "" && m.Documents[i].UID == doc.UID
+		if !match && doc.UID == "" {
+			match = m.Documents[i].ID == doc.ID
+		}
+		if match {
+			// Keep facts already recorded for this document (the transfer block,
+			// and any URL the portal gave us earlier).
+			if doc.Download == nil {
+				doc.Download = m.Documents[i].Download
+			}
+			if doc.PortalURL == "" {
+				doc.PortalURL = m.Documents[i].PortalURL
+			}
+			if doc.DocboxURL == "" {
+				doc.DocboxURL = m.Documents[i].DocboxURL
+			}
+			if doc.Payload == "" {
+				doc.Payload = m.Documents[i].Payload
+			}
+			m.Documents[i] = doc
+			return
+		}
+	}
+	m.Documents = append(m.Documents, doc)
+}
+
+// refreshCached re-reads the on-disk state of an entry: the size of the file, or
+// the total size of an extracted folder, and whether it is still there at all.
+func (e *CacheDocument) refreshCached(dir string) {
+	if e.File == "" {
+		return
+	}
+	path := filepath.Join(dir, e.File)
+	info, err := os.Stat(path)
+	if err != nil {
+		e.Cached = &CacheCached{Path: e.File, Kind: "missing"}
+		return
+	}
+	if info.IsDir() {
+		var total int64
+		_ = filepath.WalkDir(path, func(_ string, d fs.DirEntry, walkErr error) error {
+			if walkErr != nil || d.IsDir() {
+				return nil
+			}
+			if fi, fiErr := d.Info(); fiErr == nil {
+				total += fi.Size()
+			}
+			return nil
+		})
+		e.Cached = &CacheCached{Path: e.File, Kind: "dir", Size: total, Present: true}
+		return
+	}
+	e.Cached = &CacheCached{Path: e.File, Kind: "file", Size: info.Size(), Present: true}
+}
+
+// updateCacheManifest merges one run into a meeting folder's manifest: the
+// meeting identity, an entry for every document in the set (payload-less ones
+// included), the transfer facts of this run, and a refresh of the on-disk state
+// for every entry.
+func updateCacheManifest(dir string, meeting CacheMeeting, docs []CacheDocument) error {
+	m := loadCacheManifest(dir)
+	if meeting.ID != 0 {
+		m.Meeting = meeting
+	} else if m.Meeting.Directory == "" {
+		m.Meeting.Directory = filepath.Base(dir)
+	}
+	for _, doc := range docs {
+		m.upsert(doc)
+	}
+	for i := range m.Documents {
+		m.Documents[i].refreshCached(dir)
+	}
+	return saveCacheManifest(dir, m)
+}
+
+// cacheEntryFor builds a manifest entry from a scraped document and its download
+// result (nil when the document was never attempted). Payload records what the
+// portal holds: "file", "extracted" for an unpacked ZIP, "none" for a
+// payload-less contribution, and "unknown" when we could not find out.
+func cacheEntryFor(tdoc ScrapedTDoc, res *DownloadResult) CacheDocument {
+	e := CacheDocument{
+		UID: tdoc.UID, ID: tdoc.NumericID, Title: tdoc.Title,
+		Type: tdoc.Type, Status: tdoc.Status,
+	}
+	if tdoc.NumericID != "" {
+		e.PortalURL = ContributionViewerURL(tdoc.NumericID)
+	}
+
+	switch {
+	case res == nil:
+		e.Payload = "unknown"
+	case res.Skipped:
+		e.Payload = "none"
+	case res.Extracted != "":
+		e.Payload = "extracted"
+		e.File = filepath.Base(res.Extracted)
+	case res.FilePath != "":
+		e.Payload = "file"
+		e.File = filepath.Base(res.FilePath)
+	default:
+		e.Payload = "unknown"
+	}
+
+	if res != nil {
+		e.DocboxURL = res.DocboxURL
+		if res.SHA256 != "" && !res.Cached {
+			e.Download = &CacheTransfer{Bytes: res.FileSize, SHA256: res.SHA256}
+		}
+	}
+	return e
+}
+
+// sha256Of returns the hex digest of a payload.
+func sha256Of(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}
+
 // sniffExt guesses a file extension from the payload when the server did not
 // provide a usable file name.
 func sniffExt(data []byte) string {
@@ -180,6 +417,7 @@ func (d *MeetingDownloader) DownloadTDocToCache(cacheRoot, uidRef string, extrac
 	// Meeting context for the cache folder: the contribution form carries the
 	// meeting FK and the committee TBID, and usually the display UID too.
 	dir := ""
+	meeting := CacheMeeting{}
 	if n, convErr := strconv.Atoi(numericID); convErr == nil {
 		if form, fErr := d.client.TDocs().fetchCreationForm(n); fErr == nil {
 			meetingID, _ := meetingIDFromForm(form, n)
@@ -188,15 +426,16 @@ func (d *MeetingDownloader) DownloadTDocToCache(cacheRoot, uidRef string, extrac
 				displayUID = strings.TrimSpace(form.GetRawField("hidUID"))
 			}
 			if meetingID > 0 {
-				startDate := ""
+				startDate, title := "", ""
 				if m, mErr := d.client.Meetings().GetMeeting(tbid, meetingID); mErr == nil {
-					startDate = m.StartDate
+					startDate, title = m.StartDate, m.Title
 				}
 				c, cErr := cacheDirForMeeting(cacheRoot, startDate, meetingID)
 				if cErr != nil {
 					return DownloadResult{}, cErr
 				}
 				dir = c
+				meeting = CacheMeeting{ID: meetingID, TBID: tbid, Title: title, StartDate: startDate, Directory: filepath.Base(dir)}
 			}
 		}
 	}
@@ -208,14 +447,35 @@ func (d *MeetingDownloader) DownloadTDocToCache(cacheRoot, uidRef string, extrac
 		dir = c
 	}
 
-	name := cacheNameFor(displayUID, numericID)
-	if !refresh {
-		if p, ok := findCachedArtifact(dir, name); ok {
-			return DownloadResult{UID: displayUID, NumericID: numericID, FilePath: p, Cached: true}, nil
+	// record merges a single document into the folder's manifest (best effort:
+	// the manifest is derived metadata and never fails the download).
+	record := func(res DownloadResult) {
+		doc := CacheDocument{
+			UID: res.UID, ID: res.NumericID,
+			Payload: "file", File: filepath.Base(res.FilePath),
+			PortalURL: ContributionViewerURL(res.NumericID), DocboxURL: res.DocboxURL,
+		}
+		if res.Extracted != "" {
+			doc.Payload, doc.File = "extracted", filepath.Base(res.Extracted)
+		}
+		if res.SHA256 != "" {
+			doc.Download = &CacheTransfer{Bytes: res.FileSize, SHA256: res.SHA256}
+		}
+		if err := updateCacheManifest(dir, meeting, []CacheDocument{doc}); err != nil {
+			pterm.Warning.Printfln("  cache manifest not written: %v", err)
 		}
 	}
 
-	data, filename, err := d.client.Documents().DownloadTDoc(numericID)
+	name := cacheNameFor(displayUID, numericID)
+	if !refresh {
+		if p, ok := findCachedArtifact(dir, name); ok {
+			res := DownloadResult{UID: displayUID, NumericID: numericID, FilePath: p, Cached: true}
+			record(res)
+			return res, nil
+		}
+	}
+
+	data, filename, docboxURL, err := d.client.Documents().DownloadTDocWithURL(numericID)
 	if err != nil {
 		return DownloadResult{}, err
 	}
@@ -231,6 +491,7 @@ func (d *MeetingDownloader) DownloadTDocToCache(cacheRoot, uidRef string, extrac
 	result := DownloadResult{
 		UID: displayUID, NumericID: numericID, FilePath: outPath,
 		FileSize: int64(len(data)), IsZIP: isZIPFile(outPath),
+		SHA256: sha256Of(data), DocboxURL: docboxURL,
 	}
 	if extract && result.IsZIP {
 		extractDir := strings.TrimSuffix(outPath, filepath.Ext(outPath))
@@ -241,5 +502,6 @@ func (d *MeetingDownloader) DownloadTDocToCache(cacheRoot, uidRef string, extrac
 			_ = os.Remove(outPath)
 		}
 	}
+	record(result)
 	return result, nil
 }

@@ -29,7 +29,10 @@ Meetings.svc REST API), technical documents, and work items (via HTML scraping).
   `<root>/meetings/<YYYY-MM-DD>-<MeetingID>/<official TDoc number>.<ext>` —
   with a hit being either that file or the extracted `<name>/` folder (the
   `.zip` is removed after extraction, single level only). The cache is a plain
-  presence check on purpose: no size/mtime validation, no eviction. The cache
+  presence check on purpose: no size/mtime validation, no eviction. Each meeting
+  folder also carries a derived `manifest.json` (official UID ↔ numeric DL-ID ↔
+  file, fetched size/SHA-256, refreshed on-disk state); it is never used to
+  decide a hit, so a stale manifest cannot make a missing file look present. The cache
   root is injected (CLI/MCP pass it in); this package must not read the
   environment. An explicit output directory bypasses the cache entirely, and
   `--overwrite` means "ignore the cache and download again" (there is no second

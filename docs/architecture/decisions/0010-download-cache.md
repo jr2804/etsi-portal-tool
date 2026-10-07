@@ -30,6 +30,10 @@ Give downloads a per-user cache, resolved by `config.CacheRoot()`:
    unless `--overwrite`).
 4. Meeting-scoped listings use the portal's own meeting page
    (`ContributionSearchForm.aspx`), never the committee-wide portlet.
+5. Every meeting folder carries a derived `manifest.json` mapping official UID →
+   numeric DL-ID → cached file, with the fetched size and SHA-256 and the current
+   on-disk size, so a consumer (or a report) can verify completeness without the
+   portal and without reconstructing docbox file names, which are truncated.
 
 ## Consequences
 

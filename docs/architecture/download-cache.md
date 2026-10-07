@@ -24,6 +24,49 @@ used to cost hundreds of megabytes (see
 | file name | the official display UID, e.g. `STQ(26)083009.doc` | `tdoc_<numeric id>.<ext>` when the UID is unknown |
 | single-document downloads without a resolvable meeting | `<root>/single/` | — |
 
+Each meeting folder also holds a **`manifest.json`** — see below.
+
+## Manifest
+
+`manifest.json` is *derived* metadata: it is rewritten on every run and never
+decides a cache hit (the files do), so a deleted or stale manifest cannot make a
+missing document look present. What it records is the mapping a consumer cannot
+reconstruct afterwards:
+
+```json
+{
+  "schema": 1,
+  "meeting": { "id": 84544, "tbid": 275, "title": "STQ#83-Plenary",
+               "start_date": "2026-10-19 09:00:00", "directory": "2026-10-19-84544" },
+  "updated": "2026-10-07T16:20:11Z",
+  "documents": [
+    {
+      "uid": "STQ(26)083004", "id": "342949", "title": "…", "type": "LSin", "status": "Available",
+      "payload": "file", "file": "STQ(26)083004.doc",
+      "download": { "bytes": 1031481, "sha256": "…" },
+      "cached": { "path": "STQ(26)083004.doc", "kind": "file", "size": 1031481, "present": true },
+      "portal_url": "https://portal.etsi.org/ngppapp/ContributionCreation.aspx?primarykeys=342949",
+      "docbox_url": "https://docbox.etsi.org/…"
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+| ----- | ------- |
+| `uid`, `id` | the canonical document number and its numeric DL-ID |
+| `payload` | `file`, `extracted` (a ZIP that was unpacked), `none` (the contribution has no payload, e.g. a Reserved report) or `unknown` (the download failed before we learned) |
+| `file` | the artefact inside the meeting folder: `STQ(26)083004.doc` or the extracted `STQ(26)083005/` |
+| `download` | the fetched bytes and their SHA-256 — written once, at download time, because an extracted archive is deleted afterwards |
+| `cached` | the on-disk truth, refreshed every run: kind, size (a folder is summed recursively) and whether it is still present |
+| `portal_url` | always available (built from the numeric DL-ID) |
+| `docbox_url` | only when the portal linked a file — it cannot be rebuilt later, since docbox names embed a truncated title slug |
+
+Completeness can therefore be checked without the portal: compare `cached.size`
+against `download.bytes`, and `download.sha256` against the file. Cache hits
+downloaded before the manifest existed carry `cached` only (size, no digest) —
+the tool does not invent a hash it never computed.
+
 `<ext>` comes from the server's content type (`pdf`, `zip`, `doc`, …) and is
 sniffed from the payload when the response offers nothing usable.
 
