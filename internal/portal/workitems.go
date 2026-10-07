@@ -3,6 +3,8 @@ package portal
 import (
 	"fmt"
 	"regexp"
+	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/PuerkitoBio/goquery"
@@ -23,12 +25,27 @@ type WorkItem struct {
 // prefix the portal prepends to the status cell of recently changed WIs.
 var wiStatusChangedRe = regexp.MustCompile(`Status has changed within the last \d+ days\s*`)
 
-// wiSubTB634 mirrors the SubTB parameter captured from browser traffic for
-// STQ (Portal_WI/form1.asp?tbid=275&SubTB=275,634): the committee itself
-// followed by its STQMOBILE child (TBID 634). It is applied unchanged for
-// every committee; generalizing SubTB to each committee's real children
-// needs verification against the live portal (bd etsi-vy1.4).
-const wiSubTB634 = 634
+// subTBsFor returns the SubTB parameter for a committee: the committee itself
+// followed by its child bodies, ascending — matching the shape the portal's
+// selector uses (e.g. "275,634" for STQ + STQMOBILE). The hierarchy comes from
+// the embedded committee registry instead of the previous hardcoded
+// STQMOBILE (634) value, which was sent for every committee.
+func subTBsFor(tbid int) string {
+	children := make([]int, 0, 4)
+	for id, c := range KnownCommittees {
+		if c.Parent == tbid {
+			children = append(children, id)
+		}
+	}
+	sort.Ints(children)
+
+	parts := make([]string, 0, len(children)+1)
+	parts = append(parts, strconv.Itoa(tbid))
+	for _, id := range children {
+		parts = append(parts, strconv.Itoa(id))
+	}
+	return strings.Join(parts, ",")
+}
 
 // WorkItemService provides access to the ETSI Work Programme (work items)
 // via the Portal_WI pages. Requires an authenticated session.
@@ -44,8 +61,8 @@ func (s *WorkItemService) ListWorkItems(tbid int) ([]WorkItem, error) {
 		return nil, fmt.Errorf("ListWorkItems: invalid TBID %d", tbid)
 	}
 
-	url := fmt.Sprintf("%s/Portal_WI/form1.asp?tbid=%d&SubTB=%d,%d&Alone=1",
-		s.client.authURL(""), tbid, tbid, wiSubTB634)
+	url := fmt.Sprintf("%s/Portal_WI/form1.asp?tbid=%d&SubTB=%s&Alone=1",
+		s.client.authURL(""), tbid, subTBsFor(tbid))
 
 	html, err := s.client.doGetHTML(url)
 	if err != nil {

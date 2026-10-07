@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strings"
 
 	"github.com/PuerkitoBio/goquery"
@@ -132,75 +131,6 @@ type DocumentService struct {
 	client *Client
 }
 
-// TDocInfo represents a technical document entry from a meeting page.
-type TDocInfo struct {
-	UID         string `json:"uid"`
-	Title       string `json:"title"`
-	Source      string `json:"source"`
-	AgendaItem  string `json:"agenda_item"`
-	Date        string `json:"date"`
-	DownloadURL string `json:"download_url"`
-}
-
-// ListTDocs scrapes the TDoc list for a given meeting from the portal.
-// The URL pattern is: /tb.aspx?tbid=275&SubTB=275,634&View=TDoc&MeetingID=<meetingID>
-func (s *DocumentService) ListTDocs(tbid, subTB, meetingID int) ([]TDocInfo, error) {
-	url := fmt.Sprintf("%s/tb.aspx?tbid=%d&SubTB=%d,%d&View=TDoc&MeetingID=%d",
-		s.client.authURL(""), tbid, tbid, subTB, meetingID)
-
-	html, err := s.client.doGetHTML(url)
-	if err != nil {
-		return nil, fmt.Errorf("fetching TDoc list for meeting %d: %w", meetingID, err)
-	}
-
-	doc, err := goquery.NewDocumentFromReader(strings.NewReader(string(html)))
-	if err != nil {
-		return nil, fmt.Errorf("parsing TDoc HTML: %w", err)
-	}
-
-	var docs []TDocInfo
-	uidRe := regexp.MustCompile(`^TDoc\((\d+)\)`)
-
-	doc.Find("table.tdoc-list tr, table[id*=TDoc] tr, .tdoc-item").Each(func(i int, sel *goquery.Selection) {
-		cells := sel.Find("td")
-		if cells.Length() < 3 {
-			return
-		}
-
-		var info TDocInfo
-
-		// UID — often in the first cell, as a link with onclick TDoc(uid).
-		uidLink := cells.First().Find("a")
-		if uidLink.Length() > 0 {
-			onclick, _ := uidLink.Attr("onclick")
-			if matches := uidRe.FindStringSubmatch(onclick); len(matches) > 1 {
-				info.UID = matches[1]
-			}
-			info.Title = strings.TrimSpace(uidLink.Text())
-		}
-
-		// Source / contributor.
-		if cells.Length() > 1 {
-			info.Source = strings.TrimSpace(cells.Eq(1).Text())
-		}
-		// Agenda item.
-		if cells.Length() > 2 {
-			info.AgendaItem = strings.TrimSpace(cells.Eq(2).Text())
-		}
-		// Date.
-		if cells.Length() > 3 {
-			info.Date = strings.TrimSpace(cells.Eq(3).Text())
-		}
-
-		if info.UID != "" {
-			info.DownloadURL = ContributionViewerURL(info.UID)
-			docs = append(docs, info)
-		}
-	})
-
-	return docs, nil
-}
-
 // ContributionViewerURL returns the portal page URL for viewing a contribution.
 // This is an authenticated page that shows metadata and the actual docbox download link.
 func ContributionViewerURL(numericID string) string {
@@ -303,14 +233,6 @@ func extractFilename(resp *http.Response, uid string) string {
 		ext = ".xml"
 	}
 	return fmt.Sprintf("tdoc_%s%s", uid, ext)
-}
-
-// DownloadURL returns the contribution viewer page URL for a TDoc.
-// This is the authenticated portal page where the actual docbox download link
-// is shown. Use DownloadTDoc to fetch the file programmatically.
-// Deprecated: use ContributionViewerURL instead.
-func DownloadURL(uid string) string {
-	return ContributionViewerURL(uid)
 }
 
 // DumpContributionHTML fetches the raw HTML of the contribution portlet

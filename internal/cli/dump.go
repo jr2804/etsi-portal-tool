@@ -4,6 +4,7 @@ package cli
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/spf13/cobra"
 
@@ -16,6 +17,13 @@ var dumpContribMeetingID string
 
 var dumpContribTC string
 
+// defaultDumpPath is where `contrib` writes its dump when -o is not given.
+// It lives under the OS temp directory: this used to be a hardcoded /tmp path,
+// which does not exist on Windows.
+func defaultDumpPath() string {
+	return filepath.Join(os.TempDir(), "etsi-contribution-dump.html")
+}
+
 var dumpContribCmd = &cobra.Command{
 	Use:   "contrib",
 	Short: "Dump contribution/TDoc page HTML for debugging",
@@ -26,11 +34,12 @@ The portlet URL is /ngppapp/ContributionPortlet.aspx?tbid=<tbid>&MeetingID=<meet
 so the owning committee is required as well: pass it with -t (short code or
 TBID).
 
-The HTML is saved to /tmp/etsi-contribution-dump.html by default.
+The HTML is saved to the OS temp directory (etsi-contribution-dump.html) by
+default; pass -o to choose another file.
 
 Examples:
   etsi-portal-tool contrib -t STQ -m 82821
-  etsi-portal-tool contrib -t 275 -m 82821 -o /tmp/contrib.html
+  etsi-portal-tool contrib -t 275 -m 82821 -o ./contrib.html
 `,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if dumpContribMeetingID == "" {
@@ -49,7 +58,7 @@ Examples:
 		}
 		defer pc.Close()
 
-		path := "/tmp/etsi-contribution-dump.html"
+		path := defaultDumpPath()
 		if outputPath != "" {
 			path = outputPath
 		}

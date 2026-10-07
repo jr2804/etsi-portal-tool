@@ -1,6 +1,19 @@
 package cli
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+// The dump path used to be a hardcoded /tmp path, which does not exist on
+// Windows.
+func TestDefaultDumpPathIsUnderOSTempDir(t *testing.T) {
+	want := filepath.Join(os.TempDir(), "etsi-contribution-dump.html")
+	if got := defaultDumpPath(); got != want {
+		t.Errorf("defaultDumpPath() = %q, want %q", got, want)
+	}
+}
 
 // Guards etsi-5n6: the committee owning the meeting must be supplied by the
 // caller and resolved through portal.ResolveTC, instead of the hardcoded STQ
