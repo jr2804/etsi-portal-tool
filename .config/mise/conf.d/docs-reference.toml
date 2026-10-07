@@ -1,0 +1,18 @@
+# Generated reference pages.
+#
+# docs/reference/cli.md and docs/reference/mcp-tools.md are rendered from the
+# real binary (help output / MCP tools/list) and never hand-edited, so the
+# reference cannot drift from the code. Both generators embed the binary
+# version and the generating commit in the page header to make drift visible.
+
+[tasks.docs-gen-reference]
+description = "Rebuild the binary and regenerate docs/reference/cli.md + docs/reference/mcp-tools.md from it"
+shell = "bash -c"
+run = '''
+set -e
+cd "$(git rev-parse --show-toplevel)"
+ext="$(go env GOEXE)"
+go build -o "bin/etsi-portal-tool$ext" ./cmd/etsi-portal-tool
+uv run scripts/gen_cli_reference.py
+uv run scripts/gen_mcp_reference.py
+'''
