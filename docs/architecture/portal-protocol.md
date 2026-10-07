@@ -105,6 +105,39 @@ while the search form returned 9–10 UIDs for 84544, 34 for 82821 and nothing f
 the bogus id. Use the search form whenever a meeting is meant; the portlet is
 only correct for committee-wide listings.
 
+#### Docbox file URLs — scrape, never compose
+
+Each contribution page
+(`/ngppapp/ContributionCreation.aspx?primarykeys=<DL-ID>`) carries the real file
+link in an anchor with `id="Tabs_TabGeneral_hlinkFile"`; that href is what the
+downloader fetches. Its shape is
+
+```text
+https://docbox.etsi.org/<TB>/<TB>/05-CONTRIBUTIONS/<year>/<UID>_<title-slug>.<ext>
+```
+
+- The two leading segments are both the TB code for the TCs checked (STQ, HF).
+  The second level is a docbox folder, which for a TC with working groups holds
+  the group, so `TB/TB` is not a rule for every body.
+- `<ext>` is the payload's **original** extension (`.pdf`, `.docx`, `.doc`,
+  `.zip`), never normalised.
+- The title slug has spaces and punctuation replaced by `_` and is **truncated
+  mid-word** at roughly 60 characters, so the URL cannot be reconstructed from
+  the UID and title.
+
+| UID | Scraped docbox URL (2026-10-07) |
+| --- | ------------------------------- |
+| `STQ(26)083004` | `…/STQ/STQ/05-CONTRIBUTIONS/2026/STQ(26)083004_LS_IEC_TC_100_on_revision_of_IEC_60268-24__Active_acoustic_n.pdf` |
+| `STQ(26)083009` | `…/STQ/STQ/05-CONTRIBUTIONS/2026/STQ(26)083009_Draft_-_DTS_STQ-326__v0_3_1__TS_104_234____M-Measure_framewo.zip` |
+| `HF(26)100015` | `…/HF/HF/05-CONTRIBUTIONS/2026/HF(26)100015_Childs_Right_by_Design.pdf` |
+| `STQ(26)083003` | none — the Reserved report TDoc has no payload, so no link exists |
+
+Two consequences for anything that needs a link per TDoc: a payload-less
+contribution has no file URL at all (use the portal viewer link
+`…/ContributionCreation.aspx?primarykeys=<DL-ID>`, which always exists), and a
+docbox file URL is only usable by a client that carries the portal session —
+docbox answers an HTML login shell without it.
+
 #### How it works
 
 1. **GET** the page with `?tbid=275&MeetingID=82821&Alone=1`
