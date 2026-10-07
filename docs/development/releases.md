@@ -31,6 +31,10 @@ binary to compare its SHA-256 with the published `SHA256SUMS.txt`.
 uploads them to the generic package registry
 ([ADR 0007](../architecture/decisions/0007-generic-package-registry-distribution.md)).
 
+The release commit also regenerates the documentation reference from the bumped
+binary (`mise run docs-gen-reference` plus the linter on those two files), so the
+site always describes the released CLI rather than whatever was in the tree.
+
 ### Installing a release
 
 ```toml title="mise config"

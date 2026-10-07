@@ -67,3 +67,10 @@ flavor = "gfm"
 # [MD044]
 # names = ["rumdl", "Markdown", "GitHub"]  # Proper names that should be capitalized correctly
 # code-blocks = false  # Check code blocks for proper names (default: false, skips code blocks)
+
+# Tables and fenced code blocks are verbatim — a long table cell or a wrapped
+# command cannot be reflowed without changing the content — so MD013 ignores
+# them (this is also what keeps the generated reference pages clean).
+[MD013]
+tables = false
+code-blocks = false

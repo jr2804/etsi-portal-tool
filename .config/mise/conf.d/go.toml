@@ -129,7 +129,17 @@ if ! go test ./...; then
   exit 1
 fi
 echo "== tests passed =="
-git add internal/version/version.go
+
+# Regenerate the reference pages from the freshly bumped tree, so the site
+# always describes the released CLI. The generator emits pre-lint Markdown by
+# contract (rumdl's MD005 de-indents the two-space cobra sub-listings, which is
+# what the committed pages contain), so lint exactly those two files here
+# instead of reformatting the whole tree mid-release.
+echo "== regenerating the generated reference pages =="
+mise run docs-gen-reference
+rumdl fmt --config .config/rumdl.toml docs/reference/cli.md docs/reference/mcp-tools.md
+
+git add internal/version/version.go docs/reference/cli.md docs/reference/mcp-tools.md
 git commit -m "chore(release): $tag"
 git tag -a "$tag" -m "Release $tag"
 

@@ -47,6 +47,22 @@ mise run format-md    # rumdl: Markdown formatting for docs/ and the rest
 `--strict` is the point: a page that is not reachable, a link that points
 nowhere, or a snippet that does not resolve fails the build instead of shipping.
 
+## Generated pages
+
+`docs/reference/cli.md` and `docs/reference/mcp-tools.md` come out of the binary
+(`mise run docs-gen-reference` rebuilds the CLI and drives `tools/list` over
+stdio). The **generator emits pre-lint Markdown by contract**: the repo linter's
+MD005 de-indents the two-space cobra sub-listings that the binary prints, which
+is what the committed pages contain. The invariant is therefore the pair:
+
+```bash
+mise run docs-gen-reference && mise run format-md   # → git diff docs/reference/ is empty
+```
+
+`mise run release` runs exactly that pair before the release commit, so the
+reference always describes the released binary and the header carries that
+version.
+
 ### Conventions
 
 Follow the in-repo `project-docs` skill (`.agents/skills/project-docs/`):
