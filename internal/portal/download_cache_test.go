@@ -134,6 +134,47 @@ func TestDownloadTDocToCacheExtractsAndRemovesArchive(t *testing.T) {
 	}
 }
 
+// With -o/--output the cache stays untouched, and an existing target file is
+// left alone (no network request) unless refresh is set — the behaviour the
+// report workflow expects from the pre-cache tool.
+func TestDownloadTDocToPathSkipsExisting(t *testing.T) {
+	mux, hits, _ := cacheStubs(t, "application/pdf", []byte("%PDF-1.7 fake"))
+	client := newTestPortalClient(t, mux)
+	path := filepath.Join(t.TempDir(), "oneoff-083009.pdf")
+
+	if err := os.WriteFile(path, []byte("previous copy"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	res, err := client.Downloader().DownloadTDocToPath("344976", path, false)
+	if err != nil {
+		t.Fatalf("DownloadTDocToPath: %v", err)
+	}
+	if !res.Cached {
+		t.Error("existing file was not reported as already present")
+	}
+	if *hits != 0 {
+		t.Errorf("payload fetches = %d, want 0 (no request for an existing file)", *hits)
+	}
+	if data, rErr := os.ReadFile(path); rErr != nil || string(data) != "previous copy" {
+		t.Errorf("existing file changed: %v %q", rErr, data)
+	}
+
+	// refresh re-downloads over it.
+	res, err = client.Downloader().DownloadTDocToPath("344976", path, true)
+	if err != nil {
+		t.Fatalf("DownloadTDocToPath refresh: %v", err)
+	}
+	if res.Cached {
+		t.Error("refresh reported a cache hit")
+	}
+	if *hits != 1 {
+		t.Errorf("payload fetches = %d after refresh, want 1", *hits)
+	}
+	if data, rErr := os.ReadFile(path); rErr != nil || !strings.HasPrefix(string(data), "%PDF") {
+		t.Errorf("file not refreshed: %v %q", rErr, data)
+	}
+}
+
 // With --no-extract the archive is kept as-is (still named after the UID).
 func TestDownloadTDocToCacheKeepsArchiveWithoutExtract(t *testing.T) {
 	var buf bytes.Buffer

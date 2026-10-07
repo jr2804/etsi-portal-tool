@@ -3,7 +3,6 @@ package cli
 
 import (
 	"fmt"
-	"os"
 	"strconv"
 	"strings"
 
@@ -246,32 +245,6 @@ Examples:
 	RunE: func(cmd *cobra.Command, args []string) error {
 		uidArg := args[0]
 
-		// If numeric, use directly.
-		numericID := uidArg
-		if !isNumeric(uidArg) {
-			// Resolve display UID by searching all committees' meetings.
-			pc, err := newPortalClient()
-			if err != nil {
-				return fmt.Errorf("creating portal client: %w", err)
-			}
-			defer pc.Close()
-
-			if err := ensureSession(pc); err != nil {
-				return err
-			}
-
-			spinner := pterm.DefaultSpinner.WithRemoveWhenDone(false)
-			spinner, _ = spinner.Start(fmt.Sprintf("Resolving %s...", uidArg))
-
-			doc, err := pc.Documents().ResolveUID(uidArg)
-			if err != nil {
-				spinner.Fail(fmt.Sprintf("Could not resolve %s", uidArg))
-				return fmt.Errorf("resolving %s: %w", uidArg, err)
-			}
-			spinner.Success(fmt.Sprintf("Found %s in %s", uidArg, doc.Meeting))
-			numericID = doc.NumericID
-		}
-
 		pc, err := newPortalClient()
 		if err != nil {
 			return fmt.Errorf("creating portal client: %w", err)
@@ -305,21 +278,17 @@ Examples:
 			return nil
 		}
 
-		data, filename, err := pc.Documents().DownloadTDoc(numericID)
+		// -o/--output: a one-off copy at an explicit path, cache untouched. An
+		// existing file is left alone (no network request) unless --overwrite.
+		res, err := pc.Downloader().DownloadTDocToPath(uidArg, docOutput, docOverwrite)
 		if err != nil {
-			return fmt.Errorf("downloading TDoc %s: %w", numericID, err)
+			return fmt.Errorf("downloading TDoc %s: %w", uidArg, err)
 		}
-
-		outPath := docOutput
-		if outPath == "" {
-			outPath = filename
+		if res.Cached {
+			pterm.Success.Printfln("Already present: %s (use --overwrite to download again)", res.FilePath)
+		} else {
+			pterm.Success.Printfln("Downloaded TDoc %s → %s (%d bytes)", uidArg, res.FilePath, res.FileSize)
 		}
-
-		if err := os.WriteFile(outPath, data, 0644); err != nil {
-			return fmt.Errorf("writing %s: %w", outPath, err)
-		}
-
-		pterm.Success.Printfln("Downloaded TDoc %s → %s (%d bytes)", uidArg, outPath, len(data))
 		return nil
 	},
 }

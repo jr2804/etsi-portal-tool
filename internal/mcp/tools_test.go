@@ -538,9 +538,9 @@ func TestDocumentsDownloadExplicitOutput(t *testing.T) {
 		t.Fatalf("handler: %v", err)
 	}
 	for _, want := range []string{
-		fmt.Sprintf(`"path":%q`, outPath),
-		`"filename":"STQ-26-082029.pdf"`,
-		`"bytes":24`,
+		fmt.Sprintf(`"file_path":%q`, outPath),
+		`"uid":"339450"`,
+		`"file_size":24`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output %q missing %q", out, want)

@@ -115,6 +115,47 @@ func sniffExt(data []byte) string {
 	return ""
 }
 
+// DownloadTDocToPath downloads a single contribution to an explicit file path
+// and leaves the download cache untouched (the -o/--output mode). An existing
+// file is returned as-is with Cached set — no network request — unless refresh
+// is set. uidRef may be a display UID or a numeric ID.
+func (d *MeetingDownloader) DownloadTDocToPath(uidRef, path string, refresh bool) (DownloadResult, error) {
+	if strings.TrimSpace(path) == "" {
+		return DownloadResult{}, fmt.Errorf("output path is empty")
+	}
+	if !refresh {
+		if fi, err := os.Stat(path); err == nil && !fi.IsDir() {
+			return DownloadResult{FilePath: path, FileSize: fi.Size(), Cached: true}, nil
+		}
+	}
+
+	numericID := strings.TrimSpace(uidRef)
+	displayUID := ""
+	if !isDigits(numericID) {
+		doc, err := d.client.Documents().ResolveUID(numericID)
+		if err != nil {
+			return DownloadResult{}, fmt.Errorf("resolving %s: %w", uidRef, err)
+		}
+		displayUID = doc.UID
+		numericID = doc.NumericID
+	}
+	if displayUID == "" {
+		displayUID = numericID
+	}
+
+	data, _, err := d.client.Documents().DownloadTDoc(numericID)
+	if err != nil {
+		return DownloadResult{}, err
+	}
+	if err := os.WriteFile(path, data, 0644); err != nil {
+		return DownloadResult{}, fmt.Errorf("writing %s: %w", path, err)
+	}
+	return DownloadResult{
+		UID: displayUID, NumericID: numericID, FilePath: path,
+		FileSize: int64(len(data)), IsZIP: isZIPFile(path),
+	}, nil
+}
+
 // DownloadTDocToCache downloads a single contribution into the per-user cache
 // and returns the result; Cached is set when it was already present (no network
 // request in that case).

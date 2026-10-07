@@ -7,7 +7,6 @@ package mcp
 import (
 	"encoding/json"
 	"fmt"
-	"os"
 	"sort"
 	"strings"
 
@@ -284,30 +283,13 @@ func Tools(d Deps) []Tool {
 					return marshal(res)
 				}
 
-				numeric := uid
-				if !isNumeric(uid) {
-					doc, err := pc.Documents().ResolveUID(uid)
-					if err != nil {
-						return "", err
-					}
-					numeric = doc.NumericID
-				}
-				data, filename, err := pc.Documents().DownloadTDoc(numeric)
+				// Explicit output path: a one-off copy, cache untouched, existing file
+				// left alone (no request) unless refresh is set.
+				res, err := pc.Downloader().DownloadTDocToPath(uid, a.Output, a.Refresh)
 				if err != nil {
 					return "", err
 				}
-				outPath := a.Output
-				if outPath == "" {
-					outPath = filename
-				}
-				if err := os.WriteFile(outPath, data, 0644); err != nil {
-					return "", fmt.Errorf("writing %s: %w", outPath, err)
-				}
-				return marshal(struct {
-					Path     string `json:"path"`
-					Filename string `json:"filename"`
-					Bytes    int    `json:"bytes"`
-				}{Path: outPath, Filename: filename, Bytes: len(data)})
+				return marshal(res)
 			}),
 		},
 		{
