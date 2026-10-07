@@ -46,6 +46,25 @@ Always applicable. Boundaries, priorities, verification, checklist.
 - Feature-parity gaps discovered later are filed as `bd` issues immediately,
   not left as silent drift.
 
+## Parallel work (several sessions on one repository)
+
+Multiple sessions may work this repository at once; these are not optional:
+
+- **Stage explicit paths.** `git add <path> …`, never `git add -A` or
+  `git add .`. In a worktree cut before another session's commit, `-A` silently
+  stages the *stale* copies of files you never touched.
+- **The repo-wide linter is not yours.** `mise run format-md` reformats the
+  whole tree. After running it, `git checkout --` every file it touched outside
+  your scope *before* staging: reformatting is a content change, and committing
+  it makes your branch look like the authority for someone else's files.
+- **Verify the delta before pushing.** `git diff origin/main...<branch> --stat`
+  before landing, and `git diff <merge>^1 <merge> --stat` after creating a merge,
+  must list only the files you intended. A merge can silently revert a peer's
+  work: the strict docs build only covers site pages and the Go gates only cover
+  code, so neither sees a vanished README or a reverted DOX file.
+- Work in your own worktree (`git worktree add`); the shared tree stays on
+  `main` for merges and pushes.
+
 ## Code quality
 
 Universal defaults. Project-specific standards live in child `AGENTS.md`.
@@ -53,7 +72,7 @@ Universal defaults. Project-specific standards live in child `AGENTS.md`.
 - **SRP** — one reason to change per module/function. If a name needs "and",
   split it.
 - **DRY** — before adding a function/constant/config block, check whether one
-  already exists. Extract on the _third_ occurrence (Rule of Three), not earlier.
+  already exists. Extract on the *third* occurrence (Rule of Three), not earlier.
 - **Redundant code** — remove dead branches, unreachable conditions, and unused
   params/imports before finishing.
 - **Duplication vs. abstraction** — prefer a little duplication over the wrong
