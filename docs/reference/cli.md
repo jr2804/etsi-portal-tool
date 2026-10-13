@@ -287,6 +287,42 @@ etsi-portal-tool contrib -t 275 -m 82821 -o ./contrib.html
 | `-o, --output` | `string` | — | Output path |
 | `-t, --tc` | `string` | — | Committee owning the meeting: TBID or short code (required) |
 
+## `debug`
+
+Aids for inspecting the portal while writing or fixing a parser.
+
+These commands are development tools: they talk to the portal with the profile's
+cached session and print what comes back, so page structures can be read without a
+browser. They are intentionally absent from the MCP surface and may change without
+notice.
+
+Usage: `etsi-portal-tool debug [command]`
+
+| Flag | Type | Default | Description |
+| ---- | ---- | ------- | ----------- |
+| `-h, --help` | `bool` | — | help for debug |
+
+### `debug fetch`
+
+Fetch a URL with the profile's cached session cookies and print the response.
+
+Only portal.etsi.org and docbox.etsi.org URLs are accepted: the session cookies must
+never be sent to another host.
+
+With --grep the matching lines are printed with context, which is the useful mode
+when a page is large and only one table matters:
+
+  etsi-portal-tool -p <profile> debug fetch "<https://portal.etsi.org/webapp/MeetingManagement/MeetingParticipants.asp?MeetingId=84544>" --grep participant --context 3
+
+Usage: `etsi-portal-tool debug fetch <url> [flags]`
+
+| Flag | Type | Default | Description |
+| ---- | ---- | ------- | ----------- |
+| `--context` | `int` | `3` | Lines of context around each --grep match |
+| `--grep` | `string` | — | Print only lines matching this regular expression |
+| `--head` | `int` | — | Print only the first N lines (default: all) |
+| `-h, --help` | `bool` | — | help for fetch |
+
 ## `diagnose`
 
 Full login + session diagnostic report
