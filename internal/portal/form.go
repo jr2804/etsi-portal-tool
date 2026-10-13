@@ -8,6 +8,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 
 	"github.com/PuerkitoBio/goquery"
@@ -288,6 +289,15 @@ func (s *FormService) PostForm(form *ASPXForm, extraFields map[string]string, tr
 	}
 
 	bodyStr := data.Encode()
+
+	// Development aid: dump the exact request body when asked. The portal's
+	// server-side binding is invisible otherwise, and a rejected save gives no
+	// clue which field it saw as blank (bd: the create flow's committee).
+	// Env-gated so it never surprises a normal run; the body holds no secrets
+	// beyond what the portal already has.
+	if dumpPath := os.Getenv("ETSI_DEBUG_POST_BODY"); dumpPath != "" {
+		_ = os.WriteFile(dumpPath, []byte(bodyStr), 0o600)
+	}
 
 	req, err := http.NewRequest(http.MethodPost, action, strings.NewReader(bodyStr))
 	if err != nil {

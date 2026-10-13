@@ -94,6 +94,33 @@ Implemented in `internal/portal/meetings.go` (`MeetingService.ListMeetings`).
 | TDoc listing + download | `internal/portal/documents.go`, `download.go` |
 | TDoc create / edit / upload (form field mapping + resolvers) | `internal/portal/tdoc.go`, `tdoc_resolve.go` |
 
+### Writing: the ASPX save trigger (verified live 2026-10-13)
+
+This is the trap that made every create fail silently: the page's visible
+"Save changes" control is an `<input type="button">` that only opens the
+change-notification dialog; the real submit is `ProxySave()`, which clears
+`hidIsanEditMode` and `hidIsanCreateMode` (for non-NWI contributions) and then
+clicks **`<input type="submit" name="hidSaveButton" value="">`**. A browser
+submits the form from that click, so the body carries `hidSaveButton=` and
+ASP.NET raises the save handler.
+
+Posting `__EVENTTARGET=btnSaveContribution` instead does nothing at all: the
+server re-renders the form *without* a contribution id, which the old code read
+as "success with ID 0". Both the create and the edit path now post
+`hidSaveButton=` with an empty `__EVENTTARGET` (and, for non-NWI types, empty
+`hidIsan*` flags). A save that returns no id is an error, never a success.
+
+Two further facts from the same investigation:
+
+- The form's visible controls must be submitted, not just the `hid*` shadows:
+  the server binds `Tabs$TabGeneral$txtTitle`, `…$ddlCommitte`, `…$ddlType`,
+  `…$ddlMainContact`, the `…$ContributionFor` radio and the rest. `ASPXForm.Fields`
+  captures them (buttons skipped, `selected`/`checked` semantics) and `PostForm`
+  sends both sets.
+- **Titles are ASCII-only in practice**: a title posted with `%E2%84%A2` (`™`) or
+  `%C2%AE` (`®`) comes back stripped to plain characters, so a document title
+  cannot carry trademarks. The POST is correct; the portal drops them.
+
 ### TDoc Form Fields (verified live 2026-10-13, STQ#83)
 
 `/ngppapp/ContributionCreation.aspx` is dropdown-driven. The portal stores

@@ -316,7 +316,22 @@ func (s *TDocService) CreateTDoc(input TDocCreateInput) (int, string, error) {
 	}
 
 	// Submit the form
-	result, err := s.client.Forms().PostForm(createForm, fields, "btnSaveContribution")
+	// The save is triggered by the page's <input type="submit" name="hidSaveButton">:
+	// clicking it posts "hidSaveButton=<value>" and ASP.NET raises the server save
+	// handler. The visible "Save changes" control is a type=button whose onclick only
+	// opens the change-notification dialog and then calls ProxySave(), which clears
+	// hidIsanEditMode/hidIsanCreateMode (for non-NWI contributions) and clicks
+	// hidSaveButton. Posting __EVENTTARGET=btnSaveContribution instead — as this used
+	// to — never triggers a save at all: the portal re-renders the form and the
+	// response then carries no contribution id (which the old code read as success).
+	// Verified against the live page's ProxySave() (bd: silent create rejection).
+	fields["hidSaveButton"] = ""
+	if input.Type != ContributionNewWI {
+		fields["hidIsanEditMode"] = ""
+		fields["hidIsanCreateMode"] = ""
+	}
+
+	result, err := s.client.Forms().PostForm(createForm, fields, "")
 	if err != nil {
 		return 0, "", fmt.Errorf("submitting creation form: %w", err)
 	}
@@ -410,7 +425,14 @@ func (s *TDocService) EditTDocProperties(input TDocEditInput) error {
 	}
 
 	// Submit the form
-	_, err = s.client.Forms().PostForm(editForm, fields, "btnSaveContribution")
+	// Same save trigger as the create path: hidSaveButton, not a __EVENTTARGET for the
+	// dialog-opening button (see CreateTDoc). The edit form's ProxySave() also clears
+	// hidIsanEditMode/hidIsanCreateMode before clicking for non-NWI contributions.
+	fields["hidSaveButton"] = ""
+	fields["hidIsanEditMode"] = ""
+	fields["hidIsanCreateMode"] = ""
+
+	_, err = s.client.Forms().PostForm(editForm, fields, "")
 	if err != nil {
 		return fmt.Errorf("submitting edit form: %w", err)
 	}
