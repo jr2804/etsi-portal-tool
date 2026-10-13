@@ -93,6 +93,36 @@ Meetings.svc REST API), technical documents, and work items (via HTML scraping).
   STQ browser traffic and is applied to every committee until generalized
   against the live portal. Golden parser fixture:
   `testdata/workitems_form1.html`.
+- **TDoc form field mapping (verified live 2026-10-13):** the
+  `ContributionCreation.aspx` form is dropdown-driven. The portal stores the
+  chosen option's VALUE and renders the option's TEXT alongside it. The
+  relevant fields are:
+  - `hidddlMainContact` — VALUE = "Name - Organisation" string (e.g. "Jan
+    Reimes - HEAD acoustics GmbH"), TEXT = the same. Resolved against the
+    form's options by `resolveContact` (in `tdoc_resolve.go`): exact match
+    on the full VALUE, or exact match on the name part (text before " - ",
+    trimmed). No leading-prefix substring matching — "Jan" would match every
+    Jan* contact. Both sides normalised via `normaliseIDLabel` (lowercase,
+    strip whitespace, '-', '/'). Two contacts with the same name at different
+    orgs fail with both option values listed. Empty options = deliberate
+    permissive fallback (the form may carry no contacts until the committee
+    scope is set; passing the label verbatim avoids blocking a legitimate
+    create).
+  - `hidddlWIReference` — VALUE = numeric WKI id (e.g. "78261"),
+    TEXT = "DTS/STQ-332 (TS 104 650)". Resolved by `resolveWorkItem` against
+    four canonical forms (in order): the VALUE, the WI code (text up to the
+    canonical " (", e.g. "DTS/STQ-332"), the parent standard (text inside
+    "()", e.g. "TS 104 650"), and the full option TEXT. No leading-prefix
+    substring matching. Empty options = fail (the user is explicitly binding
+    a WKI; no silent pass-through).
+  - `hidRelatedWI` — when the WKI is resolved, the resolver writes the
+    option TEXT (the human-readable label) here. The portal renders this
+    alongside the stored WKI id.
+  - `hidtxtAdditionalContactInfo` — free text (e.g. "Alexander Hallmann, Jan
+    Reimes"). No resolution, plain passthrough.
+  These resolvers operate on the already-fetched form's options (no extra
+  server roundtrip), in line with the TDoc-mutation "no GetPermissions"
+  load-bearing test contract.
 - **Rate limits:** ETSI throttles API calls ~1-2 logins per 5-15 min per
   source IP. Session caching is essential. DO NOT re-login on every command.
 - **`Client.Login` authenticates *and* confirms the session.** The portal's login

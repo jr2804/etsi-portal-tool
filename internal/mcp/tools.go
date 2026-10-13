@@ -454,31 +454,35 @@ func Tools(d Deps) []Tool {
 		},
 		{
 			Name:        "etsi_tdoc_create",
-			Description: "Create a new TDoc/contribution. Mutating; requires login and write permission for the meeting. Source and contact have no built-in default: pass them as arguments or configure the ETSI_SOURCE/ETSI_CONTACT environment variables or the profile settings file.",
+			Description: "Create a new TDoc/contribution. Mutating; requires login and write permission for the meeting. Source and contact have no built-in default: pass them as arguments or configure the ETSI_SOURCE/ETSI_CONTACT environment variables or the profile settings file. The main contact is resolved against the form's dropdown options (a bare name like 'Jan Reimes' matches the full option value via the name part, but a non-match or an ambiguous match fails with the available options listed). The work-item identifier accepts the numeric WKI id, the full option text, the WI code, or the parent standard; --wi is an alias for --wki.",
 			InputSchema: obj(map[string]any{
-				"meeting_id":       prop("integer", true, "Numeric meeting ID."),
-				"tbid":             prop("integer", true, "Technical committee TBID (e.g. 275 for STQ)."),
-				"type":             prop("integer", true, "Contribution type 1-10: 1=meeting agenda, 2=meeting report, 4=change request, 5=LS in, 6=LS out, 7=new draft, 8=new work item, 9=other, 10=board contribution."),
-				"title":            strReq("Document title."),
-				"source":           prop("string", false, "Source organisation (default: ETSI_SOURCE env or profile settings)."),
-				"contact":          prop("string", false, "Main contact (default: ETSI_CONTACT env or profile settings)."),
-				"abstract":         prop("string", false, "Abstract/description."),
-				"long_name":        prop("string", false, "Long file name (auto-generated if empty)."),
-				"source_type":      prop("string", false, "Source type."),
-				"contribution_for": prop("string", false, "Contribution for: rbForDecision, rbForDiscussion (default) or rbForInformation."),
+				"meeting_id":        prop("integer", true, "Numeric meeting ID."),
+				"tbid":              prop("integer", true, "Technical committee TBID (e.g. 275 for STQ)."),
+				"type":              prop("integer", true, "Contribution type 1-10: 1=meeting agenda, 2=meeting report, 4=change request, 5=LS in, 6=LS out, 7=new draft, 8=new work item, 9=other, 10=board contribution."),
+				"title":             strReq("Document title."),
+				"source":            prop("string", false, "Source organisation (default: ETSI_SOURCE env or profile settings)."),
+				"contact":           prop("string", false, "Main contact (default: ETSI_CONTACT env or profile settings); resolved against the form's hidddlMainContact options."),
+				"abstract":          prop("string", false, "Abstract/description."),
+				"long_name":         prop("string", false, "Long file name (auto-generated if empty)."),
+				"source_type":       prop("string", false, "Source type."),
+				"contribution_for":  prop("string", false, "Contribution for: rbForDecision, rbForDiscussion (default) or rbForInformation."),
+				"wki":               prop("string", false, "Work item code or id: numeric WKI id (e.g. 78261), full option text (e.g. 'DTS/STQ-332 (TS 104 650)'), WI code (e.g. 'DTS/STQ-332'), or parent standard (e.g. 'TS 104 650'). A non-match or an ambiguous match fails with the available options listed."),
+				"additional_contact": prop("string", false, "Free text for hidtxtAdditionalContactInfo (e.g. 'Alexander Hallmann, Jan Reimes')."),
 			}),
 			Handler: withClient(true, func(raw json.RawMessage, pc *portal.Client) (string, error) {
 				var a struct {
-					MeetingID       int    `json:"meeting_id"`
-					TBID            int    `json:"tbid"`
-					Type            int    `json:"type"`
-					Title           string `json:"title"`
-					Source          string `json:"source"`
-					Contact         string `json:"contact"`
-					Abstract        string `json:"abstract"`
-					LongName        string `json:"long_name"`
-					SourceType      string `json:"source_type"`
-					ContributionFor string `json:"contribution_for"`
+					MeetingID        int    `json:"meeting_id"`
+					TBID             int    `json:"tbid"`
+					Type             int    `json:"type"`
+					Title            string `json:"title"`
+					Source           string `json:"source"`
+					Contact          string `json:"contact"`
+					Abstract         string `json:"abstract"`
+					LongName         string `json:"long_name"`
+					SourceType       string `json:"source_type"`
+					ContributionFor  string `json:"contribution_for"`
+					WKI              string `json:"wki"`
+					AdditionalContact string `json:"additional_contact"`
 				}
 				if err := parseArgs(raw, &a); err != nil {
 					return "", err
@@ -504,16 +508,18 @@ func Tools(d Deps) []Tool {
 					contributionFor = "rbForDiscussion"
 				}
 				contribID, uid, err := pc.TDocs().CreateTDoc(portal.TDocCreateInput{
-					MeetingID:       a.MeetingID,
-					TBID:            a.TBID,
-					Type:            portal.ContributionType(a.Type),
-					Title:           a.Title,
-					LongName:        a.LongName,
-					Source:          source,
-					SourceType:      a.SourceType,
-					MainContact:     contact,
-					ContributionFor: contributionFor,
-					Abstract:        a.Abstract,
+					MeetingID:        a.MeetingID,
+					TBID:             a.TBID,
+					Type:             portal.ContributionType(a.Type),
+					Title:            a.Title,
+					LongName:         a.LongName,
+					Source:           source,
+					SourceType:       a.SourceType,
+					MainContact:      contact,
+					ContributionFor:  contributionFor,
+					Abstract:         a.Abstract,
+					WorkItem:         a.WKI,
+					AdditionalContact: a.AdditionalContact,
 				})
 				if err != nil {
 					return "", err
@@ -523,23 +529,27 @@ func Tools(d Deps) []Tool {
 		},
 		{
 			Name:        "etsi_tdoc_edit",
-			Description: "Edit the metadata of an existing TDoc/contribution. Only provided fields change; omitted fields stay as-is. Mutating; requires login and write permission for the contribution's meeting.",
+			Description: "Edit the metadata of an existing TDoc/contribution. Only provided fields change; omitted fields stay as-is. Mutating; requires login and write permission for the contribution's meeting. The work-item identifier accepts the numeric WKI id, the full option text, the WI code, or the parent standard; --wi is an alias for --wki.",
 			InputSchema: obj(map[string]any{
-				"contribution_id": prop("integer", true, "Numeric contribution ID."),
-				"title":           prop("string", false, "New title."),
-				"abstract":        prop("string", false, "New abstract."),
-				"long_name":       prop("string", false, "New long name."),
-				"source":          prop("string", false, "New source organisation."),
-				"status":          prop("string", false, "New status value (e.g. Noted)."),
+				"contribution_id":   prop("integer", true, "Numeric contribution ID."),
+				"title":             prop("string", false, "New title."),
+				"abstract":          prop("string", false, "New abstract."),
+				"long_name":         prop("string", false, "New long name."),
+				"source":            prop("string", false, "New source organisation."),
+				"status":            prop("string", false, "New status value (e.g. Noted)."),
+				"wki":               prop("string", false, "New work item code or id (see etsi_tdoc_create for accepted forms)."),
+				"additional_contact": prop("string", false, "New free text for hidtxtAdditionalContactInfo."),
 			}),
 			Handler: withClient(true, func(raw json.RawMessage, pc *portal.Client) (string, error) {
 				var a struct {
-					ContributionID int    `json:"contribution_id"`
-					Title          string `json:"title"`
-					Abstract       string `json:"abstract"`
-					LongName       string `json:"long_name"`
-					Source         string `json:"source"`
-					Status         string `json:"status"`
+					ContributionID    int    `json:"contribution_id"`
+					Title             string `json:"title"`
+					Abstract          string `json:"abstract"`
+					LongName          string `json:"long_name"`
+					Source            string `json:"source"`
+					Status            string `json:"status"`
+					WKI               string `json:"wki"`
+					AdditionalContact string `json:"additional_contact"`
 				}
 				if err := parseArgs(raw, &a); err != nil {
 					return "", err
@@ -547,16 +557,19 @@ func Tools(d Deps) []Tool {
 				if a.ContributionID == 0 {
 					return "", fmt.Errorf("contribution_id is required")
 				}
-				if a.Title == "" && a.Abstract == "" && a.LongName == "" && a.Source == "" && a.Status == "" {
-					return "", fmt.Errorf("at least one field to edit is required (title, abstract, long_name, source, status)")
+				if a.Title == "" && a.Abstract == "" && a.LongName == "" && a.Source == "" && a.Status == "" &&
+					a.WKI == "" && a.AdditionalContact == "" {
+					return "", fmt.Errorf("at least one field to edit is required (title, abstract, long_name, source, status, wki, additional_contact)")
 				}
 				if err := pc.TDocs().EditTDocProperties(portal.TDocEditInput{
-					ContributionID: a.ContributionID,
-					Title:          a.Title,
-					Abstract:       a.Abstract,
-					LongName:       a.LongName,
-					Source:         a.Source,
-					Status:         a.Status,
+					ContributionID:    a.ContributionID,
+					Title:             a.Title,
+					Abstract:          a.Abstract,
+					LongName:          a.LongName,
+					Source:            a.Source,
+					Status:            a.Status,
+					WorkItem:          a.WKI,
+					AdditionalContact: a.AdditionalContact,
 				}); err != nil {
 					return "", err
 				}

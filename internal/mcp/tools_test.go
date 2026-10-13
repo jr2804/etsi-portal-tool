@@ -412,6 +412,10 @@ func TestAuthToolsEnsureSessionThenSucceed(t *testing.T) {
 		{"etsi_documents_url", `{"uid":"STQ(26)082029"}`, viewerURL, false, nil},
 		{"etsi_documents_download", `{"uid":"STQ(26)082029"}`, `meetings\\1\\STQ(26)082029.pdf`, true, nil},
 		{"etsi_tdoc_create", `{"meeting_id":1,"tbid":275,"type":7,"title":"My Draft"}`, `"contribution_id":339450`, false, nil},
+		// additional_contact is a passthrough (no resolver); the resolver
+		// paths are tested in the portal package. Harness only verifies
+		// the schema accepts the new arg and the value flows through.
+		{"etsi_tdoc_create", `{"meeting_id":1,"tbid":275,"type":7,"title":"My Draft","additional_contact":"Alexander Hallmann, Jan Reimes"}`, `"contribution_id":339450`, false, nil},
 		{"etsi_tdoc_edit", `{"contribution_id":339450,"title":"New"}`, `"updated":true`, false, nil},
 		{"etsi_tdoc_show", `{"contribution_id":339450}`, `"uid":"STQ(26)082029"`, false, nil},
 		{"etsi_tdoc_upload", `{}`, `"uploaded":true`, false, func(t *testing.T) string {
