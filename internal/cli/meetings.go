@@ -11,12 +11,13 @@ import (
 )
 
 var (
-	meetingsTC          string
-	meetingsListAll     bool
-	meetingsRecursive   bool
-	meetingsStartDate   string
-	meetingsEndDate     string
-	meetingsLimit       int
+	meetingsTC        string
+	meetingsListAll   bool
+	meetingsRecursive bool
+	meetingsStartDate string
+	meetingsEndDate   string
+	meetingsLimit     int
+	meetingsJSON      bool
 )
 
 var meetingsCmd = &cobra.Command{
@@ -101,6 +102,9 @@ func listMeetingsAPI(tbids []int, recursive, all bool) error {
 		return fmt.Errorf("listing meetings: %w", err)
 	}
 
+	if meetingsJSON {
+		return printJSON(meetings)
+	}
 	printMeetings(meetings, tbids)
 	return nil
 }
@@ -183,6 +187,9 @@ Examples:
 			return err
 		}
 
+		if meetingsJSON {
+			return printJSON(meeting)
+		}
 		printMeetingDetail(meeting)
 		return nil
 	},
@@ -226,6 +233,8 @@ func init() {
 	meetingsListCmd.Flags().StringVarP(&meetingsStartDate, "start-date", "s", "", "Earliest start date (YYYY-MM-DD, default: today)")
 	meetingsListCmd.Flags().StringVarP(&meetingsEndDate, "end-date", "e", "", "Latest end date (YYYY-MM-DD, default: unlimited)")
 	meetingsListCmd.Flags().IntVarP(&meetingsLimit, "limit", "l", 0, "Max meetings to show (default: unlimited)")
+	meetingsListCmd.Flags().BoolVar(&meetingsJSON, "json", false, "Print the meetings as JSON")
+	meetingsGetCmd.Flags().BoolVar(&meetingsJSON, "json", false, "Print the meeting as JSON")
 
 	meetingsCmd.AddCommand(meetingsListCmd)
 	meetingsCmd.AddCommand(meetingsGetCmd)

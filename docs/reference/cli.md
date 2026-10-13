@@ -440,6 +440,7 @@ etsi-portal-tool documents url STQ(26)082029
 | Flag | Type | Default | Description |
 | ---- | ---- | ------- | ----------- |
 | `-h, --help` | `bool` | — | help for url |
+| `--json` | `bool` | — | Print uid, numeric id and url as JSON |
 
 ## `download`
 
@@ -686,6 +687,7 @@ etsi-portal-tool meetings get 82821 --tc STQ
 | Flag | Type | Default | Description |
 | ---- | ---- | ------- | ----------- |
 | `-h, --help` | `bool` | — | help for get |
+| `--json` | `bool` | — | Print the meeting as JSON |
 | `-t, --tc` | `string` | — | Technical committee: TBID or short code (required) |
 
 ### `meetings list`
@@ -731,6 +733,7 @@ etsi-portal-tool meetings list --tc STQ -s 2026-06-01 -l 5
 | `-a, --all` | `bool` | — | Show past meetings too |
 | `-e, --end-date` | `string` | — | Latest end date (YYYY-MM-DD, default: unlimited) |
 | `-h, --help` | `bool` | — | help for list |
+| `--json` | `bool` | — | Print the meetings as JSON |
 | `-l, --limit` | `int` | — | Max meetings to show (default: unlimited) |
 | `-r, --recursive` | `bool` | — | Include all sub-committees (e.g. STQ -r → STQ + STQ Mobile) |
 | `-s, --start-date` | `string` | — | Earliest start date (YYYY-MM-DD, default: today) |

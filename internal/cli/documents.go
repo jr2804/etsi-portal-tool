@@ -13,18 +13,19 @@ import (
 )
 
 var (
-	docMeetingID    string
-	docTC           string
-	docOutput       string
-	docNoExtract    bool
-	docOverwrite    bool
-	docFilterType   string
-	docFilterText   string
-	docListJSON     bool
-	docGetJSON      bool
-	docHead         int
-	docTail         int
-	docNbr          int
+	docMeetingID  string
+	docTC         string
+	docOutput     string
+	docNoExtract  bool
+	docOverwrite  bool
+	docURLJSON    bool
+	docFilterType string
+	docFilterText string
+	docListJSON   bool
+	docGetJSON    bool
+	docHead       int
+	docTail       int
+	docNbr        int
 )
 
 var documentsCmd = &cobra.Command{
@@ -213,6 +214,14 @@ Examples:
 	},
 }
 
+// tdocURL is the JSON shape of `documents url`: the same two identifiers the
+// command accepts, plus the link they resolve to.
+type tdocURL struct {
+	UID       string `json:"uid"`
+	NumericID string `json:"numeric_id"`
+	URL       string `json:"url"`
+}
+
 // sourceValue reads the contribution's source through the curated-field rule, so
 // the hidlblSourcevalue fallback applies (the portal leaves hidSource empty on many
 // contributions while still displaying the organisation).
@@ -355,6 +364,9 @@ Examples:
 
 		// If numeric, use directly.
 		if isNumeric(uidArg) {
+			if docURLJSON {
+				return printJSON(tdocURL{UID: uidArg, NumericID: uidArg, URL: portal.ContributionViewerURL(uidArg)})
+			}
 			fmt.Printf("%s\n", portal.ContributionViewerURL(uidArg))
 			return nil
 		}
@@ -366,15 +378,14 @@ Examples:
 		}
 		defer pc.Close()
 
-		if err := ensureSession(pc); err != nil {
-			return err
-		}
-
 		doc, err := pc.Documents().ResolveUID(uidArg)
 		if err != nil {
 			return fmt.Errorf("resolving %s: %w", uidArg, err)
 		}
 
+		if docURLJSON {
+			return printJSON(tdocURL{UID: doc.UID, NumericID: doc.NumericID, URL: portal.ContributionViewerURL(doc.NumericID)})
+		}
 		fmt.Printf("%s\n", portal.ContributionViewerURL(doc.NumericID))
 		return nil
 	},
@@ -450,6 +461,7 @@ func init() {
 	documentsDownloadCmd.Flags().StringVarP(&docMeetingID, "meeting-id", "m", "", "Ignored — UID alone is sufficient (kept for parity with `documents list`)")
 
 	documentsGetCmd.Flags().BoolVar(&docGetJSON, "json", false, "Print JSON: the raw contribution form fields (numeric ID) or the contribution-list row (display UID)")
+	documentsURLCmd.Flags().BoolVar(&docURLJSON, "json", false, "Print uid, numeric id and url as JSON")
 	documentsDownloadCmd.Flags().StringVarP(&docTC, "tc", "t", "", "Ignored — UID alone is sufficient (kept for parity with `documents list`)")
 	documentsDownloadCmd.Flags().MarkHidden("meeting-id")
 
