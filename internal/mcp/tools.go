@@ -409,6 +409,26 @@ func Tools(d Deps) []Tool {
 			}),
 		},
 		{
+			Name:        "etsi_workitem_show",
+			Description: "Show one work item's full record from its portal report page (public): reference, ETSI number, technical body, status, creation date, rapporteur (given-first, unlike the list), technical officer, harmonised-standard flag, full title, scope, supporting organisations and keywords. Take the wki_id from etsi_workitems.",
+			InputSchema: obj(map[string]any{
+				"wki_id": prop("string", true, "Work item id from etsi_workitems (the WKI-ID column), e.g. 78260."),
+			}),
+			Handler: withClient(false, func(raw json.RawMessage, pc *portal.Client) (string, error) {
+				var a struct {
+					WKIID string `json:"wki_id"`
+				}
+				if err := parseArgs(raw, &a); err != nil {
+					return "", err
+				}
+				details, err := pc.WorkItems().WorkItemDetails(a.WKIID)
+				if err != nil {
+					return "", err
+				}
+				return marshal(details)
+			}),
+		},
+		{
 			Name:        "etsi_workitems",
 			Description: "List work items (ETSI Work Programme) for one committee: code, title, version, status, next status, rapporteur, sub-committee. Requires login.",
 			InputSchema: obj(map[string]any{

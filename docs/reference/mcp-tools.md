@@ -7,7 +7,7 @@ title: MCP tools reference
 
 ## MCP tools reference
 
-Generated from `etsi-portal-tool` **2026.10.10** — **19 tools**. Regenerate with `mise run
+Generated from `etsi-portal-tool` **2026.10.10** — **20 tools**. Regenerate with `mise run
 docs-gen-reference`; do not edit by hand. The server speaks JSON-RPC 2.0 over stdio; start it with
 `etsi-portal-tool -p <profile> mcp`.
 
@@ -163,6 +163,18 @@ List the available roles for a meeting (Delegate, Chair, Vice Chair, Secretary, 
 | Argument | Type | Required | Description |
 | -------- | ---- | -------- | ----------- |
 | `meeting_id` | `integer` | yes | Numeric meeting ID. |
+
+### `etsi_workitem_show`
+
+read-only, no login required.
+
+Show one work item's full record from its portal report page (public): reference, ETSI number, technical body, status, creation date, rapporteur
+(given-first, unlike the list), technical officer, harmonised-standard flag, full title, scope, supporting organisations and keywords. Take the wki_id
+from etsi_workitems.
+
+| Argument | Type | Required | Description |
+| -------- | ---- | -------- | ----------- |
+| `wki_id` | `string` | yes | Work item id from etsi_workitems (the WKI-ID column), e.g. 78260. |
 
 ### `etsi_workitems`
 

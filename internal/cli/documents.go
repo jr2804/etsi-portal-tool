@@ -188,25 +188,38 @@ Examples:
 		spinner.Success(fmt.Sprintf("Found %s in %s", uid, found.Meeting))
 
 		pterm.DefaultSection.Println(fmt.Sprintf("TDoc %s", found.UID))
-		rows := [][]string{
-			{"UID", found.UID},
-			{"Numeric ID", found.NumericID},
-			{"Type", found.Type},
-			{"Title", found.Title},
-			{"Status", found.Status},
-		}
-		if found.For != "" {
-			rows = append(rows, []string{"For", found.For})
-		}
-		if found.Meeting != "" {
-			rows = append(rows, []string{"Meeting", found.Meeting})
-		}
-		if found.NumericID != "" {
-			rows = append(rows, []string{"Download", portal.ContributionViewerURL(found.NumericID)})
-		}
-		pterm.DefaultTable.WithBoxed().WithData(append([][]string{{"Field", "Value"}}, rows...)).Render()
+		pterm.DefaultTable.WithBoxed().WithData(tdocLookupRows(*found)).Render()
 		return nil
 	},
+}
+
+// tdocLookupRows builds the `documents get <display-UID>` table from the list
+// row. It includes Source because the contribution list carries the submitting
+// organisation — the field a report needs for a TDoc's cover — and the
+// numeric-ID branch of the same command already shows it from the edit form;
+// omitting it here made the two branches disagree about one document.
+func tdocLookupRows(d portal.ScrapedTDoc) [][]string {
+	rows := [][]string{
+		{"Field", "Value"},
+		{"UID", d.UID},
+		{"Numeric ID", d.NumericID},
+		{"Type", d.Type},
+		{"Title", d.Title},
+		{"Status", d.Status},
+	}
+	if d.Source != "" {
+		rows = append(rows, []string{"Source", d.Source})
+	}
+	if d.For != "" {
+		rows = append(rows, []string{"For", d.For})
+	}
+	if d.Meeting != "" {
+		rows = append(rows, []string{"Meeting", d.Meeting})
+	}
+	if d.NumericID != "" {
+		rows = append(rows, []string{"Download", portal.ContributionViewerURL(d.NumericID)})
+	}
+	return rows
 }
 
 var documentsDownloadCmd = &cobra.Command{

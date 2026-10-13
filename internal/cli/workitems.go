@@ -3,6 +3,7 @@ package cli
 
 import (
 	"fmt"
+	"strings"
 
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/portal"
 	"github.com/pterm/pterm"
@@ -105,10 +106,72 @@ func wiCodeLabel(wi portal.WorkItem) string {
 	}
 }
 
+var workitemsShowCmd = &cobra.Command{
+	Use:   "show <WKI-ID>",
+	Short: "Show one work item's full record from the portal",
+	Long: `Fetch the portal's work-item report page (webapp/WorkProgram/Report_WorkItem.asp)
+and show what the list cannot carry: the given-first rapporteur, the Technical
+Officer, the creation date, the supporting organisations, the keywords, the full
+title and the scope.
+
+Take the id from the WKI-ID column of 'workitems list' (or its --json output).
+The report page is public, so this needs no session.
+
+Examples:
+
+  etsi-portal-tool workitems show 78260
+  etsi-portal-tool wi show 78260 --json
+`,
+	Args: cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		pc, err := newPortalClient()
+		if err != nil {
+			return fmt.Errorf("creating portal client: %w", err)
+		}
+		defer pc.Close()
+
+		d, err := pc.WorkItems().WorkItemDetails(args[0])
+		if err != nil {
+			return err
+		}
+		if wiJSON {
+			return printJSON(d)
+		}
+
+		rows := [][]string{{"Field", "Value"}}
+		for _, f := range []struct{ label, value string }{
+			{"Reference", d.Reference},
+			{"ETSI number", d.Number},
+			{"Technical body", d.TechnicalBody},
+			{"Status", d.CurrentStatus},
+			{"Creation date", d.CreationDate},
+			{"Rapporteur", d.Rapporteur},
+			{"Technical officer", d.TechnicalOfficer},
+			{"Harmonised", d.HarmonisedStandard},
+			{"Title", d.Title},
+			{"Scope", d.Scope},
+			{"Supporting organisations", strings.Join(d.SupportingOrganizations, "; ")},
+			{"Keywords", strings.Join(d.Keywords, "; ")},
+			{"Report page", d.ReportURL},
+		} {
+			if f.value != "" {
+				rows = append(rows, []string{f.label, f.value})
+			}
+		}
+		pterm.DefaultSection.Println(fmt.Sprintf("Work item %s", d.Reference))
+		pterm.DefaultTable.WithBoxed().WithData(rows).Render()
+		return nil
+	},
+}
+
 func init() {
 	workitemsListCmd.Flags().StringVarP(&wiTC, "tc", "t", "", "Committee: TBID or short code (required)")
 	workitemsListCmd.Flags().BoolVar(&wiJSON, "json", false, "Print the work items as JSON (full titles, WKI ids, ETSI numbers)")
 	workitemsListCmd.MarkFlagRequired("tc")
+
+	workitemsShowCmd.Flags().BoolVar(&wiJSON, "json", false, "Print the work item as JSON")
+
+	workitemsCmd.AddCommand(workitemsShowCmd)
 
 	workitemsCmd.AddCommand(workitemsListCmd)
 	RootCmd.AddCommand(workitemsCmd)

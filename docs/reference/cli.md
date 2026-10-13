@@ -1250,3 +1250,27 @@ Usage: `etsi-portal-tool workitems list [flags]`
 | `-h, --help` | `bool` | — | help for list |
 | `--json` | `bool` | — | Print the work items as JSON (full titles, WKI ids, ETSI numbers) |
 | `-t, --tc` | `string` | — | Committee: TBID or short code (required) |
+
+### `workitems show`
+
+Fetch the portal's work-item report page (webapp/WorkProgram/Report_WorkItem.asp)
+and show what the list cannot carry: the given-first rapporteur, the Technical
+Officer, the creation date, the supporting organisations, the keywords, the full
+title and the scope.
+
+Take the id from the WKI-ID column of 'workitems list' (or its --json output).
+The report page is public, so this needs no session.
+
+Usage: `etsi-portal-tool workitems show <WKI-ID> [flags]`
+
+Examples:
+
+```text
+etsi-portal-tool workitems show 78260
+etsi-portal-tool wi show 78260 --json
+```
+
+| Flag | Type | Default | Description |
+| ---- | ---- | ------- | ----------- |
+| `-h, --help` | `bool` | — | help for show |
+| `--json` | `bool` | — | Print the work item as JSON |

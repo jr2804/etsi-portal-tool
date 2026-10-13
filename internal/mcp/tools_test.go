@@ -130,6 +130,18 @@ func newStubDeps(t *testing.T) *stubDeps {
 				`<td>1.0.0</td><td>Published</td><td></td><td>Doe, John</td></tr>`+
 				`</table></body></html>`)
 		},
+		"/webapp/WorkProgram/Report_WorkItem.asp": func(w http.ResponseWriter, r *http.Request) {
+			// Public work-item report page: a label row with its values beneath it,
+			// plus a same-row Title pair (the portal mixes both layouts).
+			w.Header().Set("Content-Type", "text/html")
+			fmt.Fprint(w, `<html><body><b>Details of 'DTS/STQ-0001' Work Item</b><table>`+
+				`<tr><td class="RowHead">&nbsp;</td><td class="RowHead"><b>Work Item Reference</b></td>`+
+				`<td class="RowHead"><b>Rapporteur</b></td></tr>`+
+				`<tr><td class="Head1">&nbsp;</td><td class="Table">DTS/STQ-0001</td>`+
+				`<td class="Table">Andre Schevciw</td></tr>`+
+				`<tr><td class="Head1">Title</td><td class="Table" colspan="2">Test methods and objectives</td></tr>`+
+				`</table></body></html>`)
+		},
 		"/ngppapp/ContributionSearchForm.aspx": func(w http.ResponseWriter, r *http.Request) {
 			// Portal's genuinely meeting-scoped page (RadGrid markup, no colUID
 			// classes): numeric id and status in attributes, text columns last.
@@ -271,6 +283,7 @@ var knownTools = []string{
 	"etsi_tdoc_upload",
 	"etsi_tdoc_show",
 	"etsi_workitems",
+	"etsi_workitem_show",
 }
 
 func TestKnownToolsPresent(t *testing.T) {
@@ -353,6 +366,7 @@ func TestPublicToolsDoNotEnsureSession(t *testing.T) {
 		{"etsi_meeting_get", `{"tc":"STQ","meeting_id":82821}`, true}, // GetMeetings stub returns [] → not found
 		{"etsi_tdoc_list", `{"meeting_id":1}`, false},
 		{"etsi_tdoc_get", `{"uid":"S4-260123"}`, true},                // stub row is STQ(26)082029 → UID mismatch
+		{"etsi_workitem_show", `{"wki_id":"78260"}`, false},        // report page is public: no session needed
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
