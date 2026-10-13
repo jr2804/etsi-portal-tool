@@ -28,7 +28,7 @@ docs = [
 | ----- | -------------------- | --- |
 | MkDocs | 1.6.1 | static site generator |
 | Material for MkDocs | 9.7.7 | theme: search, tabs, admonitions, dark mode, code annotations |
-| pymdown-extensions | 12.1 (transitive) | Mermaid through `superfences`, snippets, tabbed blocks |
+| pymdown-extensions | 12.1 (transitive) | Mermaid through `superfences`, snippets, tabbed blocks, Material icon syntax (`:octicons-*:`, `:material-*:`) through `emoji` |
 | minify plugin | 0.8.0 | smaller HTML |
 | git-revision-date plugin | 1.6.0 | "last updated" per page from git history |
 | glightbox | 0.5.2 | zoomable figures |
