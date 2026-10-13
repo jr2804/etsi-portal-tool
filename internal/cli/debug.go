@@ -21,10 +21,12 @@ import (
 )
 
 var (
-	debugFetchHead  int
-	debugFetchGrep  string
-	debugFetchLines int
-	debugFetchSave  string
+	debugFetchHead    int
+	debugFetchGrep    string
+	debugFetchLines   int
+	debugFetchSave    string
+	debugFetchData    string
+	debugFetchContent string
 )
 
 var debugCmd = &cobra.Command{
@@ -47,9 +49,11 @@ Only portal.etsi.org and docbox.etsi.org URLs are accepted: the session cookies 
 never be sent to another host.
 
 With --grep the matching lines are printed with context, which is the useful mode
-when a page is large and only one table matters:
+when a page is large and only one table matters. With --data the request is a POST
+instead of a GET, which is what the portal's search forms expect:
 
-  etsi-portal-tool -p <profile> debug fetch "https://portal.etsi.org/webapp/MeetingManagement/MeetingParticipants.asp?MeetingId=84544" --grep participant --context 3
+  etsi-portal-tool -p <profile> debug fetch "<url>" --grep "<pattern>" --context 3
+  etsi-portal-tool -p <profile> debug fetch "<url>" --data "LastName=pabst"
 `,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -80,7 +84,11 @@ when a page is large and only one table matters:
 		}
 		client.Jar = jar
 
-		resp, err := client.Get(target)
+		req, err := buildDebugRequest(target, debugFetchData, debugFetchContent)
+		if err != nil {
+			return err
+		}
+		resp, err := client.Do(req)
 		if err != nil {
 			return fmt.Errorf("fetching %s: %w", target, err)
 		}
@@ -109,6 +117,24 @@ when a page is large and only one table matters:
 
 // debugFetchHosts are the only hosts the session cookies may be sent to.
 var debugFetchHosts = []string{"portal.etsi.org", "docbox.etsi.org"}
+
+// buildDebugRequest builds the GET (no --data) or POST (--data) request for a
+// target the guard already accepted. Many portal pages are search forms that only
+// answer a POST, so the RE aid needs both verbs.
+func buildDebugRequest(target, data, contentType string) (*http.Request, error) {
+	if data == "" {
+		return http.NewRequest(http.MethodGet, target, nil)
+	}
+	if contentType == "" {
+		contentType = "application/x-www-form-urlencoded"
+	}
+	req, err := http.NewRequest(http.MethodPost, target, strings.NewReader(data))
+	if err != nil {
+		return nil, fmt.Errorf("building POST: %w", err)
+	}
+	req.Header.Set("Content-Type", contentType)
+	return req, nil
+}
 
 // checkDebugFetchHost rejects a target that would leak the session cookies.
 func checkDebugFetchHost(raw string) error {
@@ -174,6 +200,8 @@ func init() {
 	debugFetchCmd.Flags().StringVar(&debugFetchGrep, "grep", "", "Print only lines matching this regular expression")
 	debugFetchCmd.Flags().IntVar(&debugFetchLines, "context", 3, "Lines of context around each --grep match")
 	debugFetchCmd.Flags().StringVar(&debugFetchSave, "save", "", "Write the body to this file instead of printing it (for bundles and other large responses)")
+	debugFetchCmd.Flags().StringVar(&debugFetchData, "data", "", "Send a POST body instead of a GET, e.g. --data 'LastName=pabst&FirstName=' (search forms only answer a POST)")
+	debugFetchCmd.Flags().StringVar(&debugFetchContent, "content-type", "", "Content-Type for --data (default application/x-www-form-urlencoded)")
 
 	debugCmd.AddCommand(debugFetchCmd)
 	RootCmd.AddCommand(debugCmd)

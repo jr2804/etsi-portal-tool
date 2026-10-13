@@ -310,18 +310,23 @@ Only portal.etsi.org and docbox.etsi.org URLs are accepted: the session cookies 
 never be sent to another host.
 
 With --grep the matching lines are printed with context, which is the useful mode
-when a page is large and only one table matters:
+when a page is large and only one table matters. With --data the request is a POST
+instead of a GET, which is what the portal's search forms expect:
 
-  etsi-portal-tool -p <profile> debug fetch "<https://portal.etsi.org/webapp/MeetingManagement/MeetingParticipants.asp?MeetingId=84544>" --grep participant --context 3
+  etsi-portal-tool -p <profile> debug fetch "<url>" --grep "<pattern>" --context 3
+  etsi-portal-tool -p <profile> debug fetch "<url>" --data "LastName=pabst"
 
 Usage: `etsi-portal-tool debug fetch <url> [flags]`
 
 | Flag | Type | Default | Description |
 | ---- | ---- | ------- | ----------- |
+| `--content-type` | `string` | `application/x-www-form-urlencoded` | Content-Type for --data |
 | `--context` | `int` | `3` | Lines of context around each --grep match |
+| `--data` | `string` | — | Send a POST body instead of a GET, e.g. --data 'LastName=pabst&FirstName=' (search forms only answer a POST) |
 | `--grep` | `string` | — | Print only lines matching this regular expression |
 | `--head` | `int` | — | Print only the first N lines (default: all) |
 | `-h, --help` | `bool` | — | help for fetch |
+| `--save` | `string` | — | Write the body to this file instead of printing it (for bundles and other large responses) |
 
 ## `diagnose`
 
