@@ -89,9 +89,54 @@ Implemented in `internal/portal/meetings.go` (`MeetingService.ListMeetings`).
 | Endpoint / surface | Implementation |
 |--------------------|----------------|
 | Auth + cookie jar | `internal/auth/`, `internal/tlsclient/` |
-| Meetings (`GetMeetings`, `IsLoggedIn`) | `internal/portal/meetings.go` |
-| Committees (`KnownCommittees`, TBIDs) | `internal/portal/committee.go` |
+| Meetings (`GetMeetings`, `IsLoggedIn`) | `portal.MeetingService` |
+| Committees (`KnownCommittees`, TBIDs) | `portal.committee.go` |
 | TDoc listing + download | `internal/portal/documents.go`, `download.go` |
+| TDoc create / edit / upload (form field mapping + resolvers) | `internal/portal/tdoc.go`, `tdoc_resolve.go` |
+
+### TDoc Form Fields (verified live 2026-10-13, STQ#83)
+
+`/ngppapp/ContributionCreation.aspx` is dropdown-driven. The portal stores
+the chosen option's VALUE and renders the option's TEXT alongside it.
+Submitting a value that the form does not list is silently mis-attributed
+(the contribution ends up routed to no real person); the resolvers in
+`tdoc_resolve.go` close that hole by matching the user-supplied identifier
+against the form's options and refusing to submit on a non-match or an
+ambiguous match. The resolvers operate on the already-fetched form's
+options (no extra server roundtrip), in line with the TDoc-mutation
+"no GetPermissions" load-bearing test contract.
+
+| Field | Shape | Resolver | Accepted user input |
+|-------|-------|----------|---------------------|
+| `hidddlMainContact` | VALUE = "Name - Organisation" string (e.g. "Jan Reimes - HEAD acoustics GmbH"), TEXT = same | `resolveContact` | full label OR the name part (text before " - ", trimmed) |
+| `hidddlWIReference` | VALUE = numeric WKI id (e.g. "78261"), TEXT = "DTS/STQ-332 (TS 104 650)" | `resolveWorkItem` | numeric WKI id, full text, WI code (e.g. "DTS/STQ-332"), or parent standard (e.g. "TS 104 650") |
+| `hidRelatedWI` | (rendered alongside the WKI; not a dropdown) | derived from `hidddlWIReference` resolution | (auto; written by the resolver) |
+| `hidtxtAdditionalContactInfo` | free text | (none) | (passed through verbatim) |
+
+Match order: full canonical form (no leading-prefix substring on any
+sub-form). Both sides are normalised via `normaliseIDLabel` (lowercase,
+then strip every rune in `{ whitespace, '-', '/' }`) before comparison;
+the name part / WI code / parent standard are extracted *before* the
+normaliser so the " - " / " (" separators are preserved. Empty WKI
+options = fail (the user is explicitly binding a WKI, no fallback);
+empty contact options = deliberate permissive fallback (the form may
+carry no contacts until the committee scope is set; refusing the
+submit would block a legitimate create).
+
+Examples (STQ#83, in-scope reservations):
+
+  WKI binding: input "78261" -> hidddlWIReference=78261,
+                            hidRelatedWI="DTS/STQ-332 (TS 104 650)"
+  WKI binding: input "DTS/STQ-332 (TS 104 650)" -> same
+  WKI binding: input "DTS/STQ-332" (WI code alone) -> same
+  WKI binding: input "TS 104 650" (parent standard alone) -> same
+  WKI binding: input "TS 104" (prefix, not a canonical form) -> fail
+  Contact:     input "Jan Reimes - HEAD acoustics GmbH" -> hidddlMainContact
+                                  ="Jan Reimes - HEAD acoustics GmbH"
+  Contact:     input "Jan Reimes" (bare name) -> same (resolved via name part)
+  Contact:     input "Jan" (bare first name, prefix) -> fail
+  Contact:     two contacts named "Jan Reimes" at different orgs ->
+                                  fail, list both option values
 
 ### Contribution Listing — Plain HTTP
 

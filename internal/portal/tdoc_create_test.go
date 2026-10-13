@@ -37,6 +37,53 @@ func makeCaptureCreateHandler(t *testing.T, resultForm string, fields *url.Value
 	}
 }
 
+// formHTMLWithSelects builds a stub ASPX form with both hidden inputs and
+// <select> elements (with <option>s). Used by the resolver wire tests so
+// the contact / work-item resolvers see a real form shape. The select
+// keys are the form field names (e.g. "hidddlMainContact",
+// "hidddlWIReference"); each option's Value/Text are emitted verbatim.
+func formHTMLWithSelects(hidden map[string]string, selects map[string][]FormOption) string {
+	var b strings.Builder
+	b.WriteString(`<html><body><form action="ContributionCreation.aspx" method="post">`)
+	for k, v := range hidden {
+		fmt.Fprintf(&b, `<input type="hidden" name="%s" value="%s"/>`, k, v)
+	}
+	for name, opts := range selects {
+		fmt.Fprintf(&b, `<select name="%s">`, name)
+		for _, opt := range opts {
+			fmt.Fprintf(&b, `<option value="%s">%s</option>`, opt.Value, opt.Text)
+		}
+		b.WriteString(`</select>`)
+	}
+	b.WriteString(`</form></body></html>`)
+	return b.String()
+}
+
+// makeCaptureCreateHandlerWithStub serves stubForm on GET and the
+// captured result form on POST (for the create call). The POST body is
+// captured into fields for the caller to assert.
+func makeCaptureCreateHandlerWithStub(t *testing.T, stubForm, resultForm string, fields *url.Values) http.HandlerFunc {
+	t.Helper()
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		if r.Method == http.MethodPost {
+			body, err := io.ReadAll(r.Body)
+			if err != nil {
+				t.Errorf("read POST body: %v", err)
+				return
+			}
+			parsed, err := url.ParseQuery(string(body))
+			if err != nil {
+				t.Errorf("parse POST body: %v", err)
+			}
+			*fields = parsed
+			fmt.Fprint(w, resultForm)
+			return
+		}
+		fmt.Fprint(w, stubForm)
+	}
+}
+
 func TestCreateTDocCommunityNameComesFromRegistry(t *testing.T) {
 	// Non-STQ committee (286 = 'ERM' in the offline registry). The hardcoded
 	// switch would have produced "ETSI"; the registry produces "ERM".

@@ -45,19 +45,23 @@ type TDocCreateInput struct {
 	LongName        string           // Long file name (auto-generated if empty)
 	Source          string           // Source organisation
 	SourceType      string           // Source type
-	MainContact     string           // Main contact person name
+	MainContact     string           // Main contact (full label, bare name, or both; resolved against the form's options)
 	ContributionFor string           // "rbForDecision", "rbForDiscussion", "rbForInformation"
 	Abstract        string           // Abstract/description
+	WorkItem        string           // Work item code or id (matches hidddlWIReference)
+	AdditionalContact string         // Free text for hidtxtAdditionalContactInfo
 }
 
 // TDocEditInput holds the fields that can be edited on an existing TDoc.
 type TDocEditInput struct {
-	ContributionID int    // Existing contribution ID
-	Title          string // New title
-	Abstract       string // New abstract
-	LongName       string // New long name
-	Source         string // New source
-	Status         string // New status value
+	ContributionID   int    // Existing contribution ID
+	Title            string // New title
+	Abstract         string // New abstract
+	LongName         string // New long name
+	Source           string // New source
+	Status           string // New status value
+	WorkItem         string // New work item code or id (matches hidddlWIReference)
+	AdditionalContact string // Free text for hidtxtAdditionalContactInfo
 }
 
 // fetchCreationForm loads the ContributionCreation form of an existing
@@ -117,6 +121,28 @@ func (s *TDocService) CreateTDoc(input TDocCreateInput) (int, string, error) {
 	community := s.resolveCommunityName(input.TBID)
 	meeting := s.resolveMeetingName(input.TBID, input.MeetingID)
 
+	// Resolve the contact and work-item inputs against the form's options
+	// (resolveContact, resolveWorkItem) so the form receives an exact
+	// option value rather than a user-typed string that the portal would
+	// silently mis-attribute. Empty inputs skip resolution so the form's
+	// own defaults stay in place (existing tests with empty MainContact
+	// must not regress).
+	wiID, wiText := "", ""
+	if input.WorkItem != "" {
+		var err error
+		wiID, wiText, err = resolveWorkItem(createForm, input.WorkItem)
+		if err != nil {
+			return 0, "", err
+		}
+	}
+	if input.MainContact != "" {
+		resolved, err := resolveContact(createForm, input.MainContact)
+		if err != nil {
+			return 0, "", err
+		}
+		input.MainContact = resolved
+	}
+
 	// Build the form fields for creation.
 	// Start with the form's existing values, then override with our values.
 	fields := make(map[string]string)
@@ -169,7 +195,7 @@ func (s *TDocService) CreateTDoc(input TDocCreateInput) (int, string, error) {
 		"hidChangeRelatedContrib":       "",
 		"hidReleatedContribution":       "",
 		"hidReleatedContribution1":      "",
-		"hidRelatedWI":                  "",
+		"hidRelatedWI":                  wiText,
 		"hidRWI":                        "",
 		"hidRWIDetails":                 "",
 		"hidWPMWKI":                     "",
@@ -220,7 +246,7 @@ func (s *TDocService) CreateTDoc(input TDocCreateInput) (int, string, error) {
 		"hidddlMainContact":             input.MainContact,
 		"hidddlCommitte":                fmt.Sprintf("%d", input.TBID),
 		"hidddlWICommitte":              "0",
-		"hidddlWIReference":             "0",
+		"hidddlWIReference":             wiID,
 		"hidddlVersion":                 "0",
 		"hidddlRevisionOf":              "",
 		"hidddlStandardType":            "0",
@@ -242,7 +268,7 @@ func (s *TDocService) CreateTDoc(input TDocCreateInput) (int, string, error) {
 		"hidtxtWIPCommitee":             "",
 		"hidtxtRevisionof":              "",
 		"hidtxtProcedure":               "",
-		"hidtxtAdditionalContactInfo":   "",
+		"hidtxtAdditionalContactInfo":   input.AdditionalContact,
 		"hidtxtPersonalNote":            "0",
 		"hidtxtRemarks":                 "0",
 		"hidtxtCommentsAspects":         "0",
@@ -329,6 +355,19 @@ func (s *TDocService) EditTDocProperties(input TDocEditInput) error {
 	}
 	if input.Status != "" {
 		overrides["hidStatusValue"] = input.Status
+	}
+	if input.WorkItem != "" {
+		// Resolve against the form's hidddlWIReference options (same contract
+		// as create: numeric id or text/leading-prefix on the option text).
+		wiID, wiText, err := resolveWorkItem(editForm, input.WorkItem)
+		if err != nil {
+			return err
+		}
+		overrides["hidddlWIReference"] = wiID
+		overrides["hidRelatedWI"] = wiText
+	}
+	if input.AdditionalContact != "" {
+		overrides["hidtxtAdditionalContactInfo"] = input.AdditionalContact
 	}
 
 	for k, v := range overrides {

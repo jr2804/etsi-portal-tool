@@ -56,6 +56,23 @@ Examples:
     --source "<your-org>" \
     --for rbForDiscussion
 
+Bind a work item and a free-text additional contact (both optional):
+
+  etsi-portal-tool tdoc create \
+    --meeting 82821 --tbid 275 --type 7 \
+    --title "My New Draft" \
+    --source "<your-org>" --for rbForDiscussion \
+    --wki 78261                          # WKI id (the option VALUE)
+  etsi-portal-tool tdoc create ... --wki "DTS/STQ-332 (TS 104 650)"  # full code
+  etsi-portal-tool tdoc create ... --wi  "TS 104 650"               # parent standard
+  etsi-portal-tool tdoc create ... --additional-contact "Alexander Hallmann, Jan Reimes"
+
+--wki and --wi are aliases; the resolver accepts the numeric WKI id, the
+full option text, the WI code (e.g. "DTS/STQ-332"), or the parent
+standard (e.g. "TS 104 650"). A non-match or an ambiguous match fails
+loudly rather than silently mis-binding. Use the same flags on
+"tdoc edit" to change the binding on an existing contribution.
+
 The source organisation and main contact have no built-in default. Supply
 them with --source/--contact, or set them once so they apply to every call:
 
@@ -65,6 +82,12 @@ them with --source/--contact, or set them once so they apply to every call:
 
 Precedence: flag, then environment, then settings file. Creating a TDoc with
 an unset source or contact is an error rather than a silent wrong attribution.
+The main contact is resolved against the form's dropdown options -- a bare
+name like "Jan Reimes" matches the full option value
+"Jan Reimes - HEAD acoustics GmbH" via the name part, but two contacts
+with the same name at different orgs fail with both options listed. A
+contact that does not appear in the form's options fails with the available
+options listed, so mis-attribution is impossible.
 `,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		meetingID, _ := cmd.Flags().GetInt("meeting")
@@ -77,6 +100,11 @@ an unset source or contact is an error rather than a silent wrong attribution.
 		mainContact, _ := cmd.Flags().GetString("contact")
 		contributionFor, _ := cmd.Flags().GetString("for")
 		abstract, _ := cmd.Flags().GetString("abstract")
+		workItem, _ := cmd.Flags().GetString("wki")
+		if workItem == "" {
+			workItem, _ = cmd.Flags().GetString("wi")
+		}
+		additionalContact, _ := cmd.Flags().GetString("additional-contact")
 
 		if meetingID == 0 {
 			return fmt.Errorf("--meeting is required")
@@ -119,6 +147,8 @@ an unset source or contact is an error rather than a silent wrong attribution.
 			MainContact:     mainContact,
 			ContributionFor: contributionFor,
 			Abstract:        abstract,
+			WorkItem:        workItem,
+			AdditionalContact: additionalContact,
 		}
 
 		contribID, uid, err := pc.TDocs().CreateTDoc(input)
@@ -139,8 +169,9 @@ var tdocEditCmd = &cobra.Command{
 	Short: "Edit TDoc properties",
 	Long: `Edit the metadata of an existing TDoc/contribution.
 
-You can change the title, abstract, long name, source, and/or status.
-Only provided flags are changed; omitted fields stay as-is.
+You can change the title, abstract, long name, source, status, work item,
+and/or additional contact. Only provided flags are changed; omitted fields
+stay as-is.
 
 Examples:
 
@@ -148,6 +179,9 @@ Examples:
   etsi-portal-tool tdoc edit 339463 --abstract "Updated abstract"
   etsi-portal-tool tdoc edit 339463 --status "Noted"
   etsi-portal-tool tdoc edit 339463 --title "New" --abstract "Updated"
+  etsi-portal-tool tdoc edit 339463 --wki 78261
+  etsi-portal-tool tdoc edit 339463 --wki "DTS/STQ-332 (TS 104 650)"
+  etsi-portal-tool tdoc edit 339463 --additional-contact "Jan Reimes"
 `,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -161,9 +195,15 @@ Examples:
 		longName, _ := cmd.Flags().GetString("long-name")
 		source, _ := cmd.Flags().GetString("source")
 		status, _ := cmd.Flags().GetString("status")
+		workItem, _ := cmd.Flags().GetString("wki")
+		if workItem == "" {
+			workItem, _ = cmd.Flags().GetString("wi")
+		}
+		additionalContact, _ := cmd.Flags().GetString("additional-contact")
 
-		if title == "" && abstract == "" && longName == "" && source == "" && status == "" {
-			return fmt.Errorf("at least one field to edit is required (--title, --abstract, --long-name, --source, --status)")
+		if title == "" && abstract == "" && longName == "" && source == "" && status == "" &&
+			workItem == "" && additionalContact == "" {
+			return fmt.Errorf("at least one field to edit is required (--title, --abstract, --long-name, --source, --status, --wki, --additional-contact)")
 		}
 
 		pc, err := newPortalClient()
@@ -177,12 +217,14 @@ Examples:
 		}
 
 		input := portal.TDocEditInput{
-			ContributionID: contribID,
-			Title:          title,
-			Abstract:       abstract,
-			LongName:       longName,
-			Source:         source,
-			Status:         status,
+			ContributionID:   contribID,
+			Title:            title,
+			Abstract:         abstract,
+			LongName:         longName,
+			Source:           source,
+			Status:           status,
+			WorkItem:         workItem,
+			AdditionalContact: additionalContact,
 		}
 
 		if err := pc.TDocs().EditTDocProperties(input); err != nil {
@@ -205,6 +247,12 @@ Examples:
 		}
 		if status != "" {
 			changed = append(changed, "status")
+		}
+		if workItem != "" {
+			changed = append(changed, "wki")
+		}
+		if additionalContact != "" {
+			changed = append(changed, "additional-contact")
 		}
 		pterm.Info.Printfln("Changed: %s", strings.Join(changed, ", "))
 		return nil
@@ -352,6 +400,9 @@ func init() {
 	tdocCreateCmd.Flags().String("contact", "", "Main contact (default: $ETSI_CONTACT or config.json)")
 	tdocCreateCmd.Flags().String("for", "rbForDiscussion", "Contribution for (rbForDecision|rbForDiscussion|rbForInformation)")
 	tdocCreateCmd.Flags().String("abstract", "", "Abstract/description")
+	tdocCreateCmd.Flags().String("wki", "", "Work item code or id (resolves against hidddlWIReference; alias --wi also accepted)")
+	tdocCreateCmd.Flags().String("wi", "", "Alias of --wki (use either name)")
+	tdocCreateCmd.Flags().String("additional-contact", "", "Free text for hidtxtAdditionalContactInfo (e.g. \"Alexander Hallmann, Jan Reimes\")")
 	tdocCmd.AddCommand(tdocCreateCmd)
 
 	// tdoc edit flags
@@ -360,6 +411,9 @@ func init() {
 	tdocEditCmd.Flags().String("long-name", "", "New long name")
 	tdocEditCmd.Flags().String("source", "", "New source")
 	tdocEditCmd.Flags().String("status", "", "New status value")
+	tdocEditCmd.Flags().String("wki", "", "New work item code or id (alias --wi also accepted)")
+	tdocEditCmd.Flags().String("wi", "", "Alias of --wki")
+	tdocEditCmd.Flags().String("additional-contact", "", "New free text for hidtxtAdditionalContactInfo")
 	tdocCmd.AddCommand(tdocEditCmd)
 
 	// tdoc upload
