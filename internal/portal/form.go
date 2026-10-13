@@ -30,6 +30,18 @@ type ASPXForm struct {
 	EventArgument string
 	// RawFields contains all non-state hidden field values.
 	RawFields map[string]string
+
+	// Selects contains the options of every <select> in the form, keyed by the
+	// select's name. The portal stores dropdown-backed values (main contact, work
+	// item) as the chosen option's value and displays its text, so writing those
+	// fields needs both.
+	Selects map[string][]FormOption
+}
+
+// FormOption is one <option> of a form <select>.
+type FormOption struct {
+	Value string
+	Text  string
 }
 
 // FormService provides access to ASP.NET WebForms operations on the ETSI portal.
@@ -61,6 +73,7 @@ func parseForm(html []byte, pageURL string) (*ASPXForm, error) {
 
 	f := &ASPXForm{
 		RawFields: make(map[string]string),
+		Selects:   make(map[string][]FormOption),
 	}
 
 	// Find the first <form> element.
@@ -98,6 +111,21 @@ func parseForm(html []byte, pageURL string) (*ASPXForm, error) {
 				f.RawFields[name] = value
 			}
 		}
+	})
+
+	// Collect dropdown options: the contribution form's selects (main contact,
+	// work item) are written as value+text pairs, and callers must resolve a
+	// user-supplied name against the options the portal actually offers.
+	form.Find("select").Each(func(_ int, sel *goquery.Selection) {
+		name, _ := sel.Attr("name")
+		if name == "" {
+			return
+		}
+		sel.Find("option").Each(func(_ int, opt *goquery.Selection) {
+			value, _ := opt.Attr("value")
+			text := strings.Join(strings.Fields(opt.Text()), " ")
+			f.Selects[name] = append(f.Selects[name], FormOption{Value: value, Text: text})
+		})
 	})
 
 	return f, nil
