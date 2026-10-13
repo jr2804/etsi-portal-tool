@@ -140,6 +140,47 @@ func TestParseWorkItemReport(t *testing.T) {
 	}
 }
 
+// An unassigned work item (no ETSI number yet) labels its document-type column
+// "Type" instead of "ETSI Doc. Number". That label must be recognised, otherwise the
+// same-row rule reads it as the reference's value — which is exactly what happened
+// for COVIS 2-1/2-2 (WKI 75437/75438, reported from the STQ#83 build).
+func TestParseWorkItemReportUnassignedNumber(t *testing.T) {
+	const html = `<html><body><b>Details of 'DTS/STQ-328' Work Item</b><table>
+		<tr>
+			<td class="RowHead">&nbsp;</td>
+			<td class="RowHead"><b>Work Item Reference</b></td>
+			<td class="RowHead"><b>Type</b></td>
+			<td class="RowHead"><b>STF</b></td>
+			<td class="RowHead"><b>Technical Body in Charge</b></td>
+		</tr>
+		<tr>
+			<td class="Head1">&nbsp;</td>
+			<td class="Table">DTS/STQ-328</td>
+			<td class="Table">TS</td>
+			<td class="Table">&nbsp;</td>
+			<td class="Table">STQ</td>
+		</tr>
+		<tr><td class="Head1">Title</td><td class="Table" colspan="4">COVIS 2-1</td></tr>
+	</table></body></html>`
+
+	d, err := parseWorkItemReport([]byte(html))
+	if err != nil {
+		t.Fatalf("parseWorkItemReport: %v", err)
+	}
+	if d.Reference != "DTS/STQ-328" {
+		t.Errorf("Reference = %q, want the code, not the neighbouring label", d.Reference)
+	}
+	if d.Number != "" {
+		t.Errorf("Number = %q, want empty while the portal assigns none", d.Number)
+	}
+	if d.TechnicalBody != "STQ" {
+		t.Errorf("TechnicalBody = %q, want STQ", d.TechnicalBody)
+	}
+	if d.Title != "COVIS 2-1" {
+		t.Errorf("Title = %q", d.Title)
+	}
+}
+
 // A page without the label table must not produce a half-filled record.
 func TestParseWorkItemReportWithoutTable(t *testing.T) {
 	d, err := parseWorkItemReport([]byte("<html><body><b>Details of 'DTS/X-1' Work Item</b></body></html>"))

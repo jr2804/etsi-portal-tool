@@ -44,32 +44,37 @@ type WorkItemDetails struct {
 // decorates some labels ("Current Status (Click to View Full Schedule)"), which is
 // why labels are matched by prefix.
 var workItemReportLabels = map[string]string{
-	"work item reference":             "reference",
-	"etsi doc. number":                "number",
-	"technical body in charge":        "technical_body",
-	"current status":                  "status",
-	"creation date":                   "creation_date",
-	"rapporteur":                      "rapporteur",
-	"technical officer":               "technical_officer",
-	"harmonised standard":             "harmonised_standard",
-	"title":                           "title",
-	"scope and field of application":  "scope",
-	"supporting organizations":        "supporting_organizations",
-	"keywords":                        "keywords",
+	"work item reference":            "reference",
+	"etsi doc. number":               "number",
+	"technical body in charge":       "technical_body",
+	"current status":                 "status",
+	"creation date":                  "creation_date",
+	"rapporteur":                     "rapporteur",
+	"technical officer":              "technical_officer",
+	"harmonised standard":            "harmonised_standard",
+	"title":                          "title",
+	"scope and field of application": "scope",
+	"supporting organizations":       "supporting_organizations",
+	"keywords":                       "keywords",
 	// Recognised for structure detection only (the struct models no field):
-	"stf":                     "",
-	"standard":                "",
-	"not ready for download":  "",
-	"latest version":          "",
-	"cover date":              "",
-	"standstill":              "",
-	"projects":                "",
-	"clusters":                "",
-	"frequencies":             "",
-	"mandates":                "",
-	"directives":              "",
-	"official journal":        "",
-	"remarks":                 "",
+	// "type" is what the portal labels the document-type column when a work item
+	// has no ETSI number yet ("DTS/STQ-328" / "TS"), and without it in the map the
+	// same-row rule read the *next label* as the previous label's value — which is
+	// how "Type" ended up as a work item's reference.
+	"type":                   "",
+	"stf":                    "",
+	"standard":               "",
+	"not ready for download": "",
+	"latest version":         "",
+	"cover date":             "",
+	"standstill":             "",
+	"projects":               "",
+	"clusters":               "",
+	"frequencies":            "",
+	"mandates":               "",
+	"directives":             "",
+	"official journal":       "",
+	"remarks":                "",
 }
 
 // labelField returns the field a cell's text names, if any. Some labels carry extra

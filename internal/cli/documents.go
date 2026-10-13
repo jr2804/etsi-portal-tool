@@ -124,6 +124,12 @@ var documentsGetCmd = &cobra.Command{
 Looks up the TDoc by its display UID (e.g. STQ(26)082029) or numeric ID.
 No --meeting-id or --tc flags needed — the UID alone is sufficient.
 
+The two forms read different pages and therefore show different fields:
+
+  numeric ID   the contribution form (behind the portal login) — includes Source
+  display UID  the contribution list (public, no login) — no Source; use
+               'documents list -m <meeting> -t <tc>' for a whole meeting's sources
+
 Examples:
 
   etsi-portal-tool documents get STQ(26)082029
@@ -173,10 +179,11 @@ Examples:
 		}
 		defer pc.Close()
 
-		if err := ensureSession(pc); err != nil {
-			return err
-		}
-
+		// No ensureSession here: the contribution portlet search this resolves through
+		// answers without a session (verified anonymously), so requiring a login only
+		// stopped it from working. The numeric-ID branch above needs no session either —
+		// the contribution form it reads is behind the portal login, so it fails on its
+		// own when the session is stale.
 		spinner := pterm.DefaultSpinner.WithRemoveWhenDone(false)
 		spinner, _ = spinner.Start(fmt.Sprintf("Resolving %s...", uid))
 

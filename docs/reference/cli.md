@@ -368,6 +368,12 @@ Show full metadata for a technical document.
 Looks up the TDoc by its display UID (e.g. STQ(26)082029) or numeric ID.
 No --meeting-id or --tc flags needed — the UID alone is sufficient.
 
+The two forms read different pages and therefore show different fields:
+
+  numeric ID the contribution form (behind the portal login) — includes Source
+  display UID the contribution list (public, no login) — no Source; use
+               'documents list -m <meeting> -t <tc>' for a whole meeting's sources
+
 Usage: `etsi-portal-tool documents get [uid] [flags]`
 
 Examples:
@@ -1221,7 +1227,14 @@ ETSI_PORTAL_TOOL_VAULT_PASSPHRASE=... etsi-portal-tool -p <profile> vault set <u
 List active work items (WIs) for a committee from the ETSI Work Programme.
 
 Scrapes the server-rendered HTML table at Portal_WI/form1.asp.
-Shows WI code, title, version, current status, next status, and rapporteur.
+Shows WI code, ETSI number, title, version, current status, next status, rapporteur,
+WKI-ID and sub-committee. An ETSI number the portal has not assigned yet is shown as
+"number not yet assigned".
+
+The rapporteur is listed exactly as this page publishes it — surname first
+("Schevciw Andre"). The report page renders the same person given first, so use
+'workitems show <WKI-ID>' when the name order matters. The table truncates long
+cells to your terminal width; '--json' returns the full records.
 
 Usage: `etsi-portal-tool workitems [command]`
 
