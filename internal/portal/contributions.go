@@ -159,24 +159,74 @@ func (s *DocumentService) ListTDocsForMeeting(meetingID int) ([]ScrapedTDoc, err
 	return parseContributionSearchHTML(html)
 }
 
+// contributionColumnFields maps a grid caption to the field it fills. Mapping by
+// caption is not gold-plating: the meeting-scoped grid renders DIFFERENT column
+// sets depending on whether the request carries a session. Anonymous it is
+// Uid/Title/Status/Source/Type, authenticated it is
+// Uid/Title/Source/Status/Type/For/Meeting — so a positional parser silently
+// mis-assigned fields (titles read "Available", the Type column held the meeting
+// name, the manifest inherited the wrong titles).
+var contributionColumnFields = map[string]func(*ScrapedTDoc, string){
+	"uid":     func(d *ScrapedTDoc, v string) { d.UID = v },
+	"title":   func(d *ScrapedTDoc, v string) { d.Title = cleanTitle(v) },
+	"status":  func(d *ScrapedTDoc, v string) { d.Status = v },
+	"source":  func(d *ScrapedTDoc, v string) { d.Source = v },
+	"type":    func(d *ScrapedTDoc, v string) { d.Type = v },
+	"for":     func(d *ScrapedTDoc, v string) { d.For = v },
+	"meeting": func(d *ScrapedTDoc, v string) { d.Meeting = v },
+}
+
+// gridColumnFields reads the RadGrid's header captions and returns the field
+// setters in column order, keeping only captions this parser knows. It returns
+// nil when the page carries no usable header.
+func gridColumnFields(doc *goquery.Document) []func(*ScrapedTDoc, string) {
+	var fields []func(*ScrapedTDoc, string)
+	doc.Find("th").Each(func(_ int, th *goquery.Selection) {
+		caption := strings.ToLower(strings.TrimSpace(th.Text()))
+		if set, ok := contributionColumnFields[caption]; ok {
+			fields = append(fields, set)
+		}
+	})
+	return fields
+}
+
+// dataCells returns a row's content cells, i.e. without the leading resize cell
+// and the checkbox/id cell, so the remainder lines up one-to-one with the
+// header's field list.
+func dataCells(row *goquery.Selection) []string {
+	var out []string
+	row.Find("td").Each(func(_ int, cell *goquery.Selection) {
+		if cell.HasClass("rgResizeCol") || cell.Find("span.gridChkBox").Length() > 0 {
+			return
+		}
+		out = append(out, strings.TrimSpace(cell.Text()))
+	})
+	return out
+}
+
 // parseContributionSearchHTML extracts contributions from the RadGrid used by
 // ContributionSearchForm.aspx. Unlike the portlet page there are no colUID /
-// colTYPE classes; the row shape is:
+// colTYPE classes, so the columns are mapped by their HEADER CAPTIONS (see
+// contributionColumnFields) after dropping the leading resize/checkbox cells:
 //
 //	<tr class="rgRow|rgAltRow">
 //	  <td class="rgResizeCol">   (optional leading cell)
 //	  <td> span.gridChkBox[pk][contribStatus] + hidden input      <- numeric id, status
-//	  <td><a>STQ(26)083009</a></td>                               <- display UID
-//	  <td>description/title</td><td>status</td><td>source</td><td>type</td>
+//	  <td><a>STQ(26)083009</a></td><td>title</td><td>source</td><td>status</td>…
 //	</tr>
 //
-// Numeric id and status come from attributes (semantic); the text columns are
-// indexed from the END, which is stable even when leading cells vary.
+// The numeric id and, when present, the status also come from the checkbox
+// attributes; the UID from the first UID-shaped anchor. Both are semantic and
+// survive layout changes. If the header is missing or its captions are unknown,
+// the parser falls back to the authenticated column order measured on
+// 2026-10-13 (…, Title, Source, Status, Type, For, Meeting from the end).
 func parseContributionSearchHTML(html []byte) ([]ScrapedTDoc, error) {
 	doc, err := goquery.NewDocumentFromReader(strings.NewReader(string(html)))
 	if err != nil {
 		return nil, fmt.Errorf("parsing HTML: %w", err)
 	}
+
+	fields := gridColumnFields(doc)
 
 	var docs []ScrapedTDoc
 
@@ -200,26 +250,52 @@ func parseContributionSearchHTML(html []byte) ([]ScrapedTDoc, error) {
 			})
 		}
 
+		anchorUID := ""
 		row.Find("a").EachWithBreak(func(_ int, a *goquery.Selection) bool {
 			t := strings.TrimSpace(a.Text())
 			if uidDisplayRe.MatchString(t) {
-				td.UID = t
+				anchorUID = t
 				return false
 			}
 			return true
 		})
-		if td.UID == "" {
-			return
+
+		cells := dataCells(row)
+		switch {
+		case len(fields) > 0 && len(cells) == len(fields):
+			for i, set := range fields {
+				set(&td, cells[i])
+			}
+		case len(cells) >= 5:
+			// No usable header: the two layouts measured on 2026-10-13, told apart
+			// by their width. Seven data cells are the authenticated set (… Title,
+			// Source, Status, Type, For, Meeting), five are the anonymous one
+			// (Uid, Title, Status, Source, Type). Anything else is left alone rather
+			// than guessed at — a shifted field is worse than an empty one.
+			if len(cells) >= 6 {
+				td.Meeting = cells[len(cells)-1]
+				td.For = cells[len(cells)-2]
+				td.Type = cells[len(cells)-3]
+				if td.Status == "" {
+					td.Status = cells[len(cells)-4]
+				}
+				td.Source = cells[len(cells)-5]
+				td.Title = cleanTitle(cells[len(cells)-6])
+			} else {
+				td.Title = cleanTitle(cells[1])
+				if td.Status == "" {
+					td.Status = cells[2]
+				}
+				td.Source = cells[3]
+				td.Type = cells[4]
+			}
 		}
 
-		cells := row.Find("td")
-		if n := cells.Length(); n >= 5 {
-			td.Type = strings.TrimSpace(cells.Eq(n - 1).Text())
-			td.Source = strings.TrimSpace(cells.Eq(n - 2).Text())
-			if td.Status == "" {
-				td.Status = strings.TrimSpace(cells.Eq(n - 3).Text())
-			}
-			td.Title = cleanTitle(cells.Eq(n - 4).Text())
+		if anchorUID != "" {
+			td.UID = anchorUID
+		}
+		if td.UID == "" {
+			return
 		}
 
 		docs = append(docs, td)

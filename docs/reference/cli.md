@@ -1248,4 +1248,5 @@ Usage: `etsi-portal-tool workitems list [flags]`
 | Flag | Type | Default | Description |
 | ---- | ---- | ------- | ----------- |
 | `-h, --help` | `bool` | — | help for list |
+| `--json` | `bool` | — | Print the work items as JSON (full titles, WKI ids, ETSI numbers) |
 | `-t, --tc` | `string` | — | Committee: TBID or short code (required) |

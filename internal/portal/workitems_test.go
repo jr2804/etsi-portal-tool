@@ -27,10 +27,21 @@ func TestParseWorkItemsHTMLGolden(t *testing.T) {
 		t.Fatalf("expected 3 items, got %d", len(items))
 	}
 
-	// Row 1: plain ODD row under the STQ banner.
+	// Row 1: plain ODD row under the STQ banner. Code and the ETSI document
+	// number are separate fields now (the caption used to be kept raw), and the
+	// link's WKI id is carried so the report page can be opened without guessing.
 	w0 := items[0]
-	if w0.Code != "DEG/STQ-00318 (EG 204 110)" {
-		t.Errorf("Code = %q, want %q", w0.Code, "DEG/STQ-00318 (EG 204 110)")
+	if w0.Code != "DEG/STQ-00318" {
+		t.Errorf("Code = %q, want the code without the number caption", w0.Code)
+	}
+	if w0.Number != "EG 204 110" || !w0.NumberSlot {
+		t.Errorf("Number = %q, slot = %v, want %q/true", w0.Number, w0.NumberSlot, "EG 204 110")
+	}
+	if w0.WKIID != "73685" {
+		t.Errorf("WKIID = %q, want %q", w0.WKIID, "73685")
+	}
+	if !strings.Contains(w0.ReportURL, "Report_WorkItem.asp?WKI_ID=73685") {
+		t.Errorf("ReportURL = %q, want the portal report page", w0.ReportURL)
 	}
 	if w0.Title != "Unified test methods and requirements for parts of DECT" {
 		t.Errorf("Title = %q, want %q", w0.Title, "Unified test methods and requirements for parts of DECT")
@@ -52,9 +63,14 @@ func TestParseWorkItemsHTMLGolden(t *testing.T) {
 	}
 
 	// Row 2: EVEN row with "Status has changed within the last N days" prefix.
+	// The fixture's caption carries no number slot at all, so nothing may claim
+	// the number is unassigned.
 	w1 := items[1]
 	if w1.Code != "DTS/STQ-00342" {
 		t.Errorf("Code = %q, want %q", w1.Code, "DTS/STQ-00342")
+	}
+	if w1.Number != "" || w1.NumberSlot {
+		t.Errorf("Number = %q slot = %v, want empty/false (no parenthesis in the caption)", w1.Number, w1.NumberSlot)
 	}
 	if w1.Status != "Under Approval" {
 		t.Errorf("Status = %q, want %q (prefix must be stripped)", w1.Status, "Under Approval")
@@ -170,8 +186,9 @@ func TestListWorkItemsSuccess(t *testing.T) {
 	if len(items) != 3 {
 		t.Fatalf("expected 3 items, got %d", len(items))
 	}
-	if items[0].Code != "DEG/STQ-00318 (EG 204 110)" {
-		t.Errorf("items[0].Code = %q, want DEG/STQ-00318 (EG 204 110)", items[0].Code)
+	if items[0].Code != "DEG/STQ-00318" || items[0].Number != "EG 204 110" || items[0].WKIID != "73685" {
+		t.Errorf("items[0] = %q / %q / %q, want the code, its ETSI number and the WKI id",
+			items[0].Code, items[0].Number, items[0].WKIID)
 	}
 }
 

@@ -7,18 +7,57 @@ import (
 	"strconv"
 	"strings"
 
+	"forge.etsi.org/reimes/etsi-portal-tool/internal/auth"
 	"github.com/PuerkitoBio/goquery"
 )
 
 // WorkItem represents an entry in the ETSI Work Programme for a committee.
+//
+// WKIID is the portal's own handle for the work item: it is the parameter of the
+// detailed report page (`/webapp/WorkProgram/Report_WorkItem.asp?WKI_ID=<id>`),
+// which is the only stable way to open that page — see also ReportURL. Code keeps
+// the portal's rendering (`DTS/STQ-328 (TS )`) while Number carries the ETSI
+// document number separately, empty until the portal assigns one.
 type WorkItem struct {
+	WKIID        string `json:"wki_id,omitempty"`
+	ReportURL    string `json:"report_url,omitempty"`
 	Code         string `json:"code"`
+	Number       string `json:"number,omitempty"`
+	// NumberSlot reports that the portal published a parenthesis pair for the
+	// document number, even when it is still empty — the difference between
+	// "not yet assigned" and "no such field", which the CLI renders accordingly.
+	NumberSlot bool   `json:"number_slot,omitempty"`
 	Title        string `json:"title"`
 	Version      string `json:"version"`
 	Status       string `json:"status"`
 	NextStatus   string `json:"next_status"`
 	Rapporteur   string `json:"rapporteur"`
 	SubCommittee string `json:"sub_committee"`
+}
+
+// wiIDRe extracts the work-item id from a report-page href.
+var wiIDRe = regexp.MustCompile(`(?i)WKI_ID=(\d+)`)
+
+// wiCodeRe splits the portal's WI cell caption into the code and the
+// parenthesised ETSI document number, e.g. "DTS/STQ-328 (TS )" or
+// "DEG/STQ-318 (EG 204 110)".
+var wiCodeRe = regexp.MustCompile(`^(.+?)\s*\(([^()]*)\)\s*$`)
+
+// splitWiCode separates the WI code from its ETSI document number and reports
+// whether the portal published a number slot at all. A slot without a digit is
+// not a number: the portal renders not-yet-assigned documents as "(TS )", which
+// must not reach the user as an empty parenthesis pair.
+func splitWiCode(s string) (code, number string, slot bool) {
+	s = strings.TrimSpace(s)
+	m := wiCodeRe.FindStringSubmatch(s)
+	if m == nil {
+		return s, "", false
+	}
+	code, number = strings.TrimSpace(m[1]), strings.TrimSpace(m[2])
+	if !strings.ContainsAny(number, "0123456789") {
+		return code, "", true
+	}
+	return code, number, true
 }
 
 // wiStatusChangedRe strips the "Status has changed within the last N days"
@@ -117,8 +156,17 @@ func parseWorkItemsHTML(html []byte) ([]WorkItem, error) {
 
 		wi := WorkItem{SubCommittee: currentSub}
 
-		// The first cell contains: <a>WI-CODE</a> <BR> Title text.
+		// The first cell contains: <a href="…/Report_WorkItem.asp?WKI_ID=N">WI-CODE</a> <BR> Title.
+		// The href is the only place the portal exposes the work-item id, and the
+		// text after the link is the FULL title (the CLI table used to truncate it).
 		wi.Code = linkText
+		if href, ok := firstLink.Attr("href"); ok {
+			if m := wiIDRe.FindStringSubmatch(href); m != nil {
+				wi.WKIID = m[1]
+				wi.ReportURL = auth.PortalBase + href
+			}
+		}
+		wi.Code, wi.Number, wi.NumberSlot = splitWiCode(linkText)
 		// Title is the text after the link in the first cell.
 		fullText := strings.TrimSpace(firstCell.Text())
 		if strings.HasPrefix(fullText, linkText) {
