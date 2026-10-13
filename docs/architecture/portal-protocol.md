@@ -117,9 +117,17 @@ Two further facts from the same investigation:
   `…$ddlMainContact`, the `…$ContributionFor` radio and the rest. `ASPXForm.Fields`
   captures them (buttons skipped, `selected`/`checked` semantics) and `PostForm`
   sends both sets.
+- The upload page's `hidFileName` is the trailing half of the published name
+  (`<UID>_<filename>`, e.g. `STQ(26)083013_Some_Title.docx`). The manual flow fills
+  it from the uploaded file; the tool computes the portal's slug (letters/digits
+  kept with case, separators become a single underscore, decorations like `™`
+  dropped) from `--filename`, or from the title when no filename is given, so a
+  document is never left showing as `STQ(26)083013_`.
 - **Titles are ASCII-only in practice**: a title posted with `%E2%84%A2` (`™`) or
   `%C2%AE` (`®`) comes back stripped to plain characters, so a document title
-  cannot carry trademarks. The POST is correct; the portal drops them.
+  cannot carry trademarks. The POST is correct; the portal drops them. The tool
+  now applies that rule itself and warns (`title adjusted for the portal …`)
+  instead of silently letting the portal alter the document.
 
 ### TDoc Form Fields (verified live 2026-10-13, STQ#83)
 

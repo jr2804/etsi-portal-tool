@@ -52,6 +52,7 @@ type TDocCreateInput struct {
 	Abstract        string           // Abstract/description
 	WorkItem        string           // Work item code or id (matches hidddlWIReference)
 	AdditionalContact string         // Free text for hidtxtAdditionalContactInfo
+	FileName          string         // Portal filename (hidFileName); slugified, defaults to the title slug
 }
 
 // TDocEditInput holds the fields that can be edited on an existing TDoc.
@@ -64,6 +65,7 @@ type TDocEditInput struct {
 	Status           string // New status value
 	WorkItem         string // New work item code or id (matches hidddlWIReference)
 	AdditionalContact string // Free text for hidtxtAdditionalContactInfo
+	FileName          string // Portal filename (hidFileName); slugified
 }
 
 // fetchCreationForm loads the ContributionCreation form of an existing
@@ -150,6 +152,19 @@ func (s *TDocService) CreateTDoc(input TDocCreateInput) (int, string, error) {
 	fields := make(map[string]string)
 	for k, v := range createForm.RawFields {
 		fields[k] = v
+	}
+
+	// The portal drops characters outside printable ASCII from titles and publishes
+	// `<UID>_<filename>` from hidFileName (the manual flow fills that field with a
+	// slug). Both are normalised here with the portal's own rules (tdoc_naming.go);
+	// callers wanting to warn the user can call SanitiseTitle first.
+	title, _ := SanitiseTitle(input.Title)
+	if title == "" {
+		return 0, "", fmt.Errorf("title is empty after removing characters the portal cannot store; use a title with letters or digits")
+	}
+	fileName := input.FileName
+	if fileName == "" {
+		fileName = title
 	}
 
 	// Override with our values
@@ -241,7 +256,8 @@ func (s *TDocService) CreateTDoc(input TDocCreateInput) (int, string, error) {
 		"hidContributionId":             "",
 		"hidUID":                        "",
 		"hidLongName":                   input.LongName,
-		"hidTitle":                      input.Title,
+		"hidTitle":                      title,
+		"hidFileName":                   SlugifyFileName(fileName),
 		"hidAbstract":                   input.Abstract,
 		"hidlblSourcevalue":             input.Source,
 		// Visible controls the server actually binds (the hidden shadows alone
@@ -249,7 +265,7 @@ func (s *TDocService) CreateTDoc(input TDocCreateInput) (int, string, error) {
 		// unchecked contribution-for, unselected type/committee, and a raw
 		// first-name main contact; the form's client- and server-side
 		// validators then reject the save or store garbage).
-		"Tabs$TabGeneral$txtTitle":                input.Title,
+		"Tabs$TabGeneral$txtTitle":                title,
 		"Tabs$TabGeneral$txtAbstract":             input.Abstract,
 		"Tabs$TabGeneral$txtLongName":             input.LongName,
 		"Tabs$TabGeneral$txtAdditionalContactInfo": input.AdditionalContact,
@@ -390,7 +406,8 @@ func (s *TDocService) EditTDocProperties(input TDocEditInput) error {
 	}
 
 	if input.Title != "" {
-		overrides["hidTitle"] = input.Title
+		overrides["hidTitle"] = sanitiseTitleOrKeep(input.Title)
+		overrides["Tabs$TabGeneral$txtTitle"] = sanitiseTitleOrKeep(input.Title)
 	}
 	if input.Abstract != "" {
 		overrides["hidAbstract"] = input.Abstract
@@ -418,6 +435,12 @@ func (s *TDocService) EditTDocProperties(input TDocEditInput) error {
 	}
 	if input.AdditionalContact != "" {
 		overrides["hidtxtAdditionalContactInfo"] = input.AdditionalContact
+	}
+	if input.FileName != "" {
+		// The published file name is `<UID>_<filename>`; the portal's own convention is
+		// the slug (see SlugifyFileName), so an empty filename here is what leaves a
+		// document showing as "STQ(26)083013_".
+		overrides["hidFileName"] = SlugifyFileName(input.FileName)
 	}
 
 	for k, v := range overrides {
@@ -530,7 +553,7 @@ func (s *TDocService) UploadFile(contributionID int, filename string, fileConten
 	extraFields := map[string]string{
 		"hidContributionId":             fmt.Sprintf("%d", contributionID),
 		"hidAction":                     "UPLOAD",
-		"hidFileName":                   filename,
+		"hidFileName":                   SlugifyFileName(filename),
 		"hidIsForced":                   "0",
 		"hidIsLate":                     "0",
 		"hidToggleValue":                "0",
