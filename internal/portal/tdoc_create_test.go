@@ -84,6 +84,38 @@ func makeCaptureCreateHandlerWithStub(t *testing.T, stubForm, resultForm string,
 	}
 }
 
+// A rejected create is NOT an HTTP error: the portal re-renders the form with a
+// message and no contribution ID. That state once surfaced as "SUCCESS: TDoc
+// created / Contribution ID: 0" while the document existed nowhere (verified on
+// the live portal during the STQ#83 build) — so no ID must mean an error, quoting
+// the page's notice so the actual complaint is visible.
+func TestCreateTDocRejectedIsAnErrorNotSilentSuccess(t *testing.T) {
+	rejectedForm := `<html><head><title>Contribution Creation</title></head><body>` +
+		`<form action="ContributionCreation.aspx" method="post">` +
+		`<span id="lblErrorMessage" class="errorMessage">Please select a valid main contact.</span>` +
+		`</form></body></html>`
+	var got url.Values
+	mux := http.NewServeMux()
+	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetMeetings", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `[]`)
+	})
+	mux.HandleFunc("/ngppapp/ContributionCreation.aspx", makeCaptureCreateHandler(t, rejectedForm, &got))
+	client := newTestPortalClient(t, mux)
+
+	_, _, err := client.TDocs().CreateTDoc(TDocCreateInput{
+		MeetingID: 82821, TBID: 275, Type: ContributionOther, Title: "T",
+	})
+	if err == nil {
+		t.Fatal("CreateTDoc reported success on a rejected create (no contribution ID in the response)")
+	}
+	for _, want := range []string{"rejected", "NOT created", "valid main contact"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q does not mention %q — the portal's complaint must be visible", err.Error(), want)
+		}
+	}
+}
+
 func TestCreateTDocCommunityNameComesFromRegistry(t *testing.T) {
 	// Non-STQ committee (286 = 'ERM' in the offline registry). The hardcoded
 	// switch would have produced "ETSI"; the registry produces "ERM".

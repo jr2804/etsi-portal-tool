@@ -36,6 +36,13 @@ type ASPXForm struct {
 	// item) as the chosen option's value and displays its text, so writing those
 	// fields needs both.
 	Selects map[string][]FormOption
+
+	// Notices carries the page's visible status text — anything rendered by an
+	// element whose id or class says error/message/validation/alert/warning, plus
+	// the page title. The portal answers a rejected save by re-rendering the form
+	// with a message instead of returning an HTTP error, so this is the only way a
+	// silent zero-ID "success" can be told apart from a real one.
+	Notices []string
 }
 
 // FormOption is one <option> of a form <select>.
@@ -127,6 +134,26 @@ func parseForm(html []byte, pageURL string) (*ASPXForm, error) {
 			f.Selects[name] = append(f.Selects[name], FormOption{Value: value, Text: text})
 		})
 	})
+
+	// Collect the page's visible status text: the portal reports a rejected save
+	// as a message element on the re-rendered form, not as an HTTP error status.
+	doc.Find("span, div, label, td").Each(func(_ int, el *goquery.Selection) {
+		id, _ := el.Attr("id")
+		class, _ := el.Attr("class")
+		hay := strings.ToLower(id + " " + class)
+		if !strings.Contains(hay, "error") && !strings.Contains(hay, "message") &&
+			!strings.Contains(hay, "validation") && !strings.Contains(hay, "alert") &&
+			!strings.Contains(hay, "warning") {
+			return
+		}
+		text := strings.Join(strings.Fields(el.Text()), " ")
+		if text != "" && len(f.Notices) < 8 {
+			f.Notices = append(f.Notices, text)
+		}
+	})
+	if title := strings.Join(strings.Fields(doc.Find("title").Text()), " "); title != "" {
+		f.Notices = append(f.Notices, "page title: "+title)
+	}
 
 	return f, nil
 }

@@ -305,14 +305,27 @@ func (s *TDocService) CreateTDoc(input TDocCreateInput) (int, string, error) {
 		return 0, "", fmt.Errorf("submitting creation form: %w", err)
 	}
 
-	// Parse the result to extract contribution ID and UID
+	// Parse the result to extract contribution ID and UID. A rejected save is
+	// NOT an error status: the portal re-renders the form with a message and no
+	// ID. Treating "no ID" as success once reported a failed create as
+	// "SUCCESS: TDoc created / Contribution ID: 0" (reported from the STQ#83
+	// build; verified at the time — the document existed nowhere in the
+	// committee), so the contract here is fail-loud: no ID means an error, with
+	// the page's notices quoted so the actual complaint is visible.
 	contribID := 0
 	uid := ""
-	if v, ok := result.RawFields["hidContributionId"]; ok && v != "" {
+	if v, ok := result.RawFields["hidContributionId"]; ok {
 		fmt.Sscanf(v, "%d", &contribID)
 	}
 	if v, ok := result.RawFields["hidUID"]; ok {
 		uid = v
+	}
+	if contribID <= 0 {
+		detail := "the portal returned the form without a contribution ID"
+		if len(result.Notices) > 0 {
+			detail += "; page said: " + strings.Join(result.Notices, " | ")
+		}
+		return 0, "", fmt.Errorf("create rejected (%s) — the document was NOT created; check the fields (title, source, contact, for, work item) and retry", detail)
 	}
 
 	return contribID, uid, nil

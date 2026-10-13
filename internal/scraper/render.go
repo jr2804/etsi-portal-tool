@@ -18,6 +18,7 @@ import (
 	"os"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/chromedp/cdproto/network"
@@ -113,27 +114,33 @@ func Render(ctx context.Context, pageURL string, cookies []*http.Cookie, opts Op
 	browserCtx, browserCancel := chromedp.NewContext(allocCtx)
 	defer browserCancel()
 
-	// Subscribe BEFORE navigating — the subscription starts when Events returns —
-	// and range concurrently like the chromedp docs/tests do, treating the
-	// end-of-context error as the terminator. A subscription that races the
-	// navigation captures nothing, and draining after the cancel yields the
-	// cancel error first: both were tried, both lost events.
+	// Subscribe BEFORE navigating — the subscription starts when Events returns
+	// (and, as the first operation, lazily starts the browser — the reliable path
+	// on Edge here; an explicit upfront Navigate failed to start) — and range
+	// concurrently like the chromedp docs/tests do, treating the end-of-context
+	// error as the terminator. A subscription that races the navigation captures
+	// nothing (tried, lost events). Do NOT cancel the browser context explicitly
+	// to "stop" the pump: chromedp v0.21.0's allocator then panics with "close of
+	// closed channel" at teardown — the deferred cancels are the only teardown.
 	events := chromedp.Events(browserCtx, network.RequestWillBeSent)
+	var mu sync.Mutex
 	var requests []string
 	seen := map[string]bool{}
-	requestPumpDone := make(chan struct{})
 	go func() {
-		defer close(requestPumpDone)
 		for ev, err := range events {
 			if err != nil {
 				return
 			}
 			u := ev.Request.URL
-			if u == "" || seen[u] {
+			if u == "" {
 				continue
 			}
-			seen[u] = true
-			requests = append(requests, u)
+			mu.Lock()
+			if !seen[u] {
+				seen[u] = true
+				requests = append(requests, u)
+			}
+			mu.Unlock()
 		}
 	}()
 
@@ -176,11 +183,13 @@ func Render(ctx context.Context, pageURL string, cookies []*http.Cookie, opts Op
 		return nil, fmt.Errorf("reading the rendered DOM: %w", err)
 	}
 
-	// Cancelling the browser context ends the event iteration; wait for the pump
-	// so the request list is complete before returning.
-	browserCancel()
-	<-requestPumpDone
-
+	// Give the event pump a moment to collect late round trips, then snapshot
+	// the request list. The deferred cancels (browser, allocator, timeout) tear
+	// everything down after the return; cancelling here instead panics inside
+	// chromedp's allocator (double close).
+	time.Sleep(300 * time.Millisecond)
+	mu.Lock()
+	defer mu.Unlock()
 	return &Result{HTML: html, Requests: requests}, nil
 }
 
