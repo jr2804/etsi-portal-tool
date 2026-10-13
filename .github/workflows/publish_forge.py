@@ -128,8 +128,10 @@ def main():
     # keeps the old single-arg call shape (e.g. GitHub workflow) working.
     boilerplate = (
         f"Cross-platform `etsi-portal-tool` {tag}.\n\n"
-        "Binaries for linux/darwin (amd64, arm64) and windows-amd64, plus "
-        "`SHA256SUMS.txt` for verifying the downloads."
+        "Per-platform archives for linux/darwin (amd64, arm64) and windows-amd64, "
+        "each containing the tool under `bin/` and the matching documentation "
+        "under `site/` (open `site/index.html` in a browser — it works offline), "
+        "plus `SHA256SUMS.txt` for verifying the downloads."
     )
     if notes_path:
         with open(notes_path, encoding="utf-8") as fh:

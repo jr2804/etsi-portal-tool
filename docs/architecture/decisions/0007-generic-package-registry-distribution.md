@@ -1,6 +1,6 @@
 # 0007 — Distribution through the generic package registry
 
-**Date**: 2026-09-18 (amended 2026-10-07)
+**Date**: 2026-09-18 (amended 2026-10-07; 2026-10-13)
 **Status**: Accepted
 
 ## Context
@@ -32,6 +32,9 @@ api_url = "https://forge.etsi.org/rep/api/v4/"
 
 - Works without any runner, and every artefact is publicly downloadable.
 - The anonymous checksum check proves the public path, not just the upload.
+- One archive per platform is self-contained: the binary under `bin/` and the
+  matching documentation under `site/`, so a single download serves both the
+  tool and its manual (offline).
 
 ### Negative / Trade-offs
 

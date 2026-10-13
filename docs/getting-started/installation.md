@@ -14,25 +14,30 @@ options, in order of recommendation.
 - To build from source: **Go 1.26+** and a C toolchain (none for the
   pre-built binary).
 
-### Pre-built binary (recommended)
+### Pre-built archive (recommended)
 
-Download the build for your platform from the
+Download the archive for your platform from the
 [releases page](https://forge.etsi.org/rep/reimes/etsi-portal-tool/-/releases).
 Versions are CalVer (`vYYYY.M.N`); the set is `linux-amd64`, `linux-arm64`,
-`darwin-amd64`, `darwin-arm64`, `windows-amd64`.
+`darwin-amd64`, `darwin-arm64`, `windows-amd64`. Each archive is a zip
+containing the matching binary under `bin/` and the offline documentation
+under `site/` — one download, no separate manual to chase.
 
 ```bash
 # Linux / macOS
-chmod +x etsi-portal-tool-linux-amd64
-./etsi-portal-tool-linux-amd64 --help
+unzip etsi-portal-tool-linux-amd64.zip
+./bin/etsi-portal-tool --help
+xdg-open site/index.html   # the bundled manual, double-clickable
 
 # Windows
-.\etsi-portal-tool-windows-amd64.exe --help
+Expand-Archive .\etsi-portal-tool-windows-amd64.zip
+.\bin\etsi-portal-tool.exe --help
 ```
 
 Move the binary somewhere on your `PATH` (e.g. `~/.local/bin/`,
 `/usr/local/bin/`) so the rest of the documentation works without the
-version suffix.
+version suffix. The site's full-text search is the only part that needs
+a web server (`python -m http.server` inside `site/`).
 
 ### Install via `mise`
 

@@ -26,9 +26,12 @@ renders the release notes from conventional commits with
 `scripts/release_notes.py`, and after uploading anonymously re-downloads one
 binary to compare its SHA-256 with the published `SHA256SUMS.txt`.
 
-`scripts/release_build.sh` cross-compiles five targets — `linux` and `darwin` ×
-`amd64`/`arm64`, plus `windows-amd64` — and `.github/workflows/publish_forge.py`
-uploads them to the generic package registry
+`scripts/release_build.sh` cross-compiles the same five targets, then packages
+each as a zip containing the binary under `bin/`, the matching offline
+documentation under `site/` (built with `--no-directory-urls` so it
+double-clicks from the filesystem), and a `README.txt` explaining the layout.
+`.github/workflows/publish_forge.py` uploads the five zips plus
+`SHA256SUMS.txt` to the generic package registry
 ([ADR 0007](../architecture/decisions/0007-generic-package-registry-distribution.md)).
 
 The release commit also regenerates the documentation reference from the bumped
