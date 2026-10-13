@@ -75,10 +75,11 @@ func createWithForm(t *testing.T, input TDocCreateInput) (url.Values, error) {
 	return got, err
 }
 
-// The create body must carry the filename slug and the trademark-free title: the
-// portal drops non-ASCII from titles itself and publishes `<UID>_<filename>`, so
-// an unslugged or empty filename leaves the document showing as "STQ(26)083013_".
-func TestCreateTDocSendsSlugFilenameAndCleanTitle(t *testing.T) {
+// The create body must carry the trademark-free title: the portal drops
+// non-ASCII from titles itself, so sending one unaltered means the stored document
+// does not say what the caller asked for. (The published file name is derived by
+// the portal from the title at upload time and cannot be set here.)
+func TestCreateTDocSendsCleanTitle(t *testing.T) {
 	got, err := createWithForm(t, TDocCreateInput{
 		MeetingID: 84544, TBID: 275, Type: ContributionOther,
 		Title: "ETSI Plugtests\u2122 event  for Bluetooth\u00ae LE Audio",
@@ -88,22 +89,6 @@ func TestCreateTDocSendsSlugFilenameAndCleanTitle(t *testing.T) {
 	}
 	if v := got.Get("Tabs$TabGeneral$txtTitle"); v != "ETSI Plugtests event for Bluetooth LE Audio" {
 		t.Errorf("posted title = %q, want the trademark-free title", v)
-	}
-	if v := got.Get("hidFileName"); v != "ETSI_Plugtests_event_for_Bluetooth_LE_Audio" {
-		t.Errorf("posted hidFileName = %q, want the title slug", v)
-	}
-}
-
-// An explicit FileName wins over the title slug, itself slugified.
-func TestCreateTDocExplicitFilenameWins(t *testing.T) {
-	got, err := createWithForm(t, TDocCreateInput{
-		MeetingID: 84544, TBID: 275, Type: ContributionOther, Title: "A Title", FileName: "Custom Name (v2)",
-	})
-	if err != nil {
-		t.Fatalf("CreateTDoc: %v", err)
-	}
-	if v := got.Get("hidFileName"); v != "Custom_Name_v2" {
-		t.Errorf("posted hidFileName = %q, want the slugified explicit name", v)
 	}
 }
 

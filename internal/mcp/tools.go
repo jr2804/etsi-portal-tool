@@ -468,7 +468,6 @@ func Tools(d Deps) []Tool {
 				"contribution_for":   prop("string", false, "Contribution for: rbForDecision, rbForDiscussion (default) or rbForInformation."),
 				"wki":                prop("string", false, "Work item code or id: numeric WKI id (e.g. 78261), full option text (e.g. 'DTS/STQ-332 (TS 104 650)'), WI code (e.g. 'DTS/STQ-332'), or parent standard (e.g. 'TS 104 650'). A non-match or an ambiguous match fails with the available options listed."),
 				"additional_contact": prop("string", false, "Free text for hidtxtAdditionalContactInfo (e.g. 'Alexander Hallmann, Jan Reimes')."),
-				"filename":           prop("string", false, "Portal filename (hidFileName) for the `<UID>_<filename>` name; slugified, defaults to the title slug."),
 			}),
 			Handler: withClient(true, func(raw json.RawMessage, pc *portal.Client) (string, error) {
 				var a struct {
@@ -484,7 +483,6 @@ func Tools(d Deps) []Tool {
 					ContributionFor   string `json:"contribution_for"`
 					WKI               string `json:"wki"`
 					AdditionalContact string `json:"additional_contact"`
-					FileName          string `json:"filename"`
 				}
 				if err := parseArgs(raw, &a); err != nil {
 					return "", err
@@ -522,7 +520,6 @@ func Tools(d Deps) []Tool {
 					Abstract:          a.Abstract,
 					WorkItem:          a.WKI,
 					AdditionalContact: a.AdditionalContact,
-					FileName:          a.FileName,
 				})
 				if err != nil {
 					return "", err
@@ -542,7 +539,6 @@ func Tools(d Deps) []Tool {
 				"status":             prop("string", false, "New status value (e.g. Noted)."),
 				"wki":                prop("string", false, "New work item code or id (see etsi_tdoc_create for accepted forms)."),
 				"additional_contact": prop("string", false, "New free text for hidtxtAdditionalContactInfo."),
-				"filename":           prop("string", false, "New portal filename (hidFileName); slugified."),
 			}),
 			Handler: withClient(true, func(raw json.RawMessage, pc *portal.Client) (string, error) {
 				var a struct {
@@ -554,7 +550,6 @@ func Tools(d Deps) []Tool {
 					Status            string `json:"status"`
 					WKI               string `json:"wki"`
 					AdditionalContact string `json:"additional_contact"`
-					FileName          string `json:"filename"`
 				}
 				if err := parseArgs(raw, &a); err != nil {
 					return "", err
@@ -563,8 +558,8 @@ func Tools(d Deps) []Tool {
 					return "", fmt.Errorf("contribution_id is required")
 				}
 				if a.Title == "" && a.Abstract == "" && a.LongName == "" && a.Source == "" && a.Status == "" &&
-					a.WKI == "" && a.AdditionalContact == "" && a.FileName == "" {
-					return "", fmt.Errorf("at least one field to edit is required (title, abstract, long_name, source, status, wki, additional_contact, filename)")
+					a.WKI == "" && a.AdditionalContact == "" {
+					return "", fmt.Errorf("at least one field to edit is required (title, abstract, long_name, source, status, wki, additional_contact)")
 				}
 				if err := pc.TDocs().EditTDocProperties(portal.TDocEditInput{
 					ContributionID:    a.ContributionID,
@@ -575,7 +570,6 @@ func Tools(d Deps) []Tool {
 					Status:            a.Status,
 					WorkItem:          a.WKI,
 					AdditionalContact: a.AdditionalContact,
-					FileName:          a.FileName,
 				}); err != nil {
 					return "", err
 				}

@@ -105,7 +105,6 @@ options listed, so mis-attribution is impossible.
 			workItem, _ = cmd.Flags().GetString("wi")
 		}
 		additionalContact, _ := cmd.Flags().GetString("additional-contact")
-		fileName, _ := cmd.Flags().GetString("filename")
 
 		if meetingID == 0 {
 			return fmt.Errorf("--meeting is required")
@@ -157,7 +156,6 @@ options listed, so mis-attribution is impossible.
 			Abstract:          abstract,
 			WorkItem:          workItem,
 			AdditionalContact: additionalContact,
-			FileName:          fileName,
 		}
 
 		contribID, uid, err := pc.TDocs().CreateTDoc(input)
@@ -209,11 +207,10 @@ Examples:
 			workItem, _ = cmd.Flags().GetString("wi")
 		}
 		additionalContact, _ := cmd.Flags().GetString("additional-contact")
-		fileName, _ := cmd.Flags().GetString("filename")
 
 		if title == "" && abstract == "" && longName == "" && source == "" && status == "" &&
-			workItem == "" && additionalContact == "" && fileName == "" {
-			return fmt.Errorf("at least one field to edit is required (--title, --abstract, --long-name, --source, --status, --wki, --additional-contact, --filename)")
+			workItem == "" && additionalContact == "" {
+			return fmt.Errorf("at least one field to edit is required (--title, --abstract, --long-name, --source, --status, --wki, --additional-contact)")
 		}
 
 		pc, err := newPortalClient()
@@ -242,7 +239,6 @@ Examples:
 			Status:            status,
 			WorkItem:          workItem,
 			AdditionalContact: additionalContact,
-			FileName:          fileName,
 		}
 
 		if err := pc.TDocs().EditTDocProperties(input); err != nil {
@@ -271,9 +267,6 @@ Examples:
 		}
 		if additionalContact != "" {
 			changed = append(changed, "additional-contact")
-		}
-		if fileName != "" {
-			changed = append(changed, "filename")
 		}
 		pterm.Info.Printfln("Changed: %s", strings.Join(changed, ", "))
 		return nil
@@ -424,7 +417,6 @@ func init() {
 	tdocCreateCmd.Flags().String("wki", "", "Work item code or id (resolves against hidddlWIReference; alias --wi also accepted)")
 	tdocCreateCmd.Flags().String("wi", "", "Alias of --wki (use either name)")
 	tdocCreateCmd.Flags().String("additional-contact", "", "Free text for hidtxtAdditionalContactInfo (e.g. \"Alexander Hallmann, Jan Reimes\")")
-	tdocCreateCmd.Flags().String("filename", "", "Portal filename (hidFileName); slugified, defaults to the title slug")
 	tdocCmd.AddCommand(tdocCreateCmd)
 
 	// tdoc edit flags
@@ -436,7 +428,6 @@ func init() {
 	tdocEditCmd.Flags().String("wki", "", "New work item code or id (alias --wi also accepted)")
 	tdocEditCmd.Flags().String("wi", "", "Alias of --wki")
 	tdocEditCmd.Flags().String("additional-contact", "", "New free text for hidtxtAdditionalContactInfo")
-	tdocEditCmd.Flags().String("filename", "", "New portal filename (hidFileName); slugified")
 	tdocCmd.AddCommand(tdocEditCmd)
 
 	// tdoc upload

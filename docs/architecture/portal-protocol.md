@@ -117,12 +117,16 @@ Two further facts from the same investigation:
   `…$ddlMainContact`, the `…$ContributionFor` radio and the rest. `ASPXForm.Fields`
   captures them (buttons skipped, `selected`/`checked` semantics) and `PostForm`
   sends both sets.
-- The upload page's `hidFileName` is the trailing half of the published name
-  (`<UID>_<filename>`, e.g. `STQ(26)083013_Some_Title.docx`). The manual flow fills
-  it from the uploaded file; the tool computes the portal's slug (letters/digits
-  kept with case, separators become a single underscore, decorations like `™`
-  dropped) from `--filename`, or from the title when no filename is given, so a
-  document is never left showing as `STQ(26)083013_`.
+- **The published file name is `hidLongName`, and the portal derives it itself at
+  upload time** — it is `<UID>_<slugged title>.<ext>`, where the slug comes from the
+  *title* (not from the uploaded file: 344976's file was `STQ-327v0133.zip` but its
+  name is `STQ(26)083009_Draft_-_DTS_STQ-326__v0_3_1__TS_104_234____M-Measure_framewo.zip`).
+  Verified: posting `hidLongName`/`hidFileName` on the create or edit form is
+  accepted and then ignored (readback stays empty), so a file-less record correctly
+  shows as `STQ(26)083013_` and the tool offers no filename flag — the lever for a
+  different published name is the title, which the tool sanitises and slug-validates.
+  The upload page's `hidFileName` is populated by JavaScript when a file is chosen and
+  rendered back into `lblFileName` by its own postback, so it cannot be pre-set either.
 - **Titles are ASCII-only in practice**: a title posted with `%E2%84%A2` (`™`) or
   `%C2%AE` (`®`) comes back stripped to plain characters, so a document title
   cannot carry trademarks. The POST is correct; the portal drops them. The tool

@@ -40,32 +40,30 @@ const (
 
 // TDocCreateInput holds the fields needed to create a new TDoc/contribution.
 type TDocCreateInput struct {
-	MeetingID       int              // Meeting ID
-	TBID            int              // Technical committee TBID
-	Type            ContributionType // Contribution type
-	Title           string           // Document title
-	LongName        string           // Long file name (auto-generated if empty)
-	Source          string           // Source organisation
-	SourceType      string           // Source type
-	MainContact     string           // Main contact (full label, bare name, or both; resolved against the form's options)
-	ContributionFor string           // "rbForDecision", "rbForDiscussion", "rbForInformation"
-	Abstract        string           // Abstract/description
-	WorkItem        string           // Work item code or id (matches hidddlWIReference)
-	AdditionalContact string         // Free text for hidtxtAdditionalContactInfo
-	FileName          string         // Portal filename (hidFileName); slugified, defaults to the title slug
+	MeetingID         int              // Meeting ID
+	TBID              int              // Technical committee TBID
+	Type              ContributionType // Contribution type
+	Title             string           // Document title
+	LongName          string           // Long file name (auto-generated if empty)
+	Source            string           // Source organisation
+	SourceType        string           // Source type
+	MainContact       string           // Main contact (full label, bare name, or both; resolved against the form's options)
+	ContributionFor   string           // "rbForDecision", "rbForDiscussion", "rbForInformation"
+	Abstract          string           // Abstract/description
+	WorkItem          string           // Work item code or id (matches hidddlWIReference)
+	AdditionalContact string           // Free text for hidtxtAdditionalContactInfo
 }
 
 // TDocEditInput holds the fields that can be edited on an existing TDoc.
 type TDocEditInput struct {
-	ContributionID   int    // Existing contribution ID
-	Title            string // New title
-	Abstract         string // New abstract
-	LongName         string // New long name
-	Source           string // New source
-	Status           string // New status value
-	WorkItem         string // New work item code or id (matches hidddlWIReference)
+	ContributionID    int    // Existing contribution ID
+	Title             string // New title
+	Abstract          string // New abstract
+	LongName          string // New long name
+	Source            string // New source
+	Status            string // New status value
+	WorkItem          string // New work item code or id (matches hidddlWIReference)
 	AdditionalContact string // Free text for hidtxtAdditionalContactInfo
-	FileName          string // Portal filename (hidFileName); slugified
 }
 
 // fetchCreationForm loads the ContributionCreation form of an existing
@@ -162,10 +160,6 @@ func (s *TDocService) CreateTDoc(input TDocCreateInput) (int, string, error) {
 	if title == "" {
 		return 0, "", fmt.Errorf("title is empty after removing characters the portal cannot store; use a title with letters or digits")
 	}
-	fileName := input.FileName
-	if fileName == "" {
-		fileName = title
-	}
 
 	// Override with our values
 	overrides := map[string]string{
@@ -257,7 +251,6 @@ func (s *TDocService) CreateTDoc(input TDocCreateInput) (int, string, error) {
 		"hidUID":                        "",
 		"hidLongName":                   input.LongName,
 		"hidTitle":                      title,
-		"hidFileName":                   SlugifyFileName(fileName),
 		"hidAbstract":                   input.Abstract,
 		"hidlblSourcevalue":             input.Source,
 		// Visible controls the server actually binds (the hidden shadows alone
@@ -265,66 +258,66 @@ func (s *TDocService) CreateTDoc(input TDocCreateInput) (int, string, error) {
 		// unchecked contribution-for, unselected type/committee, and a raw
 		// first-name main contact; the form's client- and server-side
 		// validators then reject the save or store garbage).
-		"Tabs$TabGeneral$txtTitle":                title,
-		"Tabs$TabGeneral$txtAbstract":             input.Abstract,
-		"Tabs$TabGeneral$txtLongName":             input.LongName,
+		"Tabs$TabGeneral$txtTitle":                 title,
+		"Tabs$TabGeneral$txtAbstract":              input.Abstract,
+		"Tabs$TabGeneral$txtLongName":              input.LongName,
 		"Tabs$TabGeneral$txtAdditionalContactInfo": input.AdditionalContact,
-		"Tabs$TabGeneral$txtSource":              input.Source,
-		"Tabs$TabGeneral$ddlType":                fmt.Sprintf("%d", input.Type),
-		"Tabs$TabGeneral$ddlCommitte":            fmt.Sprintf("%d", input.TBID),
-		"Tabs$TabGeneral$ddlMainContact":         input.MainContact,
-		"Tabs$TabGeneral$ContributionFor":        input.ContributionFor,
-		"hidddlType":                    fmt.Sprintf("%d", input.Type),
-		"hidddlMainContact":             input.MainContact,
-		"hidddlCommitte":                fmt.Sprintf("%d", input.TBID),
-		"hidddlWICommitte":              "0",
-		"hidddlWIReference":             wiID,
-		"hidddlVersion":                 "0",
-		"hidddlRevisionOf":              "",
-		"hidddlStandardType":            "0",
-		"hidddlWIPCommitee":             "0",
-		"hidddlWIPProject":              "0",
-		"hidrbNew":                      "0",
-		"hidrbCreateWIP":                "0",
-		"hidtxtVersion1":                "0",
-		"hidtxtVersion2":                "0",
-		"hidtxtVersion3":                "0",
-		"hidtxtRequestedWiReference1":   "0",
-		"hidtxtRequestedWiReference2":   "0",
-		"hidtxtFormaltitle1":            "0",
-		"hidtxtFormaltitle2":            "0",
-		"hidtxtFormaltitle3":            "0",
-		"hidtxtWorkingTitle":            "0",
-		"hidtxtScopeOfWork":             "0",
-		"hidtxtWIPProject":              "",
-		"hidtxtWIPCommitee":             "",
-		"hidtxtRevisionof":              "",
-		"hidtxtProcedure":               "",
-		"hidtxtAdditionalContactInfo":   input.AdditionalContact,
-		"hidtxtPersonalNote":            "0",
-		"hidtxtRemarks":                 "0",
-		"hidtxtCommentsAspects":         "0",
-		"hidlblRapporteurValue":         "0",
-		"hidProcedureValue":             "0",
-		"hidHarmonizedValue":            "0",
-		"hiddpWIEndorsed":               "0",
-		"hiddpTBVoteInitiated":          "0",
-		"hiddpTBVoteClosed":             "0",
-		"hiddpMatureDraft":              "0",
-		"hiddpTBAdoption":               "0",
-		"hiddpStartWork":                "0",
-		"hiddpEarlyDraft":               "0",
-		"hidpDraftForApproval":          "0",
-		"hiddpStableDraft":              "0",
-		"hiddpWgApproval":               "0",
-		"hiddpTbApproval":               "0",
-		"hidcbEnvironmentalAspects":     "0",
-		"hidcbUsersConsumers":           "0",
-		"hidcbWorkplaceAspects":         "0",
-		"hidcbSMEAspects":               "0",
-		"hidcbSecurityAspects":          "",
-		"hidNewMeetingDetails":          fmt.Sprintf("<b>%s</b>", meeting),
-		"hidMeetingAllocation":          fmt.Sprintf("<b>%s</b>", meeting),
+		"Tabs$TabGeneral$txtSource":                input.Source,
+		"Tabs$TabGeneral$ddlType":                  fmt.Sprintf("%d", input.Type),
+		"Tabs$TabGeneral$ddlCommitte":              fmt.Sprintf("%d", input.TBID),
+		"Tabs$TabGeneral$ddlMainContact":           input.MainContact,
+		"Tabs$TabGeneral$ContributionFor":          input.ContributionFor,
+		"hidddlType":                               fmt.Sprintf("%d", input.Type),
+		"hidddlMainContact":                        input.MainContact,
+		"hidddlCommitte":                           fmt.Sprintf("%d", input.TBID),
+		"hidddlWICommitte":                         "0",
+		"hidddlWIReference":                        wiID,
+		"hidddlVersion":                            "0",
+		"hidddlRevisionOf":                         "",
+		"hidddlStandardType":                       "0",
+		"hidddlWIPCommitee":                        "0",
+		"hidddlWIPProject":                         "0",
+		"hidrbNew":                                 "0",
+		"hidrbCreateWIP":                           "0",
+		"hidtxtVersion1":                           "0",
+		"hidtxtVersion2":                           "0",
+		"hidtxtVersion3":                           "0",
+		"hidtxtRequestedWiReference1":              "0",
+		"hidtxtRequestedWiReference2":              "0",
+		"hidtxtFormaltitle1":                       "0",
+		"hidtxtFormaltitle2":                       "0",
+		"hidtxtFormaltitle3":                       "0",
+		"hidtxtWorkingTitle":                       "0",
+		"hidtxtScopeOfWork":                        "0",
+		"hidtxtWIPProject":                         "",
+		"hidtxtWIPCommitee":                        "",
+		"hidtxtRevisionof":                         "",
+		"hidtxtProcedure":                          "",
+		"hidtxtAdditionalContactInfo":              input.AdditionalContact,
+		"hidtxtPersonalNote":                       "0",
+		"hidtxtRemarks":                            "0",
+		"hidtxtCommentsAspects":                    "0",
+		"hidlblRapporteurValue":                    "0",
+		"hidProcedureValue":                        "0",
+		"hidHarmonizedValue":                       "0",
+		"hiddpWIEndorsed":                          "0",
+		"hiddpTBVoteInitiated":                     "0",
+		"hiddpTBVoteClosed":                        "0",
+		"hiddpMatureDraft":                         "0",
+		"hiddpTBAdoption":                          "0",
+		"hiddpStartWork":                           "0",
+		"hiddpEarlyDraft":                          "0",
+		"hidpDraftForApproval":                     "0",
+		"hiddpStableDraft":                         "0",
+		"hiddpWgApproval":                          "0",
+		"hiddpTbApproval":                          "0",
+		"hidcbEnvironmentalAspects":                "0",
+		"hidcbUsersConsumers":                      "0",
+		"hidcbWorkplaceAspects":                    "0",
+		"hidcbSMEAspects":                          "0",
+		"hidcbSecurityAspects":                     "",
+		"hidNewMeetingDetails":                     fmt.Sprintf("<b>%s</b>", meeting),
+		"hidMeetingAllocation":                     fmt.Sprintf("<b>%s</b>", meeting),
 	}
 
 	for k, v := range overrides {
@@ -435,12 +428,6 @@ func (s *TDocService) EditTDocProperties(input TDocEditInput) error {
 	}
 	if input.AdditionalContact != "" {
 		overrides["hidtxtAdditionalContactInfo"] = input.AdditionalContact
-	}
-	if input.FileName != "" {
-		// The published file name is `<UID>_<filename>`; the portal's own convention is
-		// the slug (see SlugifyFileName), so an empty filename here is what leaves a
-		// document showing as "STQ(26)083013_".
-		overrides["hidFileName"] = SlugifyFileName(input.FileName)
 	}
 
 	for k, v := range overrides {
