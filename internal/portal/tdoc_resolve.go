@@ -160,8 +160,17 @@ func resolveContact(form *ASPXForm, input string) (string, error) {
 	normalisedInput := normaliseIDLabel(input)
 	options := form.Selects["hidddlMainContact"]
 	if len(options) == 0 {
-		// Deliberate permissive fallback: see doc comment.
-		return input, nil
+		// No contact options on the form (the create form's RadComboBox loads them
+		// via a web-service on typing, so the source form is empty). A bare name
+		// cannot be resolved here, and passing it verbatim silently mis-attributes the
+		// contribution (reporter hit this 2026-10-13: "--contact \"Jan Reimes\"" was
+		// accepted by the create flow and stored as the raw first name; the portal
+		// wants the canonical "Name - Organisation" string). A full label with the
+		// " - " separator is a verbatim pass-through, by design.
+		if strings.Contains(input, " - ") {
+			return input, nil
+		}
+		return "", fmt.Errorf("main contact %q is a bare name and the form offers no contact list to resolve it against; pass the full label as it appears on the contribution page, e.g. \"Jan Reimes - HEAD acoustics GmbH\"", input)
 	}
 	var matches []FormOption
 	for _, opt := range options {

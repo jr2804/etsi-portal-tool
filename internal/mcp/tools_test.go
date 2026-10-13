@@ -191,6 +191,7 @@ func newStubDeps(t *testing.T) *stubDeps {
 				`<input type="hidden" name="hidTitle" value="Existing Title"/>`+
 				`<input type="hidden" name="hidSource" value="Acme"/>`+
 				`<input type="hidden" name="hidStatusValue" value="Noted"/>`+
+				`<select name="hidddlMainContact"><option selected="selected" value="env-person - Test Org">env-person - Test Org</option><option value="flag-person - Some Org">flag-person - Some Org</option></select>`+
 				`</form></body></html>`)
 		},
 		"/docbox/tdoc-339450.pdf": func(w http.ResponseWriter, r *http.Request) {
@@ -232,7 +233,7 @@ func newStubDeps(t *testing.T) *stubDeps {
 				flagSource = "env-org"
 			}
 			if flagContact == "" {
-				flagContact = "env-person"
+				flagContact = "env-person - Test Org"
 			}
 			return flagSource, flagContact, nil
 		},
@@ -719,8 +720,8 @@ func TestTDocCreateSendsResolvedIdentity(t *testing.T) {
 		wantSource  string
 		wantContact string
 	}{
-		{"resolver defaults when args omitted", `{"meeting_id":1,"tbid":275,"type":7,"title":"T"}`, "env-org", "env-person"},
-		{"explicit args win", `{"meeting_id":1,"tbid":275,"type":7,"title":"T","source":"flag-org","contact":"flag-person"}`, "flag-org", "flag-person"},
+		{"flag default flows through", `{"meeting_id":1,"tbid":275,"type":7,"title":"T"}`, "env-org", "env-person - Test Org"},
+		{"explicit args win", `{"meeting_id":1,"tbid":275,"type":7,"title":"T","source":"flag-org","contact":"env-person - Some Org"}`, "flag-org", "env-person - Some Org"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			d := newStubDeps(t)

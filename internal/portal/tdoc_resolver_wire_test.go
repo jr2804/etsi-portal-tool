@@ -406,10 +406,12 @@ func TestCreateTDocContactResolverNotFound(t *testing.T) {
 }
 
 func TestCreateTDocContactResolverEmptyOptionsFallback(t *testing.T) {
-	// No <select name="hidddlMainContact"> on the form -- the resolver
-	// deliberately passes the contact verbatim (a fresh creation form
-	// may carry no contacts until the committee scope is set, and
-	// refusing the submit would block a legitimate create).
+	// No <select name="hidddlMainContact"> on the form (the create form's
+	// RadComboBox loads options via a web-service on typing). The empty-options
+	// contract is split: a FULL LABEL ("Name - Organisation") passes verbatim
+	// (the user already knows the canonical form), and a BARE NAME errors
+	// loudly (otherwise the portal stores a raw first name, as the reporter
+	// hit on 2026-10-13 with --contact "Jan Reimes").
 	var got url.Values
 	stubForm := formHTMLWithSelects(
 		map[string]string{"hidFkMeeting": "82821", "hidddlCommitte": "275"},
@@ -425,14 +427,28 @@ func TestCreateTDocContactResolverEmptyOptionsFallback(t *testing.T) {
 	mux.HandleFunc("/ngppapp/ContributionCreation.aspx", makeCaptureCreateHandlerWithStub(t, stubForm, resultForm, &got))
 	client := newTestPortalClient(t, mux)
 
+	// Full label: passes verbatim.
+	if _, _, err := client.TDocs().CreateTDoc(TDocCreateInput{
+		MeetingID: 82821, TBID: 275, Type: ContributionNewDraft, Title: "T",
+		MainContact: "Jan Reimes - HEAD acoustics GmbH",
+	}); err != nil {
+		t.Fatalf("CreateTDoc with full label: %v", err)
+	}
+	if got := got.Get("hidddlMainContact"); got != "Jan Reimes - HEAD acoustics GmbH" {
+		t.Errorf("hidddlMainContact = %q, want verbatim full label", got)
+	}
+	// Reset capture for the next sub-call (the handler was overwritten by the
+	// previous call's m.postForm capture; the got pointer is shared).
+	got = nil
+
+	// Bare name: errors loudly.
 	if _, _, err := client.TDocs().CreateTDoc(TDocCreateInput{
 		MeetingID: 82821, TBID: 275, Type: ContributionNewDraft, Title: "T",
 		MainContact: "Jan Reimes",
-	}); err != nil {
-		t.Fatalf("CreateTDoc: %v", err)
-	}
-	if got := got.Get("hidddlMainContact"); got != "Jan Reimes" {
-		t.Errorf("hidddlMainContact = %q, want verbatim 'Jan Reimes' (empty-options fallback)", got)
+	}); err == nil {
+		t.Fatal("CreateTDoc with bare name succeeded; should have failed loud")
+	} else if !strings.Contains(err.Error(), "bare name") {
+		t.Errorf("bare-name error %q does not mention \"bare name\"", err.Error())
 	}
 }
 

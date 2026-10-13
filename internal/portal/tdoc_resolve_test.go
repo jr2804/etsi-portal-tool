@@ -40,8 +40,9 @@ func TestResolveContact(t *testing.T) {
 		wantErr string // substring expected in error, "" for no error
 	}{
 		{"empty input short-circuits", single, "", "", ""},
-		{"empty options fall back to verbatim (verbatim value returned)", nil, "Jan Reimes", "Jan Reimes", ""},
-		{"empty options fall back to verbatim, hyphen variant preserved", nil, "Jan Reimes-HEAD acoustics GmbH", "Jan Reimes-HEAD acoustics GmbH", ""},
+		{"empty options + bare name: rejected (reporter's silent-mis-attribute bug 2026-10-13)", nil, "Jan Reimes", "", "is a bare name and the form offers no contact list"},
+		{"empty options + full label: verbatim pass-through", nil, "Jan Reimes - HEAD acoustics GmbH", "Jan Reimes - HEAD acoustics GmbH", ""},
+		{"empty options + hyphen variant (no spaces) is a bare name: rejected", nil, "Jan Reimes-HEAD acoustics GmbH", "", "bare name"},
 
 		{"exact value match (full label)", single, "Jan Reimes - HEAD acoustics GmbH", "Jan Reimes - HEAD acoustics GmbH", ""},
 		{"exact value match, hyphen variant normalises", single, "Jan Reimes-HEAD acoustics GmbH", "Jan Reimes - HEAD acoustics GmbH", ""},

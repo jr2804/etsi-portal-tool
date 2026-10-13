@@ -37,6 +37,23 @@ type ASPXForm struct {
 	// fields needs both.
 	Selects map[string][]FormOption
 
+	// Fields is the page's visible (non-hidden) form controls with their current
+	// values, as a browser would submit them. The portal reads many of these
+	// directly (the title textbox, the committee select, the ContributionFor
+	// radio, the contact text input…), so a POST that omits them arrives with
+	// empty values and either the client- or server-side validators reject the
+	// save — the browser submits the whole form, so must the tool. Button
+	// elements are skipped (type=submit/button/image/file); radios contribute
+	// only when checked; checkboxes contribute their value when checked and the
+	// literal "on" when their value attribute is empty.
+	Fields map[string]string
+
+	// RawHTML is the page body the form was parsed from. Needed for
+	// diagnostics: the portal reports a rejected save in a script-rendered dialog
+	// whose text may not survive the Notices extraction, so the rejection path
+	// can hand the investigator the full page.
+	RawHTML string
+
 	// Notices carries the page's visible status text — anything rendered by an
 	// element whose id or class says error/message/validation/alert/warning, plus
 	// the page title. The portal answers a rejected save by re-rendering the form
@@ -81,6 +98,8 @@ func parseForm(html []byte, pageURL string) (*ASPXForm, error) {
 	f := &ASPXForm{
 		RawFields: make(map[string]string),
 		Selects:   make(map[string][]FormOption),
+		Fields:    make(map[string]string),
+		RawHTML:   string(html),
 	}
 
 	// Find the first <form> element.
@@ -133,6 +152,71 @@ func parseForm(html []byte, pageURL string) (*ASPXForm, error) {
 			text := strings.Join(strings.Fields(opt.Text()), " ")
 			f.Selects[name] = append(f.Selects[name], FormOption{Value: value, Text: text})
 		})
+	})
+
+	// Collect visible form controls: text/password inputs go in by their value,
+	// radios and checkboxes only when checked (the value, or "on" if empty),
+	// textareas by their text, selects by the selected option's value (or the
+	// first option if none carries the selected attribute — that is what a
+	// browser submits). Buttons (type=submit/button/image/reset/file) are
+	// skipped; __EVENTTARGET carries the triggered action.
+	form.Find("input").Each(func(_ int, el *goquery.Selection) {
+		typ, _ := el.Attr("type")
+		typ = strings.ToLower(typ)
+		switch typ {
+		case "hidden", "submit", "button", "image", "reset", "file":
+			return
+		case "radio":
+			if _, checked := el.Attr("checked"); !checked {
+				return
+			}
+		case "checkbox":
+			if _, checked := el.Attr("checked"); !checked {
+				return
+			}
+		}
+		name, _ := el.Attr("name")
+		if name == "" {
+			return
+		}
+		value, _ := el.Attr("value")
+		if typ == "checkbox" && value == "" {
+			value = "on"
+		}
+		if f.Fields[name] == "" {
+			f.Fields[name] = value
+		}
+	})
+	form.Find("textarea").Each(func(_ int, el *goquery.Selection) {
+		name, _ := el.Attr("name")
+		if name == "" {
+			return
+		}
+		if f.Fields[name] == "" {
+			f.Fields[name] = el.Text()
+		}
+	})
+	form.Find("select").Each(func(_ int, el *goquery.Selection) {
+		name, _ := el.Attr("name")
+		if name == "" || f.Fields[name] != "" {
+			return
+		}
+		value := ""
+		el.Find("option").EachWithBreak(func(_ int, opt *goquery.Selection) bool {
+			if _, selected := opt.Attr("selected"); selected {
+				v, _ := opt.Attr("value")
+				value = v
+				return false
+			}
+			return true
+		})
+		if value == "" {
+			// No explicit "selected": take the first option (browser behaviour).
+			if first := el.Find("option").First(); first.Length() > 0 {
+				value, _ = first.Attr("value")
+			}
+		}
+		f.Fields[name] = value
 	})
 
 	// Collect the page's visible status text: the portal reports a rejected save
@@ -190,8 +274,11 @@ func (s *FormService) PostForm(form *ASPXForm, extraFields map[string]string, tr
 		data.Set("__EVENTTARGET", trigger)
 	}
 
-	// Include original raw fields from the fetched form.
+	// Include original raw fields and visible fields from the fetched form.
 	for k, v := range form.RawFields {
+		data.Set(k, v)
+	}
+	for k, v := range form.Fields {
 		data.Set(k, v)
 	}
 

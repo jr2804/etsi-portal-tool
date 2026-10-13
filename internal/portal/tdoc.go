@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // TDocService provides access to TDoc/contribution operations on the ETSI portal.
@@ -242,6 +244,20 @@ func (s *TDocService) CreateTDoc(input TDocCreateInput) (int, string, error) {
 		"hidTitle":                      input.Title,
 		"hidAbstract":                   input.Abstract,
 		"hidlblSourcevalue":             input.Source,
+		// Visible controls the server actually binds (the hidden shadows alone
+		// are not enough -- a POST that omits them arrives with empty title,
+		// unchecked contribution-for, unselected type/committee, and a raw
+		// first-name main contact; the form's client- and server-side
+		// validators then reject the save or store garbage).
+		"Tabs$TabGeneral$txtTitle":                input.Title,
+		"Tabs$TabGeneral$txtAbstract":             input.Abstract,
+		"Tabs$TabGeneral$txtLongName":             input.LongName,
+		"Tabs$TabGeneral$txtAdditionalContactInfo": input.AdditionalContact,
+		"Tabs$TabGeneral$txtSource":              input.Source,
+		"Tabs$TabGeneral$ddlType":                fmt.Sprintf("%d", input.Type),
+		"Tabs$TabGeneral$ddlCommitte":            fmt.Sprintf("%d", input.TBID),
+		"Tabs$TabGeneral$ddlMainContact":         input.MainContact,
+		"Tabs$TabGeneral$ContributionFor":        input.ContributionFor,
 		"hidddlType":                    fmt.Sprintf("%d", input.Type),
 		"hidddlMainContact":             input.MainContact,
 		"hidddlCommitte":                fmt.Sprintf("%d", input.TBID),
@@ -324,6 +340,12 @@ func (s *TDocService) CreateTDoc(input TDocCreateInput) (int, string, error) {
 		detail := "the portal returned the form without a contribution ID"
 		if len(result.Notices) > 0 {
 			detail += "; page said: " + strings.Join(result.Notices, " | ")
+		}
+		// The real complaint often sits in a script-rendered dialog the Notices
+		// extraction cannot see, so hand the investigator the whole page.
+		dump := filepath.Join(os.TempDir(), fmt.Sprintf("etsi-portal-tool-create-rejected-%d.html", time.Now().Unix()))
+		if err := os.WriteFile(dump, []byte(result.RawHTML), 0o644); err == nil {
+			detail += fmt.Sprintf("; full response saved to %s", dump)
 		}
 		return 0, "", fmt.Errorf("create rejected (%s) — the document was NOT created; check the fields (title, source, contact, for, work item) and retry", detail)
 	}
