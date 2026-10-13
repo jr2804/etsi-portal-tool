@@ -24,7 +24,7 @@ run = "go test ./..."
 [tasks.build-release]
 description = "Cross-compile all release targets into dist/ (+ SHA256SUMS.txt)"
 shell = "bash -c"
-run = "bash scripts/release_build.sh"
+run = "bash scripts/release_build.sh \"$tag\""
 
 [tasks.publish-release]
 description = "Upload dist/ artifacts to the forge release (arg: tag, 'auto' = tag at HEAD only, 'check' = preview; needs ETSI_FORGE_TOKEN)"

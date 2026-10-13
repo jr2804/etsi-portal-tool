@@ -131,11 +131,11 @@ Examples (STQ#83, in-scope reservations):
   WKI binding: input "DTS/STQ-332" (WI code alone) -> same
   WKI binding: input "TS 104 650" (parent standard alone) -> same
   WKI binding: input "TS 104" (prefix, not a canonical form) -> fail
-  Contact:     input "Jan Reimes - HEAD acoustics GmbH" -> hidddlMainContact
+  Contact: input "Jan Reimes - HEAD acoustics GmbH" -> hidddlMainContact
                                   ="Jan Reimes - HEAD acoustics GmbH"
-  Contact:     input "Jan Reimes" (bare name) -> same (resolved via name part)
-  Contact:     input "Jan" (bare first name, prefix) -> fail
-  Contact:     two contacts named "Jan Reimes" at different orgs ->
+  Contact: input "Jan Reimes" (bare name) -> same (resolved via name part)
+  Contact: input "Jan" (bare first name, prefix) -> fail
+  Contact: two contacts named "Jan Reimes" at different orgs ->
                                   fail, list both option values
 
 ### Contribution Listing — Plain HTTP

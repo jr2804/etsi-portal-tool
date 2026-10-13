@@ -24,13 +24,13 @@ containing the matching binary under `bin/` and the offline documentation
 under `site/` — one download, no separate manual to chase.
 
 ```bash
-# Linux / macOS
-unzip etsi-portal-tool-linux-amd64.zip
+# Linux / macOS (use the version of the release you downloaded; e.g. v2026.10.19)
+unzip etsi-portal-tool-v2026.10.19-linux-amd64.zip
 ./bin/etsi-portal-tool --help
 xdg-open site/index.html   # the bundled manual, double-clickable
 
 # Windows
-Expand-Archive .\etsi-portal-tool-windows-amd64.zip
+Expand-Archive .\etsi-portal-tool-v2026.10.19-windows-amd64.zip
 .\bin\etsi-portal-tool.exe --help
 ```
 
