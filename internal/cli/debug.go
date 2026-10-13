@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/cookiejar"
+	"os"
 	"regexp"
 	"strings"
 
@@ -23,6 +24,7 @@ var (
 	debugFetchHead  int
 	debugFetchGrep  string
 	debugFetchLines int
+	debugFetchSave  string
 )
 
 var debugCmd = &cobra.Command{
@@ -90,6 +92,16 @@ when a page is large and only one table matters:
 		}
 
 		pterm.Info.Printfln("%d %s (%d bytes)", resp.StatusCode, http.StatusText(resp.StatusCode), len(body))
+		if resp.Request != nil && resp.Request.URL != nil && resp.Request.URL.String() != target {
+			pterm.Info.Printfln("followed redirects to %s", resp.Request.URL.String())
+		}
+		if debugFetchSave != "" {
+			if err := os.WriteFile(debugFetchSave, body, 0644); err != nil {
+				return fmt.Errorf("writing %s: %w", debugFetchSave, err)
+			}
+			pterm.Info.Printfln("saved to %s", debugFetchSave)
+			return nil
+		}
 		printDebugBody(string(body))
 		return nil
 	},
@@ -161,6 +173,7 @@ func init() {
 	debugFetchCmd.Flags().IntVar(&debugFetchHead, "head", 0, "Print only the first N lines (default: all)")
 	debugFetchCmd.Flags().StringVar(&debugFetchGrep, "grep", "", "Print only lines matching this regular expression")
 	debugFetchCmd.Flags().IntVar(&debugFetchLines, "context", 3, "Lines of context around each --grep match")
+	debugFetchCmd.Flags().StringVar(&debugFetchSave, "save", "", "Write the body to this file instead of printing it (for bundles and other large responses)")
 
 	debugCmd.AddCommand(debugFetchCmd)
 	RootCmd.AddCommand(debugCmd)
