@@ -312,7 +312,29 @@ Examples:
 			return err
 		}
 
-		filename, err := pc.TDocs().UploadFilePath(contribID, filePath)
+		slugTitle, _ := cmd.Flags().GetString("slug-title")
+		var filename string
+		if slugTitle == "" {
+			filename, err = pc.TDocs().UploadFilePath(contribID, filePath)
+		} else {
+			clean, changes := portal.SanitiseTitle(slugTitle)
+			if clean == "" {
+				return fmt.Errorf("--slug-title is empty after removing characters the portal cannot store")
+			}
+			for _, c := range changes {
+				pterm.Warning.Printfln("slug title adjusted for the portal (%s): %s", c.Kind, c.Detail)
+			}
+			if len(clean) > portal.SlugMaxLen {
+				pterm.Warning.Printfln("slug title is %d characters; the published file name keeps the first %d",
+					len(clean), portal.SlugMaxLen)
+			}
+			ext := ""
+			if i := strings.LastIndex(filePath, "."); i >= 0 && len(filePath)-i <= 6 {
+				ext = filePath[i:]
+			}
+			pterm.Info.Printfln("published file name will be: <UID>_%s%s", portal.SlugifyFileName(clean), ext)
+			filename, err = pc.TDocs().UploadFilePathWithTitle(contribID, filePath, slugTitle)
+		}
 		if err != nil {
 			return fmt.Errorf("uploading file to TDoc %d: %w", contribID, err)
 		}
@@ -439,6 +461,7 @@ func init() {
 	tdocCmd.AddCommand(tdocEditCmd)
 
 	// tdoc upload
+	tdocUploadCmd.Flags().String("slug-title", "", "Name the published file from this text (the portal slugs the title at upload time); the document title is restored afterwards")
 	tdocCmd.AddCommand(tdocUploadCmd)
 
 	// tdoc show

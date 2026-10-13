@@ -600,6 +600,68 @@ func (s *TDocService) UploadFilePath(contributionID int, path string) (string, e
 	return filename, nil
 }
 
+// UploadFileWithTitle uploads a file and controls the published file name.
+//
+// The portal mints `<UID>_<slug>.<ext>` from the TITLE at upload time and then
+// freezes it (later title edits do not rename the file — verified live, see
+// "Writing: the ASPX save trigger" in the protocol doc). Setting hidLongName or
+// hidFileName on the forms is ignored, so the only working way to choose a
+// published name is the title itself: this sets the title to slugTitle for the
+// upload and restores the original afterwards, leaving the document's metadata
+// untouched while the file is named from slugTitle. The title is restored even
+// when the upload fails.
+func (s *TDocService) UploadFileWithTitle(contributionID int, filename string, fileContent io.Reader, slugTitle string) error {
+	if slugTitle == "" {
+		return s.UploadFile(contributionID, filename, fileContent)
+	}
+	clean, _ := SanitiseTitle(slugTitle)
+	if clean == "" {
+		return fmt.Errorf("slug title is empty after removing characters the portal cannot store")
+	}
+
+	form, err := s.fetchCreationForm(contributionID)
+	if err != nil {
+		return fmt.Errorf("fetching contribution %d: %w", contributionID, err)
+	}
+	original := form.RawFields["hidTitle"]
+
+	if err := s.EditTDocProperties(TDocEditInput{ContributionID: contributionID, Title: clean}); err != nil {
+		return fmt.Errorf("setting the title for the file name: %w", err)
+	}
+
+	uploadErr := s.UploadFile(contributionID, filename, fileContent)
+
+	if original != "" {
+		if restoreErr := s.EditTDocProperties(TDocEditInput{ContributionID: contributionID, Title: original}); restoreErr != nil && uploadErr == nil {
+			uploadErr = fmt.Errorf("uploading succeeded but restoring the original title failed: %w", restoreErr)
+		}
+	}
+	return uploadErr
+}
+
+// UploadFilePathWithTitle is UploadFilePath with a slug title that names the
+// published file (see UploadFileWithTitle).
+func (s *TDocService) UploadFilePathWithTitle(contributionID int, path, slugTitle string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", fmt.Errorf("opening file %s: %w", path, err)
+	}
+	defer f.Close()
+
+	filename := path
+	if idx := strings.LastIndex(path, "/"); idx >= 0 {
+		filename = path[idx+1:]
+	}
+	if idx := strings.LastIndex(path, "\\"); idx >= 0 {
+		filename = path[idx+1:]
+	}
+
+	if err := s.UploadFileWithTitle(contributionID, filename, f, slugTitle); err != nil {
+		return "", err
+	}
+	return filename, nil
+}
+
 // resolveCommunityName returns the community name to fill hndCommunityName on
 // creation. It derives from the committee registry (portal.CommitteeName):
 // the registry's Name is the short code the portal expects. An unknown TBID

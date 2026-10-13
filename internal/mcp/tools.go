@@ -578,15 +578,17 @@ func Tools(d Deps) []Tool {
 		},
 		{
 			Name:        "etsi_tdoc_upload",
-			Description: "Upload a file to an existing TDoc/contribution. Mutating; requires login and write permission for the contribution's meeting. file_path is a path on the machine running this tool; the stored filename is its base name.",
+			Description: "Upload a file to an existing TDoc/contribution. Mutating; requires login and write permission for the contribution's meeting. file_path is a path on the machine running this tool; the stored filename is its base name. slug_title names the published file <UID>_<slug>.<ext> (the portal slugs the title at upload time); the document's title is restored afterwards.",
 			InputSchema: obj(map[string]any{
 				"contribution_id": prop("integer", true, "Numeric contribution ID."),
 				"file_path":       strReq("Server-side path to the file to upload."),
+				"slug_title":      prop("string", false, "Names the published file from this text (portal slug rule; title restored afterwards)"),
 			}),
 			Handler: withClient(true, func(raw json.RawMessage, pc *portal.Client) (string, error) {
 				var a struct {
 					ContributionID int    `json:"contribution_id"`
 					FilePath       string `json:"file_path"`
+					SlugTitle      string `json:"slug_title"`
 				}
 				if err := parseArgs(raw, &a); err != nil {
 					return "", err
@@ -597,7 +599,13 @@ func Tools(d Deps) []Tool {
 				if a.FilePath == "" {
 					return "", fmt.Errorf("file_path is required")
 				}
-				filename, err := pc.TDocs().UploadFilePath(a.ContributionID, a.FilePath)
+				var filename string
+				var err error
+				if a.SlugTitle != "" {
+					filename, err = pc.TDocs().UploadFilePathWithTitle(a.ContributionID, a.FilePath, a.SlugTitle)
+				} else {
+					filename, err = pc.TDocs().UploadFilePath(a.ContributionID, a.FilePath)
+				}
 				if err != nil {
 					return "", err
 				}
