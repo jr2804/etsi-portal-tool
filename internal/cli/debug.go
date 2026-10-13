@@ -12,8 +12,10 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"time"
 
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/auth"
+	"forge.etsi.org/reimes/etsi-portal-tool/internal/scraper"
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/session"
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/tlsclient"
 	"github.com/pterm/pterm"
@@ -27,6 +29,10 @@ var (
 	debugFetchSave    string
 	debugFetchData    string
 	debugFetchContent string
+
+	debugRenderSettle  int
+	debugRenderTimeout int
+	debugRenderNet     bool
 )
 
 var debugCmd = &cobra.Command{
@@ -195,6 +201,76 @@ func printDebugBody(body string) {
 	}
 }
 
+var debugRenderCmd = &cobra.Command{
+	Use:   "render <url>",
+	Short: "Render a portal page in headless Chromium; print the DOM and its requests",
+	Long: `Load a URL in a headless Chromium-family browser with the profile's session
+cookies and print the DOM after JavaScript ran — plus, with --net, every request
+the page made while loading, which reveals the XHR/fetch endpoint an SPA's data
+comes from. Once that endpoint is known the data can usually be fetched directly
+and no browser is needed at runtime.
+
+Requires a Chromium-family browser (Chrome or Edge are auto-detected; set
+CHROMEDP_BROWSER to override). Only portal.etsi.org and docbox.etsi.org URLs are
+accepted, exactly like debug fetch.
+
+Examples:
+
+  etsi-portal-tool -p <profile> debug render "https://portal.etsi.org/meetings-management/?mtgId=84544" --net
+  etsi-portal-tool -p <profile> debug render "<url>" --grep "(?i)participant" --context 3
+`,
+	Args: cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		target := args[0]
+		if err := checkDebugFetchHost(target); err != nil {
+			return err
+		}
+
+		store, err := session.NewStore(activeProfile)
+		if err != nil {
+			return fmt.Errorf("creating session store: %w", err)
+		}
+		if !store.Exists() {
+			return fmt.Errorf("no cached session for profile %q — run `auth login` first", activeProfile)
+		}
+
+		jar, err := cookiejar.New(nil)
+		if err != nil {
+			return fmt.Errorf("creating cookie jar: %w", err)
+		}
+		if err := store.Load(jar, auth.PortalBase); err != nil {
+			return fmt.Errorf("loading session: %w", err)
+		}
+		var cookies []*http.Cookie
+		cookies = append(cookies, jar.Cookies(mustParseURL(auth.PortalBase))...)
+		cookies = append(cookies, jar.Cookies(mustParseURL("https://docbox.etsi.org"))...)
+
+		result, err := scraper.Render(cmd.Context(), target, cookies, scraper.Options{
+			Settle:  time.Duration(debugRenderSettle) * time.Second,
+			Timeout: time.Duration(debugRenderTimeout) * time.Second,
+		})
+		if err != nil {
+			return err
+		}
+
+		pterm.Info.Printfln("%d request(s) observed", len(result.Requests))
+		if debugRenderNet {
+			for _, u := range result.SortedRequests() {
+				fmt.Println("NET", u)
+			}
+		}
+		if debugFetchSave != "" {
+			if err := os.WriteFile(debugFetchSave, []byte(result.HTML), 0644); err != nil {
+				return fmt.Errorf("writing %s: %w", debugFetchSave, err)
+			}
+			pterm.Info.Printfln("saved to %s", debugFetchSave)
+			return nil
+		}
+		printDebugBody(result.HTML)
+		return nil
+	},
+}
+
 func init() {
 	debugFetchCmd.Flags().IntVar(&debugFetchHead, "head", 0, "Print only the first N lines (default: all)")
 	debugFetchCmd.Flags().StringVar(&debugFetchGrep, "grep", "", "Print only lines matching this regular expression")
@@ -203,6 +279,15 @@ func init() {
 	debugFetchCmd.Flags().StringVar(&debugFetchData, "data", "", "Send a POST body instead of a GET, e.g. --data 'LastName=pabst&FirstName=' (search forms only answer a POST)")
 	debugFetchCmd.Flags().StringVar(&debugFetchContent, "content-type", "", "Content-Type for --data (default application/x-www-form-urlencoded)")
 
+	debugRenderCmd.Flags().IntVar(&debugFetchHead, "head", 0, "Print only the first N lines of the rendered DOM (default: all)")
+	debugRenderCmd.Flags().StringVar(&debugFetchGrep, "grep", "", "Print only DOM lines matching this regular expression")
+	debugRenderCmd.Flags().IntVar(&debugFetchLines, "context", 3, "Lines of context around each --grep match")
+	debugRenderCmd.Flags().StringVar(&debugFetchSave, "save", "", "Write the rendered DOM to this file instead of printing it")
+	debugRenderCmd.Flags().BoolVar(&debugRenderNet, "net", false, "Print every request the page made (reveals the XHR/fetch endpoints behind an SPA)")
+	debugRenderCmd.Flags().IntVar(&debugRenderSettle, "settle", 2, "Seconds to wait after load for late XHR round trips")
+	debugRenderCmd.Flags().IntVar(&debugRenderTimeout, "timeout", 30, "Overall timeout in seconds (browser start included)")
+
 	debugCmd.AddCommand(debugFetchCmd)
+	debugCmd.AddCommand(debugRenderCmd)
 	RootCmd.AddCommand(debugCmd)
 }

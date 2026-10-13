@@ -32,6 +32,20 @@ func NewStore(profile string) (*Store, error) {
 	return &Store{path: path}, nil
 }
 
+// etsiSSODomain is the domain the portal login spans: one session authenticates
+// portal.etsi.org AND docbox.etsi.org (the only two hosts the tool speaks to).
+// Go's cookiejar never reports Domain on the cookies it returns, so a session
+// saved through jar.Cookies() loses its domain and comes back host-only for
+// portal.etsi.org — restored sessions were then refused by docbox even though
+// the identical in-memory session (a fresh login) worked. Both Save and Load pin
+// the SSO scope explicitly; the load-side backfill also repairs session files
+// written before this existed.
+const etsiSSODomain = ".etsi.org"
+
+// docboxBase is the second host of the SSO domain; a session file must carry its
+// cookies too (the download payloads live there).
+const docboxBase = "https://docbox.etsi.org"
+
 // cookieEntry is a serializable cookie representation.
 type cookieEntry struct {
 	Name     string    `json:"name"`
@@ -43,22 +57,46 @@ type cookieEntry struct {
 	HttpOnly bool      `json:"httpOnly,omitempty"`
 }
 
-// Save serialises all cookies from the jar to the session file.
+// Save serialises the session's cookies to the session file, collecting them from
+// both hosts of the SSO domain so a docbox-issued cookie survives a restart too.
 func (s *Store) Save(jar http.CookieJar, portalURL string) error {
 	u, err := url.Parse(portalURL)
 	if err != nil {
 		return err
 	}
-	cookies := jar.Cookies(u)
-	entries := make([]cookieEntry, len(cookies))
-	for i, c := range cookies {
-		entries[i] = cookieEntry{
-			Name:     c.Name,
-			Value:    c.Value,
-			Domain:   c.Domain,
-			Path:     c.Path,
-			Secure:   c.Secure,
-			HttpOnly: c.HttpOnly,
+	docboxURL, err := url.Parse(docboxBase)
+	if err != nil {
+		return err
+	}
+
+	type key struct{ name, domain string }
+	seen := map[key]bool{}
+	var entries []cookieEntry
+	for _, host := range []*url.URL{u, docboxURL} {
+		for _, c := range jar.Cookies(host) {
+			k := key{c.Name, c.Domain}
+			if seen[k] {
+				continue
+			}
+			seen[k] = true
+			entry := cookieEntry{
+				Name:     c.Name,
+				Value:    c.Value,
+				Domain:   c.Domain,
+				Path:     c.Path,
+				Secure:   c.Secure,
+				HttpOnly: c.HttpOnly,
+			}
+			// The jar reports neither Domain nor Path, so pin the SSO scope here:
+			// a cookie without a domain must not come back host-only, or docbox
+			// refuses the restored session.
+			if entry.Domain == "" {
+				entry.Domain = etsiSSODomain
+			}
+			if entry.Path == "" {
+				entry.Path = "/"
+			}
+			entries = append(entries, entry)
 		}
 	}
 	data, err := json.MarshalIndent(entries, "", "  ")
@@ -90,11 +128,18 @@ func (s *Store) Load(jar http.CookieJar, portalURL string) error {
 
 	cookies := make([]*http.Cookie, len(entries))
 	for i, e := range entries {
+		domain, path := e.Domain, e.Path
+		if domain == "" {
+			domain = etsiSSODomain // legacy session files: scope host-less cookies to the SSO domain
+		}
+		if path == "" {
+			path = "/"
+		}
 		cookies[i] = &http.Cookie{
 			Name:     e.Name,
 			Value:    e.Value,
-			Domain:   e.Domain,
-			Path:     e.Path,
+			Domain:   domain,
+			Path:     path,
 			Secure:   e.Secure,
 			HttpOnly: e.HttpOnly,
 		}

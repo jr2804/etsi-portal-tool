@@ -328,6 +328,38 @@ Usage: `etsi-portal-tool debug fetch <url> [flags]`
 | `-h, --help` | `bool` | — | help for fetch |
 | `--save` | `string` | — | Write the body to this file instead of printing it (for bundles and other large responses) |
 
+### `debug render`
+
+Load a URL in a headless Chromium-family browser with the profile's session
+cookies and print the DOM after JavaScript ran — plus, with --net, every request
+the page made while loading, which reveals the XHR/fetch endpoint an SPA's data
+comes from. Once that endpoint is known the data can usually be fetched directly
+and no browser is needed at runtime.
+
+Requires a Chromium-family browser (Chrome or Edge are auto-detected; set
+CHROMEDP_BROWSER to override). Only portal.etsi.org and docbox.etsi.org URLs are
+accepted, exactly like debug fetch.
+
+Usage: `etsi-portal-tool debug render <url> [flags]`
+
+Examples:
+
+```text
+etsi-portal-tool -p <profile> debug render "https://portal.etsi.org/meetings-management/?mtgId=84544" --net
+etsi-portal-tool -p <profile> debug render "<url>" --grep "(?i)participant" --context 3
+```
+
+| Flag | Type | Default | Description |
+| ---- | ---- | ------- | ----------- |
+| `--context` | `int` | `3` | Lines of context around each --grep match |
+| `--grep` | `string` | — | Print only DOM lines matching this regular expression |
+| `--head` | `int` | — | Print only the first N lines of the rendered DOM (default: all) |
+| `-h, --help` | `bool` | — | help for render |
+| `--net` | `bool` | — | Print every request the page made (reveals the XHR/fetch endpoints behind an SPA) |
+| `--save` | `string` | — | Write the rendered DOM to this file instead of printing it |
+| `--settle` | `int` | `2` | Seconds to wait after load for late XHR round trips |
+| `--timeout` | `int` | `30` | Overall timeout in seconds (browser start included) |
+
 ## `diagnose`
 
 Full login + session diagnostic report
