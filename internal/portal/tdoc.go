@@ -368,12 +368,27 @@ var TDocMetadataFields = []struct{ Field, Key string }{
 
 // TDocMetadataValue returns the curated raw-field value, ok=false when the
 // field is absent, empty or the placeholder "0" (the show-table filtering).
+// tDocFieldFallbacks lists, per curated field, the alternative raw fields used when
+// the primary one is empty. The source is the case that matters: the portal leaves
+// `hidSource` empty on many contributions and renders the organisation it displays
+// from `hidlblSourcevalue` instead (verified live on 344976, 344843 and 342949 — the
+// report build read an empty Source even though the cover page named one).
+var tDocFieldFallbacks = map[string][]string{
+	"hidSource": {"hidlblSourcevalue"},
+}
+
+// TDocMetadataValue returns the curated raw-field value, ok=false when no candidate
+// field carries anything (absent, empty or the placeholder "0" — the show-table
+// filtering). Candidates come from tDocFieldFallbacks, primary field first.
 func TDocMetadataValue(raw map[string]string, field string) (string, bool) {
-	v, ok := raw[field]
-	if !ok || v == "" || v == "0" {
-		return "", false
+	for _, candidate := range append([]string{field}, tDocFieldFallbacks[field]...) {
+		v, ok := raw[candidate]
+		if !ok || v == "" || v == "0" {
+			continue
+		}
+		return v, true
 	}
-	return v, true
+	return "", false
 }
 
 // GetTDocMetadata fetches a contribution's ContributionCreation form and

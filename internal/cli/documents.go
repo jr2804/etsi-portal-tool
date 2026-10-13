@@ -20,6 +20,8 @@ var (
 	docOverwrite    bool
 	docFilterType   string
 	docFilterText   string
+	docListJSON     bool
+	docGetJSON      bool
 	docHead         int
 	docTail         int
 	docNbr          int
@@ -101,6 +103,10 @@ Examples:
 		// Apply custom pagination: --head, --tail, --nbr.
 		tdocs = applyPagination(tdocs)
 
+		if docListJSON {
+			return printJSON(tdocs)
+		}
+
 		headers := []string{"UID", "Type", "Status", "Title", "DL-ID"}
 		rows := make([][]string, 0, len(tdocs))
 		for _, doc := range tdocs {
@@ -159,12 +165,15 @@ Examples:
 			}
 
 			pterm.DefaultSection.Println(fmt.Sprintf("TDoc %s", uid))
+			if docGetJSON {
+				return printJSON(form.RawFields)
+			}
 			rows := [][]string{
 				{"UID", form.RawFields["hidUID"]},
 				{"Numeric ID", uid},
 				{"Title", form.RawFields["hidTitle"]},
 				{"Status", form.RawFields["hidStatusValue"]},
-				{"Source", form.RawFields["hidSource"]},
+				{"Source", sourceValue(form.RawFields)},
 				{"Type", form.RawFields["hidddlType"]},
 				{"Meeting", form.RawFields["hidNewMeetingDetails"]},
 			}
@@ -194,10 +203,24 @@ Examples:
 		}
 		spinner.Success(fmt.Sprintf("Found %s in %s", uid, found.Meeting))
 
+		if docGetJSON {
+			return printJSON(*found)
+		}
+
 		pterm.DefaultSection.Println(fmt.Sprintf("TDoc %s", found.UID))
 		pterm.DefaultTable.WithBoxed().WithData(tdocLookupRows(*found)).Render()
 		return nil
 	},
+}
+
+// sourceValue reads the contribution's source through the curated-field rule, so
+// the hidlblSourcevalue fallback applies (the portal leaves hidSource empty on many
+// contributions while still displaying the organisation).
+func sourceValue(raw map[string]string) string {
+	if v, ok := portal.TDocMetadataValue(raw, "hidSource"); ok {
+		return v
+	}
+	return ""
 }
 
 // tdocLookupRows builds the `documents get <display-UID>` table from the list
@@ -412,6 +435,7 @@ func init() {
 	documentsListCmd.Flags().IntVar(&docHead, "head", 0, "Show only the first N documents")
 	documentsListCmd.Flags().IntVar(&docTail, "tail", 0, "Show only the last N documents")
 	documentsListCmd.Flags().IntVar(&docNbr, "nbr", 0, "Show every Nth document (e.g. --nbr 10 for one per 10)")
+	documentsListCmd.Flags().BoolVar(&docListJSON, "json", false, "Print the documents as JSON (includes each row's source, which the table omits)")
 
 	// documents get flags — no longer needed, UID is self-resolving
 	// (kept for backward compatibility but unused)
@@ -424,6 +448,8 @@ func init() {
 	// (the UID resolution searches all committees). Kept for muscle-memory
 	// parity with `documents list -m <id> -t <tc>`.
 	documentsDownloadCmd.Flags().StringVarP(&docMeetingID, "meeting-id", "m", "", "Ignored — UID alone is sufficient (kept for parity with `documents list`)")
+
+	documentsGetCmd.Flags().BoolVar(&docGetJSON, "json", false, "Print JSON: the raw contribution form fields (numeric ID) or the contribution-list row (display UID)")
 	documentsDownloadCmd.Flags().StringVarP(&docTC, "tc", "t", "", "Ignored — UID alone is sufficient (kept for parity with `documents list`)")
 	documentsDownloadCmd.Flags().MarkHidden("meeting-id")
 

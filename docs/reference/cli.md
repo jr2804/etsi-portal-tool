@@ -386,6 +386,7 @@ etsi-portal-tool documents get 339450
 | Flag | Type | Default | Description |
 | ---- | ---- | ------- | ----------- |
 | `-h, --help` | `bool` | — | help for get |
+| `--json` | `bool` | — | Print JSON: the raw contribution form fields (numeric ID) or the contribution-list row (display UID) |
 
 ### `documents list`
 
@@ -412,6 +413,7 @@ etsi-portal-tool documents list -m 82821 -t stq --search "agenda"
 | ---- | ---- | ------- | ----------- |
 | `--head` | `int` | — | Show only the first N documents |
 | `-h, --help` | `bool` | — | help for list |
+| `--json` | `bool` | — | Print the documents as JSON (includes each row's source, which the table omits) |
 | `-m, --meeting-id` | `string` | — | Meeting ID (from meetings list) |
 | `--nbr` | `int` | — | Show every Nth document (e.g. --nbr 10 for one per 10) |
 | `--search` | `string` | — | Filter by title/UID text |
