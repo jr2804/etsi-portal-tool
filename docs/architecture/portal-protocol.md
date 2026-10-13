@@ -33,6 +33,8 @@ portal.etsi.org runs on:
 | `/ngppapp/ContributionPortlet.aspx` | GET/POST | **Committee-wide** TDoc list (ignores `MeetingID`) | ✅ Works (plain HTTP) |
 | `/ngppapp/ContributionSearchForm.aspx` | GET/POST | TDoc list **for one meeting** (`?MeetingId=<id>`) | ✅ Works (plain HTTP) |
 | `/TDocOutput/TDoc.aspx` | GET | Download TDoc by numeric ID | ✅ Works |
+| `/Portal_WI/form1.asp` | GET | Work Programme list for a committee (`?tbid=<T>&SubTB=<T>,<S>&Alone=1`); each row links to the report page | ✅ Works (needs a session) |
+| `/webapp/WorkProgram/Report_WorkItem.asp` | GET | Work item report: the full record for one `?WKI_ID=<id>`; **public**, and the only page that renders the rapporteur given-first | ✅ Works (no session) |
 
 ### Authentication Flow
 

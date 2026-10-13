@@ -22,7 +22,14 @@ var workitemsCmd = &cobra.Command{
 	Long: `List active work items (WIs) for a committee from the ETSI Work Programme.
 
 Scrapes the server-rendered HTML table at Portal_WI/form1.asp.
-Shows WI code, title, version, current status, next status, and rapporteur.
+Shows WI code, ETSI number, title, version, current status, next status, rapporteur,
+WKI-ID and sub-committee. An ETSI number the portal has not assigned yet is shown as
+"number not yet assigned".
+
+The rapporteur is listed exactly as this page publishes it — surname first
+("Schevciw Andre"). The report page renders the same person given first, so use
+'workitems show <WKI-ID>' when the name order matters. The table truncates long
+cells to your terminal width; '--json' returns the full records.
 
 Examples:
 
