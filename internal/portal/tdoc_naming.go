@@ -2,24 +2,33 @@ package portal
 
 import (
 	"fmt"
-	"path/filepath"
 	"strings"
 	"unicode"
 )
 
-// This file implements the portal's own naming rules, verified against the live
-// forms (2026-10-13):
+// This file implements the portal's own naming rules, verified against live data
+// (2026-10-13):
 //
-//   - Titles: the ASPX handler silently DROPS characters outside printable
-//     ASCII (a title posted with percent-encoded "(tm)"/"(R)" comes back without
-//     them), and stores whitespace as typed. Sending a title the portal will
-//     alter means the document does not say what the caller asked for, so the
-//     tool applies the portal's rule itself and reports what it changed.
-//   - Filenames: the contribution upload form's `hidFileName` field is the
-//     trailing half of the published file name (`<UID>_<filename>`; the manual
-//     flow fills it from the uploaded file). The portal's convention there is a
-//     slug: spaces become underscores, special characters are dropped, case is
-//     preserved.
+//   - Titles: the ASPX handler silently DROPS characters outside printable ASCII
+//     (a title posted with percent-encoded "(tm)"/"(R)" comes back without them),
+//     and stores whitespace as typed. Sending a title the portal will alter means
+//     the document does not say what the caller asked for, so the tool applies the
+//     portal's rule itself and reports what it changed.
+//   - Published file names (`<UID>_<slug>.<ext>`): the slug is derived from the
+//     TITLE. Verified by comparing the portal's own published names against their
+//     titles (see tdoc_slug_portal_test.go): take the first SlugMaxLen characters
+//     of the *raw* title, then map every character — ASCII letters and digits and
+//     the hyphen are kept, everything else (spaces, dots, slashes, parentheses,
+//     quotes, ampersands, (tm), non-ASCII) becomes an underscore. Nothing is
+//     collapsed, trimmed or dropped, and the extension comes from the uploaded
+//     file, not from the title.
+//
+// Note when comparing titles: the portal's *listing* collapses whitespace, while
+// the form field (hidTitle) keeps it. Slug comparisons must use hidTitle.
+
+// SlugMaxLen is how much of a title the portal keeps when building a published
+// file name. Longer titles are cut mid-word.
+const SlugMaxLen = 60
 
 // TitleChange describes one adjustment SanitiseTitle made, so callers can tell
 // the user instead of silently altering a document title.
@@ -79,34 +88,27 @@ func quoteRunes(rs []rune) string {
 	return strings.Join(parts, ", ")
 }
 
-// SlugifyFileName turns a title or file name into the portal's filename slug:
-// letters and digits are kept with their case, whitespace becomes a single
-// underscore, every other character is dropped, and runs of underscores collapse.
-// A file extension is preserved.
-func SlugifyFileName(s string) string {
-	dir, ext := splitExt(s)
-	_ = dir
+// SlugifyFileName reproduces the portal's published-name slug for a title: the
+// first SlugMaxLen characters, with letters/digits/hyphens kept and every other
+// character turned into an underscore. Callers that append an extension do so
+// themselves — the portal takes it from the uploaded file.
+func SlugifyFileName(title string) string {
+	if len(title) > SlugMaxLen {
+		title = title[:SlugMaxLen]
+	}
 	var b strings.Builder
-	b.Grow(len(s))
-	lastUnderscore := false
-	for _, r := range s[:len(s)-len(ext)] {
+	b.Grow(len(title))
+	for _, r := range title {
 		switch {
-		case unicode.IsLetter(r) && r < 128, unicode.IsDigit(r) && r < 128:
+		case r == '-':
 			b.WriteRune(r)
-			lastUnderscore = false
-		case r == ' ' || r == '\t' || r == '\n' || r == '\r' || r == '_' || r == '-' || r == '.' ||
-			r == '/' || r == '\\' || r == ':' || r == '|':
-			// Separator-ish characters become a single underscore; a path separator
-			// must not survive into a file name.
-			if !lastUnderscore && b.Len() > 0 {
-				b.WriteByte('_')
-				lastUnderscore = true
-			}
+		case r < 128 && (unicode.IsLetter(r) || unicode.IsDigit(r)):
+			b.WriteRune(r)
 		default:
-			// dropped: parentheses, commas, (tm), (R), slashes, everything else
+			b.WriteByte('_')
 		}
 	}
-	return strings.Trim(b.String(), "_") + ext
+	return b.String()
 }
 
 // sanitiseTitleOrKeep applies the portal's title rule and falls back to the raw
@@ -116,25 +118,4 @@ func sanitiseTitleOrKeep(title string) string {
 		return clean
 	}
 	return title
-}
-
-// splitExt returns a trailing file extension and the stem it belongs to. A dot is
-// only treated as an extension separator when what follows looks like one (ASCII
-// letters/digits, at most five of them) — otherwise a title such as
-// "DTS/STQ-326 v0.3.1 (TS 104 234)" would lose everything after "v0.3".
-func splitExt(s string) (string, string) {
-	ext := filepath.Ext(s)
-	if ext == "" {
-		return s, ""
-	}
-	body := ext[1:]
-	if body == "" || len(body) > 5 {
-		return s, ""
-	}
-	for _, r := range body {
-		if r > 127 || !(unicode.IsLetter(r) || unicode.IsDigit(r)) {
-			return s, ""
-		}
-	}
-	return s[:len(s)-len(ext)], ext
 }

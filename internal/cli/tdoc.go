@@ -122,6 +122,10 @@ options listed, so mis-attribution is impossible.
 			}
 			pterm.Info.Printfln("submitting title: %q", clean)
 		}
+		if clean, _ := portal.SanitiseTitle(title); len(clean) > portal.SlugMaxLen {
+			pterm.Warning.Printfln("title is %d characters; the published file name keeps the first %d and will read: %s.<ext>",
+				len(clean), portal.SlugMaxLen, portal.SlugifyFileName(clean))
+		}
 
 		// No built-in defaults: an unset source/contact is an error, not
 		// someone else's identity.
@@ -228,6 +232,10 @@ Examples:
 				pterm.Warning.Printfln("title adjusted for the portal (%s): %s", c.Kind, c.Detail)
 			}
 			pterm.Info.Printfln("submitting title: %q", clean)
+		}
+		if clean, _ := portal.SanitiseTitle(title); len(clean) > portal.SlugMaxLen {
+			pterm.Warning.Printfln("title is %d characters; the published file name keeps the first %d and will read: %s.<ext>",
+				len(clean), portal.SlugMaxLen, portal.SlugifyFileName(clean))
 		}
 
 		input := portal.TDocEditInput{

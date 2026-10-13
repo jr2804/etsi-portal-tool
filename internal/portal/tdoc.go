@@ -540,7 +540,7 @@ func (s *TDocService) UploadFile(contributionID int, filename string, fileConten
 	extraFields := map[string]string{
 		"hidContributionId":             fmt.Sprintf("%d", contributionID),
 		"hidAction":                     "UPLOAD",
-		"hidFileName":                   SlugifyFileName(filename),
+		"hidFileName":                   filename,
 		"hidIsForced":                   "0",
 		"hidIsLate":                     "0",
 		"hidToggleValue":                "0",

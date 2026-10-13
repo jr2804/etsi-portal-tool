@@ -202,11 +202,13 @@ Examples:
 			spinner.Fail(fmt.Sprintf("Could not resolve %s", uid))
 			return fmt.Errorf("resolving %s: %w", uid, err)
 		}
-		spinner.Success(fmt.Sprintf("Found %s in %s", uid, found.Meeting))
-
 		if docGetJSON {
+			// Machine-readable output: stop the spinner without a status line, so the
+			// caller can pipe the JSON straight into a parser.
+			spinner.Stop()
 			return printJSON(*found)
 		}
+		spinner.Success(fmt.Sprintf("Found %s in %s", uid, found.Meeting))
 
 		pterm.DefaultSection.Println(fmt.Sprintf("TDoc %s", found.UID))
 		pterm.DefaultTable.WithBoxed().WithData(tdocLookupRows(*found)).Render()

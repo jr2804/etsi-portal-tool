@@ -117,16 +117,24 @@ Two further facts from the same investigation:
   `…$ddlMainContact`, the `…$ContributionFor` radio and the rest. `ASPXForm.Fields`
   captures them (buttons skipped, `selected`/`checked` semantics) and `PostForm`
   sends both sets.
-- **The published file name is `hidLongName`, and the portal derives it itself at
-  upload time** — it is `<UID>_<slugged title>.<ext>`, where the slug comes from the
-  *title* (not from the uploaded file: 344976's file was `STQ-327v0133.zip` but its
-  name is `STQ(26)083009_Draft_-_DTS_STQ-326__v0_3_1__TS_104_234____M-Measure_framewo.zip`).
-  Verified: posting `hidLongName`/`hidFileName` on the create or edit form is
-  accepted and then ignored (readback stays empty), so a file-less record correctly
-  shows as `STQ(26)083013_` and the tool offers no filename flag — the lever for a
-  different published name is the title, which the tool sanitises and slug-validates.
-  The upload page's `hidFileName` is populated by JavaScript when a file is chosen and
-  rendered back into `lblFileName` by its own postback, so it cannot be pre-set either.
+- **The published file name is `hidLongName` = `<UID>_<slug>.<ext>`, derived by the
+  portal from the TITLE at upload time.** Posting it (or the upload page's
+  `hidFileName`, which its JavaScript fills from the chosen file) on the create or
+  edit form is accepted and then ignored — so a file-less record correctly shows as
+  `STQ(26)083013_`, and the lever for a different published name is the title.
+- **The slug rule (verified against nine live published names):** take the first
+  **60** characters of the *raw* title, then map each character — ASCII letters,
+  digits and `-` are kept, everything else (space, `.`, `/`, `(`…, `"`, `&`, `™`,
+  non-ASCII) becomes `_`. Nothing is collapsed, trimmed or dropped, so two spaces
+  give two underscores, and a 60-character cut can land mid-word. The extension comes
+  from the uploaded file. Implemented as `SlugifyFileName` (see
+  `internal/portal/tdoc_slug_portal_test.go` for the live pairs), and used by the CLI
+  to warn when a title is long enough to be truncated.
+  **Compare against `hidTitle`, not the listing's title:** the portal's *list*
+  collapses whitespace, which silently breaks a slug comparison. One documented
+  exception (STQ(26)083004) is a title that appears to have been edited after its
+  file was published — a dropped stop word is ruled out, because STQ(26)000001 keeps
+  `of` in `Updated_Draft_of_TR_103_138`.
 - **Titles are ASCII-only in practice**: a title posted with `%E2%84%A2` (`™`) or
   `%C2%AE` (`®`) comes back stripped to plain characters, so a document title
   cannot carry trademarks. The POST is correct; the portal drops them. The tool

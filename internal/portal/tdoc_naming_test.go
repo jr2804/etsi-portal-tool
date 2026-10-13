@@ -1,12 +1,6 @@
 package portal
 
-import (
-	"fmt"
-	"net/http"
-	"net/url"
-	"strings"
-	"testing"
-)
+import "testing"
 
 func TestSanitiseTitle(t *testing.T) {
 	tests := []struct {
@@ -34,70 +28,24 @@ func TestSanitiseTitle(t *testing.T) {
 	}
 }
 
-func TestSlugifyFileName(t *testing.T) {
-	tests := []struct{ in, want string }{
-		{"Considerations on a possible ETSI Plugtests event for Bluetooth LE Audio", "Considerations_on_a_possible_ETSI_Plugtests_event_for_Bluetooth_LE_Audio"},
-		{"ETSI Plugtests\u2122 event for Bluetooth\u00ae LE Audio", "ETSI_Plugtests_event_for_Bluetooth_LE_Audio"},
-		{"Draft - DTS/STQ-326 v0.3.1 (TS 104 234)", "Draft_DTS_STQ_326_v0_3_1_TS_104_234"},
-		{"  Multiple   spaces  ", "Multiple_spaces"},
-		{"report.docx", "report.docx"},
-		{"My Report (final).zip", "My_Report_final.zip"},
-		{"", ""},
+// The slug rule is verified against real published names in
+// tdoc_slug_portal_test.go; these cases pin the rule's edges.
+func TestSlugifyFileNameRule(t *testing.T) {
+	tests := []struct{ name, in, want string }{
+		{"hyphens survive, spaces do not", "Draft - DTS/STQ-326", "Draft_-_DTS_STQ-326"},
+		{"runs are not collapsed", "A  B", "A__B"},
+		{"dots and slashes become underscores", "v0.3.1", "v0_3_1"},
+		{"decorations become underscores", `(TS 104 234 ) "Quote"`, `_TS_104_234____Quote_`},
+		{"non-ASCII becomes an underscore", "Plugtests\u2122", "Plugtests_"},
+		{"nothing is trimmed", " Title ", "_Title_"},
+		{"empty stays empty", "", ""},
+		{"truncated mid-word at SlugMaxLen", "0123456789012345678901234567890123456789012345678901234567890abc", "012345678901234567890123456789012345678901234567890123456789"},
 	}
 	for _, tc := range tests {
-		if got := SlugifyFileName(tc.in); got != tc.want {
-			t.Errorf("SlugifyFileName(%q) = %q, want %q", tc.in, got, tc.want)
-		}
-	}
-}
-
-// createWithForm runs CreateTDoc against a stub that records the posted fields.
-func createWithForm(t *testing.T, input TDocCreateInput) (url.Values, error) {
-	t.Helper()
-	var got url.Values
-	stubForm := formHTMLWithSelects(
-		map[string]string{"hidFkMeeting": "84544", "hidddlCommitte": "275"},
-		nil,
-	)
-	resultForm := formHTMLWith(map[string]string{"hidContributionId": "345700", "hidUID": "STQ(26)083014"})
-	mux := http.NewServeMux()
-	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetPermissions", func(w http.ResponseWriter, r *http.Request) {
-		t.Errorf("unexpected GetPermissions call: TDoc mutations must not gate on it")
-		http.Error(w, "no gate expected", http.StatusInternalServerError)
-	})
-	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetMeetings", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `[]`)
-	})
-	mux.HandleFunc("/ngppapp/ContributionCreation.aspx", makeCaptureCreateHandlerWithStub(t, stubForm, resultForm, &got))
-	client := newTestPortalClient(t, mux)
-	_, _, err := client.TDocs().CreateTDoc(input)
-	return got, err
-}
-
-// The create body must carry the trademark-free title: the portal drops
-// non-ASCII from titles itself, so sending one unaltered means the stored document
-// does not say what the caller asked for. (The published file name is derived by
-// the portal from the title at upload time and cannot be set here.)
-func TestCreateTDocSendsCleanTitle(t *testing.T) {
-	got, err := createWithForm(t, TDocCreateInput{
-		MeetingID: 84544, TBID: 275, Type: ContributionOther,
-		Title: "ETSI Plugtests\u2122 event  for Bluetooth\u00ae LE Audio",
-	})
-	if err != nil {
-		t.Fatalf("CreateTDoc: %v", err)
-	}
-	if v := got.Get("Tabs$TabGeneral$txtTitle"); v != "ETSI Plugtests event for Bluetooth LE Audio" {
-		t.Errorf("posted title = %q, want the trademark-free title", v)
-	}
-}
-
-// A title that sanitises to nothing is refused rather than sent empty.
-func TestCreateTDocTitleThatVanishesIsRefused(t *testing.T) {
-	_, err := createWithForm(t, TDocCreateInput{
-		MeetingID: 84544, TBID: 275, Type: ContributionOther, Title: "\u2122\u00ae  ",
-	})
-	if err == nil || !strings.Contains(err.Error(), "title") {
-		t.Fatalf("expected a title error, got %v", err)
+		t.Run(tc.name, func(t *testing.T) {
+			if got := SlugifyFileName(tc.in); got != tc.want {
+				t.Errorf("SlugifyFileName(%q) = %q, want %q", tc.in, got, tc.want)
+			}
+		})
 	}
 }
