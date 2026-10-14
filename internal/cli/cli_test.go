@@ -60,8 +60,8 @@ func TestRootCmdHasPersistentFlags(t *testing.T) {
 func TestRootCmdHasSubcommands(t *testing.T) {
 	expected := []string{
 		"auth", "meetings", "tdoc", "documents", "download",
-		"tc", "vault", "serve", "diagnose", "form", "register",
-		"contrib", "workitems",
+		"tc", "vault", "serve", "diagnose", "register",
+		"workitems",
 	}
 
 	for _, name := range expected {
@@ -176,8 +176,8 @@ func TestSubcommandTree(t *testing.T) {
 		{"register", "person"},
 		{"register", "whoami"},
 		{"register", "roles"},
-		{"form", "test"},
-		{"form", "submit"},
+		{"register", "permissions"},
+		{"register", "list"},
 		{"workitems", "list"},
 	}
 

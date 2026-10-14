@@ -7,8 +7,8 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/PuerkitoBio/goquery"
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/auth"
+	"github.com/PuerkitoBio/goquery"
 )
 
 // ResolveUID resolves a display UID (e.g. "STQ(26)082029") to a ScrapedTDoc
@@ -251,27 +251,4 @@ func extractFilename(resp *http.Response, uid string) string {
 		ext = ".xml"
 	}
 	return fmt.Sprintf("tdoc_%s%s", uid, ext)
-}
-
-// DumpContributionHTML fetches the raw HTML of the contribution portlet
-// for debugging purposes. Uses plain HTTP (no browser needed).
-func (s *DocumentService) DumpContributionHTML(tbid int, meetingID string) (string, error) {
-	baseURL := s.client.authURL("")
-	pageURL := fmt.Sprintf("%s/ngppapp/ContributionPortlet.aspx?tbid=%d&MeetingID=%s&Alone=1",
-		baseURL, tbid, meetingID)
-
-	html, err := s.fetchPage(pageURL)
-	if err != nil {
-		return "", fmt.Errorf("fetching contribution page: %w", err)
-	}
-
-	// If there's a page-size dropdown, postback to "All" for complete data.
-	if strings.Contains(string(html), `ddlNbItemsPerPage`) {
-		html, err = s.postbackAll(pageURL, string(html))
-		if err != nil {
-			return "", fmt.Errorf("postback to select all items: %w", err)
-		}
-	}
-
-	return string(html), nil
 }

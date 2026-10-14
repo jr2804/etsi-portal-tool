@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -449,44 +448,4 @@ func OpenInBrowser(url string) error {
 // isZIPFile checks if a filename has a .zip extension.
 func isZIPFile(name string) bool {
 	return strings.HasSuffix(strings.ToLower(name), ".zip")
-}
-
-// WriteFileFromURL downloads a URL and saves it to a file.
-func WriteFileFromURL(client *http.Client, url, destPath string, referer string) error {
-	req, err := http.NewRequest(http.MethodGet, url, nil)
-	if err != nil {
-		return err
-	}
-	if referer != "" {
-		req.Header.Set("Referer", referer)
-	}
-	req.Header.Set("Accept", "application/pdf,application/*,*/*")
-
-	resp, err := client.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("HTTP %d", resp.StatusCode)
-	}
-
-	data, err := io.ReadAll(io.LimitReader(resp.Body, 50<<20))
-	if err != nil {
-		return err
-	}
-
-	return os.WriteFile(destPath, data, 0644)
-}
-
-// DefaultDownloadOptions returns sensible default options.
-func DefaultDownloadOptions() *DownloadOptions {
-	return &DownloadOptions{
-		ExtractZIP:  false,
-		MaxDocs:     0,
-		Concurrency: 1,
-		Overwrite:   false,
-		OpenAfter:   false,
-	}
 }

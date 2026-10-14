@@ -26,7 +26,6 @@ flowchart TB
 
   subgraph adapters [Adapters]
     AUTH["internal/auth<br/>EOL login, cookies, session"]
-    SCR["internal/scraper<br/>headless Chrome (optional)"]
     TLS["internal/tlsclient"]
   end
 
@@ -63,7 +62,6 @@ flowchart TB
 | `internal/vault` | Argon2id + AES-256-GCM encrypted credential fallback |
 | `internal/secretspec` | SecretSpec SDK wrapper (only compiled with `-tags embed_lib`) |
 | `internal/session` | the cached session file per profile |
-| `internal/scraper` | headless-Chrome DOM scraping, used only where no HTTP path exists |
 | `internal/mcp` | typed MCP tools over stdio, thin wrappers over `internal/portal` |
 | `internal/web` | local web GUI (Chi + templates + HTMX) with a PWA manifest |
 | `internal/cli` | flag parsing, terminal UX, and the wiring that injects credentials into the surfaces |
