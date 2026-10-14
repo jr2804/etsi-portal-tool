@@ -409,6 +409,45 @@ func Tools(d Deps) []Tool {
 			}),
 		},
 		{
+			Name:        "etsi_register_list",
+			Description: "List the registered participants of a meeting (the chair's roster): name, e-mail, phone, organisation, role and presence state (face-to-face vs online, attended vs not). Results are paginated automatically. Requires login.",
+			InputSchema: obj(map[string]any{
+				"meeting_id": prop("integer", true, "Numeric meeting ID."),
+				"presence":   prop("string", false, "Filter by registration mode: f2f | online (default: all)."),
+				"role":       prop("string", false, "Filter by role code: Delegate | Chairman | ViceChairman | Staff (default: all)."),
+				"limit":      prop("integer", false, "Cap the number of returned participants (default: no cap)."),
+			}),
+			Handler: withClient(true, func(raw json.RawMessage, pc *portal.Client) (string, error) {
+				var a struct {
+					MeetingID int    `json:"meeting_id"`
+					Presence  string `json:"presence"`
+					Role      string `json:"role"`
+					Limit     int    `json:"limit"`
+				}
+				if err := parseArgs(raw, &a); err != nil {
+					return "", err
+				}
+				if a.MeetingID <= 0 {
+					return "", fmt.Errorf("meeting_id is required")
+				}
+				opts := &portal.ListParticipantsOptions{Role: a.Role, Limit: a.Limit}
+				switch strings.ToLower(a.Presence) {
+				case "", "all":
+				case "f2f", "face-to-face", "facetoface":
+					opts.PresenceType = portal.PresenceTypeFaceToFace
+				case "online", "remote":
+					opts.PresenceType = portal.PresenceTypeOnline
+				default:
+					return "", fmt.Errorf("unknown presence %q (want f2f|online|all)", a.Presence)
+				}
+				participants, err := pc.Participants().List(a.MeetingID, opts)
+				if err != nil {
+					return "", err
+				}
+				return marshal(participants)
+			}),
+		},
+		{
 			Name:        "etsi_workitem_show",
 			Description: "Show one work item's full record from its portal report page (public): reference, ETSI number, technical body, status, creation date, rapporteur (given-first, unlike the list), technical officer, harmonised-standard flag, full title, scope, supporting organisations and keywords. Take the wki_id from etsi_workitems.",
 			InputSchema: obj(map[string]any{

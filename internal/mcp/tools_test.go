@@ -122,6 +122,33 @@ func newStubDeps(t *testing.T) *stubDeps {
 			w.Header().Set("Content-Type", "application/json")
 			fmt.Fprint(w, `[{"Code":"D","Key":1,"Name":"Delegate","Selected":false},{"Code":"CH","Key":2,"Name":"Chair","Selected":false}]`)
 		},
+		meetingsSvc + "/GetParticipants": func(w http.ResponseWriter, r *http.Request) {
+			// Synthetic roster: one delegate, one online chair. Never paste a
+			// real participant record here (see .agents/POLICIES.md, Boundaries).
+			w.Header().Set("Content-Type", "application/json; charset=utf-8")
+			fmt.Fprint(w, `[`+
+				`{"ActiveUser":false,"EOL":null,"Email":"a.sample@example.org","Firstname":"Alex",`+
+				`"FreeText":null,"HiringOrganisation":{"Country":{"Code":"XX","Name":"EXAMPLAND"},"Id":4242,`+
+				`"Name":"Example Research Institute","ShortName":"Example Institute","Statuses":[{"Category":"ADMIN",`+
+				`"Code":"MEMBER","Description":"ETSI Full member","Order":10}]},"JobTitle":null,`+
+				`"LastPresenceConfirmationBy":null,"LastPresenceConfirmationDate":null,"Lastname":"Sample",`+
+				`"MobilePhone":"+15550100","ParticipantId":1000001,"PersonId":100002,"PresenceStatus":0,`+
+				`"PresenceType":1,"RegistrantKey":null,"RegistrationDate":"\/Date(1700000000000+0200)\/",`+
+				`"RepresentingOrganisation":{"Country":{"Code":"XX","Name":"EXAMPLAND"},"Id":4242,`+
+				`"Name":"Example Research Institute","ShortName":"Example Institute","Statuses":[]},`+
+				`"Role":{"BadgeName":"Delegate","Code":"Delegate","Colour":"#4472c4","Key":null,"Name":"Delegate"},`+
+				`"Title":"Dr.","Token":"00000000-0000-0000-0000-000000000000"},`+
+				`{"ActiveUser":false,"EOL":null,"Email":"b.sample@example.org","Firstname":"Bea",`+
+				`"FreeText":null,"HiringOrganisation":{"Country":{"Code":"XX","Name":"EXAMPLAND"},"Id":4242,`+
+				`"Name":"Example Research Institute","ShortName":"Example Institute","Statuses":[]},"JobTitle":null,`+
+				`"LastPresenceConfirmationBy":null,"LastPresenceConfirmationDate":null,"Lastname":"Sample",`+
+				`"MobilePhone":"+15550101","ParticipantId":1000002,"PersonId":100003,"PresenceStatus":0,`+
+				`"PresenceType":2,"RegistrantKey":null,"RegistrationDate":"\/Date(1700003600000+0200)\/",`+
+				`"RepresentingOrganisation":{"Country":{"Code":"XX","Name":"EXAMPLAND"},"Id":4242,`+
+				`"Name":"Example Research Institute","ShortName":"Example Institute","Statuses":[]},`+
+				`"Role":{"BadgeName":"Chair","Code":"Chairman","Colour":"#c00000","Key":null,"Name":"Chair"},`+
+				`"Title":"Ms.","Token":"11111111-1111-1111-1111-111111111111"}]`)
+		},
 		"/Portal_WI/form1.asp": func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "text/html")
 			fmt.Fprint(w, `<html><body><table summary="Results">`+
@@ -285,6 +312,7 @@ var knownTools = []string{
 	"etsi_tdoc_show",
 	"etsi_workitems",
 	"etsi_workitem_show",
+	"etsi_register_list",
 }
 
 func TestKnownToolsPresent(t *testing.T) {
@@ -366,8 +394,8 @@ func TestPublicToolsDoNotEnsureSession(t *testing.T) {
 		{"etsi_meetings_list", `{"tc":"STQ"}`, false},
 		{"etsi_meeting_get", `{"tc":"STQ","meeting_id":82821}`, true}, // GetMeetings stub returns [] → not found
 		{"etsi_tdoc_list", `{"meeting_id":1}`, false},
-		{"etsi_tdoc_get", `{"uid":"S4-260123"}`, true},                // stub row is STQ(26)082029 → UID mismatch
-		{"etsi_workitem_show", `{"wki_id":"78260"}`, false},        // report page is public: no session needed
+		{"etsi_tdoc_get", `{"uid":"S4-260123"}`, true},      // stub row is STQ(26)082029 → UID mismatch
+		{"etsi_workitem_show", `{"wki_id":"78260"}`, false}, // report page is public: no session needed
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -408,6 +436,8 @@ func TestAuthToolsEnsureSessionThenSucceed(t *testing.T) {
 		{"etsi_registration_cancel", `{"meeting_id":1}`, `"cancelled":true`, false, nil},
 		{"etsi_permissions", `{}`, `"CREATE_MEETING"`, false, nil},
 		{"etsi_meeting_roles", `{"meeting_id":1}`, `"Name":"Delegate"`, false, nil},
+		{"etsi_register_list", `{"meeting_id":12345}`, `"Firstname":"Alex"`, false, nil},
+		{"etsi_register_list", `{"meeting_id":12345,"presence":"online"}`, `"Firstname":"Bea"`, false, nil},
 		{"etsi_workitems", `{"tc":"STQ"}`, `"DEG/STQ-0001"`, false, nil},
 		{"etsi_documents_url", `{"uid":"339450"}`, viewerURL, false, nil},
 		{"etsi_documents_url", `{"uid":"STQ(26)082029"}`, viewerURL, false, nil},
@@ -498,6 +528,9 @@ func TestHandlerErrorPaths(t *testing.T) {
 		{"tdoc_list unknown meeting id", "etsi_tdoc_list", `{"meeting_id":999999}`, "HTTP 404"},
 		{"tdoc_get empty uid", "etsi_tdoc_get", `{"uid":""}`, "not found"},
 		{"tdoc_get null args", "etsi_tdoc_get", `null`, "not found"},
+		{"register_list missing meeting_id", "etsi_register_list", `{}`, "meeting_id is required"},
+		{"register_list bad presence", "etsi_register_list", `{"meeting_id":12345,"presence":"car"}`, "unknown presence"},
+		{"register_list wrong type", "etsi_register_list", `{"meeting_id":"x"}`, "invalid arguments"},
 		{"documents_url empty uid", "etsi_documents_url", `null`, "uid is required"},
 		{"documents_url unresolvable uid", "etsi_documents_url", `{"uid":"STQ(26)999999"}`, "not found"},
 		{"documents_download empty uid", "etsi_documents_download", `null`, "uid is required"},

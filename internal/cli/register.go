@@ -6,14 +6,24 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 	"text/tabwriter"
 
 	"github.com/pterm/pterm"
 	"github.com/spf13/cobra"
+
+	"forge.etsi.org/reimes/etsi-portal-tool/internal/portal"
 )
 
 // useJSON enables JSON output for applicable commands.
 var useJSON bool
+
+// Flags for `register list` (the per-meeting participants roster).
+var (
+	regListPresence string
+	regListRole     string
+	regListLimit    int
+)
 
 // meetingRegCmd is the parent for registration subcommands.
 var meetingRegCmd = &cobra.Command{
@@ -322,9 +332,9 @@ Examples:
 }
 
 var meetingPermsCmd = &cobra.Command{
-	Use:   "permissions",
+	Use:     "permissions",
 	Aliases: []string{"perms"},
-	Short: "Show the portal permission tokens for your account",
+	Short:   "Show the portal permission tokens for your account",
 	Long: `Show the capability tokens the portal reports for the current account
 (Meetings.svc/GetPermissions), e.g. CREATE_MEETING.
 
@@ -371,6 +381,113 @@ Examples:
 	},
 }
 
+var meetingListCmd = &cobra.Command{
+	Use:     "list [meeting-id]",
+	Aliases: []string{"participants", "attendees"},
+	Short:   "List the registered participants of a meeting",
+	Long: `List the registered participants of a meeting (Meetings.svc/GetParticipants).
+
+The chair's per-meeting roster: name, contact, organisation, role and
+presence state (face-to-face vs online; attended vs not). The endpoint is
+authenticated - log in first. Results are paginated automatically.
+
+Examples:
+
+  etsi-portal-tool register list 12345
+  etsi-portal-tool register list 12345 --presence f2f
+  etsi-portal-tool register list 12345 --role Delegate
+  etsi-portal-tool register list 12345 --json
+`,
+	Args: cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		meetingID, err := strconv.Atoi(args[0])
+		if err != nil {
+			return fmt.Errorf("meeting ID must be a number, got %q", args[0])
+		}
+
+		opts := &portal.ListParticipantsOptions{Role: regListRole}
+		switch strings.ToLower(regListPresence) {
+		case "", "all":
+			// no filter
+		case "f2f", "face-to-face", "facetoface":
+			opts.PresenceType = portal.PresenceTypeFaceToFace
+		case "online", "remote":
+			opts.PresenceType = portal.PresenceTypeOnline
+		default:
+			return fmt.Errorf("unknown --presence %q (want f2f|online|all)", regListPresence)
+		}
+		opts.Limit = regListLimit
+
+		pc, err := newPortalClient()
+		if err != nil {
+			return fmt.Errorf("creating portal client: %w", err)
+		}
+		defer pc.Close()
+
+		if err := ensureSession(pc); err != nil {
+			return err
+		}
+
+		participants, err := pc.Participants().List(meetingID, opts)
+		if err != nil {
+			return fmt.Errorf("listing participants: %w", err)
+		}
+
+		if useJSON {
+			return printJSON(participants)
+		}
+
+		if len(participants) == 0 {
+			fmt.Println("No participants found for this meeting.")
+			return nil
+		}
+
+		f2f, online, attended := 0, 0, 0
+		for _, p := range participants {
+			switch p.PresenceType {
+			case portal.PresenceTypeFaceToFace:
+				f2f++
+			case portal.PresenceTypeOnline:
+				online++
+			}
+			if p.PresenceStatus == portal.PresenceStatusAttended {
+				attended++
+			}
+		}
+		pterm.Printf("List of participants: %d registered (%d face-to-face, %d online), %d attended\n\n",
+			len(participants), f2f, online, attended)
+
+		w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
+		fmt.Fprintf(w, "Name\tOrganisation\tRole\tPresence\tStatus\tEmail\n")
+		fmt.Fprintf(w, "----\t------------\t----\t--------\t------\t-----\n")
+		for _, p := range participants {
+			name := strings.TrimSpace(p.Title + " " + p.Firstname + " " + p.Lastname)
+			org := ""
+			if p.RepresentingOrganisation != nil {
+				org = p.RepresentingOrganisation.ShortName
+				if org == "" {
+					org = p.RepresentingOrganisation.Name
+				}
+			}
+			role := ""
+			if p.Role != nil {
+				role = p.Role.Name
+			}
+			presence := "online"
+			if p.PresenceType == portal.PresenceTypeFaceToFace {
+				presence = "f2f"
+			}
+			status := "registered"
+			if p.PresenceStatus == portal.PresenceStatusAttended {
+				status = "attended"
+			}
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n", name, org, role, presence, status, p.Email)
+		}
+		w.Flush()
+		return nil
+	},
+}
+
 func init() {
 	// register roles
 	meetingRolesCmd.Flags().BoolVarP(&useJSON, "json", "j", false, "Output JSON")
@@ -396,6 +513,13 @@ func init() {
 	// register permissions
 	meetingPermsCmd.Flags().BoolVarP(&useJSON, "json", "j", false, "Output JSON")
 	meetingRegCmd.AddCommand(meetingPermsCmd)
+
+	// register list
+	meetingListCmd.Flags().BoolVarP(&useJSON, "json", "j", false, "Output JSON")
+	meetingListCmd.Flags().StringVar(&regListPresence, "presence", "", "Filter by registration mode: f2f | online | all (default all)")
+	meetingListCmd.Flags().StringVar(&regListRole, "role", "", "Filter by role code, e.g. Delegate | Chairman | ViceChairman | Staff (default all)")
+	meetingListCmd.Flags().IntVar(&regListLimit, "limit", 0, "Cap the number of returned participants (0 = no cap)")
+	meetingRegCmd.AddCommand(meetingListCmd)
 
 	// Add as root command
 	RootCmd.AddCommand(meetingRegCmd)

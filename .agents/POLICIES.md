@@ -25,6 +25,16 @@ Always applicable. Boundaries, priorities, verification, checklist.
   needs a feature branch (`--no-ff` merge); trivial fixes, docs, and config
   tweaks may land directly on main (relaxed 2026-10-04 by owner).
 - NEVER log or print vault passphrases or plaintext passwords.
+- NEVER put real personal data in the repository. Portal rosters, work-item
+  rapporteurs, TDoc contacts and any other ETSI record identify real people
+  (names, e-mail, phone, organisation, registration/presence timestamps): they
+  may appear in gitignored captures under `tmp/`, never in tracked files.
+  Test fixtures, doc examples, CLI/MCP help strings and ADR prose use synthetic
+  values only — `example.org` mail, the `555` phone range, invented portal IDs
+  (`12345`, `1000001`), invented organisations. When a fixture must mirror a
+  real payload's shape, copy the shape from a gitignored HAR and replace every
+  value. Found live 2026-10-14 (bd etsi-afm): a fixture pasted a real roster row
+  (name, e-mail, mobile, org) straight from the capture.
 
 ## Change constraints
 
