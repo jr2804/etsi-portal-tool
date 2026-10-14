@@ -29,6 +29,10 @@ python = "latest"
 ripgrep = "latest"
 "github:peteretelej/tree" = { version = "latest", rename_exe = "tree-cli" }
 glab = "latest"
+"github:h4ckf0r0day/obscura" = "latest"
+"npm:@colbymchenry/codegraph" = "latest"
+"github:1broseidon/ketch" = "latest"
+"pypi:beads-mcp" = "latest"
 
 [settings.npm]
 package_manager = "bun"
