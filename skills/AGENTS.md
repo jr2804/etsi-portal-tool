@@ -29,6 +29,13 @@ pipeline; its `.gitignore` keeps local working data out of the tree).
   list carries personal data and must never be committed (see
   `.agents/POLICIES.md`). TODO / placeholder assets get a `README.md`
   inside the directory explaining what's expected.
+- **Scrubbing a `.docx`:** replace on the **concatenated `w:t` text**, never
+  the raw XML — Word splits a name across `w:r` runs
+  (`<w:t>Pinar Er</w:t><w:t>ü</w:t><w:t>rk</w:t>`), so a raw-XML replace and a
+  raw-XML check both miss it silently. Concatenate each `w:p`'s `w:t` values
+  to get the visible paragraph text, replace there, redistribute into the
+  covering runs, then verify by scanning the same concatenated text. Keep the
+  zip entry list unchanged and re-scan case-insensitively.
 - **Related skills:** every skill ends with a "Related skills" pointer,
   and every new skill is added to `skills/etsi-portal-tool/SKILL.md`'s
   Related skills list (it's the central hub for portal-facing workflow
