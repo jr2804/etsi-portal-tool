@@ -23,12 +23,13 @@ import (
 )
 
 var (
-	debugFetchHead    int
-	debugFetchGrep    string
-	debugFetchLines   int
-	debugFetchSave    string
-	debugFetchData    string
-	debugFetchContent string
+	debugFetchHead     int
+	debugFetchGrep     string
+	debugFetchLines    int
+	debugFetchSave     string
+	debugFetchData     string
+	debugFetchDataFile string
+	debugFetchContent  string
 
 	debugRenderSettle  int
 	debugRenderTimeout int
@@ -90,7 +91,15 @@ instead of a GET, which is what the portal's search forms expect:
 		}
 		client.Jar = jar
 
-		req, err := buildDebugRequest(target, debugFetchData, debugFetchContent)
+		reqBody := debugFetchData
+		if debugFetchDataFile != "" {
+			raw, err := os.ReadFile(debugFetchDataFile)
+			if err != nil {
+				return fmt.Errorf("reading --data-file: %w", err)
+			}
+			reqBody = string(raw)
+		}
+		req, err := buildDebugRequest(target, reqBody, debugFetchContent)
 		if err != nil {
 			return err
 		}
@@ -276,6 +285,7 @@ func init() {
 	debugFetchCmd.Flags().StringVar(&debugFetchGrep, "grep", "", "Print only lines matching this regular expression")
 	debugFetchCmd.Flags().IntVar(&debugFetchLines, "context", 3, "Lines of context around each --grep match")
 	debugFetchCmd.Flags().StringVar(&debugFetchSave, "save", "", "Write the body to this file instead of printing it (for bundles and other large responses)")
+	debugFetchCmd.Flags().StringVar(&debugFetchDataFile, "data-file", "", "Read the POST body from this file (for large ASP.NET form bodies that exceed the command line)")
 	debugFetchCmd.Flags().StringVar(&debugFetchData, "data", "", "Send a POST body instead of a GET, e.g. --data 'LastName=pabst&FirstName=' (search forms only answer a POST)")
 	debugFetchCmd.Flags().StringVar(&debugFetchContent, "content-type", "", "Content-Type for --data (default application/x-www-form-urlencoded)")
 
