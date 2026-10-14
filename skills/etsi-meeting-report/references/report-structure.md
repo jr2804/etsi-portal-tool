@@ -1,6 +1,6 @@
 # Report structure
 
-Verified against `assets/example-report.docx` (STQ#82, TDoc STQ(26)082003r1), the
+Verified against `assets/example-report.docx` (an anonymised prior report, names/orgs/metadata synthetic), the
 STQ#83 agenda (STQ(26)083002) and the STQ#83 report draft (STQ(26)083003). Section
 titles vary by TC; the pattern is stable.
 
@@ -90,7 +90,7 @@ Rules:
 ```text
 ETSI TC STQ                                                    STQ(26)083003
 Report for STQ#83 (19-21 October 2026)      Example Systems GmbH, Herzogenrath (Aachen), Germany
-Source: ETSI Secretariat, TO Antoine Samplecourt
+Source: ETSI Secretariat, TO Anton Samplecourt
 ```
 
 ## Reserved report TDoc — do not create a new one

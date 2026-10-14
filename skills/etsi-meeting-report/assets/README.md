@@ -6,7 +6,7 @@
 | `stq83-schedule.ps1` | Worked example of the schedule config (meeting 84544). Its `Doc` path assumes the file sits in `scripts/`, next to the report. |
 | `agenda-template.md` | Lead-document skeleton (for reference; the Python `lead` command now generates new lead documents). |
 | `meeting-report.docx` | Generic Word template (title block, admin boilerplate, per-TDoc block shape, WI tables, wrap-up sub-labels). Use as a checklist of required content. |
-| `example-report.docx` | A real prior report (STQ#82, TDoc STQ(26)082003r1): ground truth for section order, schedule and vocabulary. |
+| `example-report.docx` | An anonymised prior report — section order, schedule and vocabulary are the original structure, but every personal name, organisation and document metadata value is synthetic. A real report must stay local and untracked. |
 
 The Python pipeline (agenda body, lead document, round trip) lives in `tools/`, see
 `references/python-pipeline.md`. The agenda builder in PowerShell has been removed.
