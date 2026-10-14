@@ -38,5 +38,5 @@ the reason the text was kept.
 |---|---|---|---|---|
 | A4 | STQ(26)083008a1 | Portal title says v0.4.2; content and cover say v0.7.1 | `documents get` title | author to correct the title |
 | B3 | workitems list | Title truncated; the WKI_ID of the item was given wrongly (73685 is EG 204 110) | `Adaptive ANC Test Methods and Performance Objecti…`; correct WKI for TS 103 640 is 78260 | tool fixed (ept-1, release pending); use WKI 78260 for the title |
-| C2 | Ralf Pabst | Affiliation: Accenture (report) vs umlaut communications GmbH (portal rapporteur of TR 104 064) | report 1.6/1.7; `workitems list` | chair, pending the participants list |
-| D1 | TR 103 907 | Note "Andre will upload the Final draft" is outdated: final draft v1.1.2 is registered | portal status | kept; owner to update |
+| C2 | Pat Sample | Affiliation: Example Systems GmbH (agenda) vs Sample Telecom (portal WI supporting organisations) | report 1.6/1.7; `workitems list` | chair, pending the participants list |
+| D1 | TR 103 907 | Note "Sampleman will upload the Final draft" is outdated: final draft v1.1.2 is registered | portal status | kept; owner to update |
