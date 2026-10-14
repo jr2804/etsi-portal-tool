@@ -3,8 +3,10 @@
 Agent skills for the etsi-portal-tool project. Each skill is a
 self-contained directory: a `SKILL.md` (with YAML frontmatter), plus
 optional `references/` (docs loaded on demand), `assets/` (files used
-in output — templates, examples) and `evals/` (eval definitions used by
-the `skill-creator` loop).
+in output — templates, examples), `evals/` (eval definitions used by
+the `skill-creator` loop) and `tools/` (executable helpers the skill's
+workflow calls — currently only `etsi-meeting-report`'s Python agenda
+pipeline; its `.gitignore` keeps local working data out of the tree).
 
 ## Conventions
 

@@ -1,4 +1,19 @@
-## ﻿--- name: etsi-meeting-report description: >- Prepare, conduct and document ETSI technical-committee meetings — draft the meeting report containing the agenda, a colour-coded graphical time-slot schedule of topics/documents, and per-document status assignments (Noted / Agreed / Postponed / Revised / …). Drives `etsi-portal-tool` for meeting and document access plus TDoc upload, and `officecli` for the Word deliverable. Use this skill whenever the user asks to draft, build, revise or update an ETSI meeting report, agenda or schedule; when a chair, vice-chair or technical officer needs a meeting prepared or a report produced; when assigning statuses to documents handled in a meeting; or whenever working with an ETSI TC meeting (past or upcoming) and a Word deliverable is the goal. compatibility: requires the etsi-portal-tool skill (CLI + portal session for authenticated reads and all writes) and officecli. Reads without a session: meetings list/get, documents list. Everything else (documents get/download, workitems list, tdoc *) needs one
+---
+name: etsi-meeting-report
+description: >-
+  Prepare, conduct and document ETSI technical-committee meetings — draft the
+  meeting report containing the agenda, a colour-coded graphical time-slot
+  schedule of topics/documents, and per-document status assignments
+  (Noted / Agreed / Postponed / Revised / …). Drives `etsi-portal-tool` for
+  meeting and document access plus TDoc upload, and `officecli` for the Word
+  deliverable. Use this skill whenever the user asks to draft, build, revise
+  or update an ETSI meeting report, agenda or schedule; when a chair,
+  vice-chair or technical officer needs a meeting prepared or a report
+  produced; when assigning statuses to documents handled in a meeting; or
+  whenever working with an ETSI TC meeting (past or upcoming) and a Word
+  deliverable is the goal.
+compatibility: requires the etsi-portal-tool skill (CLI + portal session for authenticated reads and all writes) and officecli. Reads without a session: meetings list/get, documents list. Everything else (documents get/download, workitems list, tdoc *) needs one.
+---
 
 # etsi-meeting-report
 

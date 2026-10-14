@@ -1,4 +1,4 @@
-﻿# Building the schedule in Word — working recipe
+# Building the schedule in Word — working recipe
 
 Hard-won mechanics for rendering the schedule grid + legend into the report
 template via `officecli`. Everything here is verified against
