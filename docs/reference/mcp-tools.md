@@ -7,7 +7,7 @@ title: MCP tools reference
 
 ## MCP tools reference
 
-Generated from `etsi-portal-tool` **2026.10.29** — **20 tools**. Regenerate with `mise run
+Generated from `etsi-portal-tool` **2026.10.29** — **21 tools**. Regenerate with `mise run
 docs-gen-reference`; do not edit by hand. The server speaks JSON-RPC 2.0 over stdio; start it with
 `etsi-portal-tool -p <profile> mcp`.
 
@@ -163,6 +163,20 @@ List the available roles for a meeting (Delegate, Chair, Vice Chair, Secretary, 
 | Argument | Type | Required | Description |
 | -------- | ---- | -------- | ----------- |
 | `meeting_id` | `integer` | yes | Numeric meeting ID. |
+
+### `etsi_register_list`
+
+read-only, login required.
+
+List the registered participants of a meeting (the chair's roster): name, e-mail, phone, organisation, role and presence state (face-to-face vs
+online, attended vs not). Results are paginated automatically. Requires login.
+
+| Argument | Type | Required | Description |
+| -------- | ---- | -------- | ----------- |
+| `limit` | `integer` | no | Cap the number of returned participants (default: no cap). |
+| `meeting_id` | `integer` | yes | Numeric meeting ID. |
+| `presence` | `string` | no | Filter by registration mode: f2f \| online (default: all). |
+| `role` | `string` | no | Filter by role code: Delegate \| Chairman \| ViceChairman \| Staff (default: all). |
 
 ### `etsi_workitem_show`
 

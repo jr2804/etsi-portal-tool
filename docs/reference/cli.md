@@ -852,6 +852,35 @@ etsi-portal-tool register cancel 82821
 | ---- | ---- | ------- | ----------- |
 | `-h, --help` | `bool` | — | help for cancel |
 
+### `register list`
+
+List the registered participants of a meeting (Meetings.svc/GetParticipants).
+
+The chair's per-meeting roster: name, contact, organisation, role and
+presence state (face-to-face vs online; attended vs not). The endpoint is
+authenticated - log in first. Results are paginated automatically.
+
+Usage: `etsi-portal-tool register list [meeting-id] [flags]`
+
+Aliases: `list, participants, attendees`
+
+Examples:
+
+```text
+etsi-portal-tool register list 12345
+etsi-portal-tool register list 12345 --presence f2f
+etsi-portal-tool register list 12345 --role Delegate
+etsi-portal-tool register list 12345 --json
+```
+
+| Flag | Type | Default | Description |
+| ---- | ---- | ------- | ----------- |
+| `-h, --help` | `bool` | — | help for list |
+| `-j, --json` | `bool` | — | Output JSON |
+| `--limit` | `int` | — | Cap the number of returned participants (0 = no cap) |
+| `--presence` | `string` | `all` | Filter by registration mode: f2f \| online \| all |
+| `--role` | `string` | `all` | Filter by role code, e.g. Delegate \| Chairman \| ViceChairman \| Staff |
+
 ### `register person`
 
 Display your ETSI portal person profile (name, organisation, email).
