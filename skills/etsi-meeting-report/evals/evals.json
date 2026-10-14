@@ -3,26 +3,55 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "i'm chairing stq#83 in aachen oct 19-23. help me prep — pull all the tdocs, lay out the schedule (single room), draft the agenda. our usual pattern is plenary morning + parallel work in the afternoon. use the stq#82 report (assets/example-report.docx) as the structural baseline.",
-      "expected_output": "Phase 1 (prepare): meetings get 82822 (or the right id) for STQ#83, download meeting -t stq --extract for all TDocs, workitems list --tc STQ for the open work items. Phase 2 (draft): a single-room schedule matrix (per references/schedule-table.md — morning plenary / afternoon work pattern, 30-min slots) and an agenda list keyed off the work-items. References the STQ#82 prior report for section order. Phase 3/4 deferred until the template + chair sign-off.",
-      "files": ["assets/example-report.docx"]
+      "prompt": "i'm chairing stq#83 in aachen oct 19-21. help me prep — pull all the tdocs, build the schedule grid, and scaffold the agenda. we run single-track: one room, 30-min slots, 13:00 start on Monday, 17:00 close on Wednesday, and bluetooth plugtest people join remotely monday 16:00-17:00. use the stq#82 report (assets/example-report.docx) as the structural baseline.",
+      "expected_output": "Phase 1 (prepare): meetings list/get for STQ#83 to get the meeting id and the document count; documents list -m <id> -t stq for the authoritative UID set (includes Reserved TDocs); download meeting -m <id> -t stq --extract (lands in the per-user cache, UID filenames, ZIPs extracted one level); workitems list --tc STQ for the WI status codes; documents get <uid> per TDoc for the exact titles, the For: dispositions and the DL-IDs the hyperlinks need. Phase 2 (draft): copy the meeting's own agenda TDoc as the report/agenda base (agenda and report are the same document lineage) rather than starting from a blank template; plan a 4-column grid (time + 3 days) with 30-min rows 0900-1800, (no meeting) for out-of-Monday-hours and after 17:00, colour-coded topic blocks with a legend table below, fixed plugtest slot Mon 1600-1700 as two separate cells (no merge), and no invented documents. Records the chair's constraints (fixed slots, social event, must-be-early items) before building.",
+      "files": [
+        "assets/example-report.docx"
+      ]
     },
     {
       "id": 2,
-      "prompt": "stq#82 just wrapped this morning. here's the report template (assets/meeting-report.docx) and last cycle's report (assets/example-report.docx) as the structural baseline. build me the stq#82 meeting report — fill agenda, schedule matrix, and per-doc decisions table. i'll paste the chair's discussion notes next.",
-      "expected_output": "Phase 2 draft + phase 3 render: open assets/meeting-report.docx with officecli, read the STQ#82 TDocs (already on disk from phase 1), build the agenda block + the schedule matrix + the decisions table per references/report-structure.md and references/status-vocabulary.md, save a draft .docx alongside the template. Phase 4 (publish) deferred until chair confirms.",
-      "files": ["assets/meeting-report.docx", "assets/example-report.docx"]
+      "prompt": "stq#82 just wrapped this morning. here's the report template (assets/meeting-report.docx) and last cycle's report (assets/example-report.docx) as the structural baseline. build me the stq#82 meeting report — fill agenda, schedule grid, and per-doc outcomes. i'll paste the chair's discussion notes next.",
+      "expected_output": "Phase 2 draft + phase 3 render: open assets/meeting-report.docx with officecli, read the STQ#82 TDocs (on disk from phase 1), build the title block, the 1.1.1 schedule grid + legend (references/schedule-table.md), the per-TDoc paragraph groups in section 2 (references/report-structure.md) and the WI tracking table updated against workitems list (references/status-vocabulary.md), save a draft .docx alongside the template. Renders via one atomic officecli batch, checks summary.failed == 0, then visually verifies the pages. Phase 4 (publish) deferred until chair confirms.",
+      "files": [
+        "assets/meeting-report.docx",
+        "assets/example-report.docx"
+      ]
     },
     {
       "id": 3,
       "prompt": "during stq#82 plenary just now: STQ(26)082015 agreed, STQ(26)082017 noted, STQ(26)082018 postponed to stq#83. also agreed that STQ(26)082021 needs revision (revised version by next call). update the in-progress report draft and re-upload the .docx to the portal as v2.",
-      "expected_output": "Phase 5 conduct/revise: update the decisions table with the four statuses (per references/status-vocabulary.md: agreed / noted / postponed / revised — and the postponed entry gets a target meeting), re-render the .docx (officecli), tdoc upload the revised file to the existing report TDoc (tdoc edit + tdoc upload). Confirms the portal write via the CLI (MCP can't upload yet).",
+      "expected_output": "Phase 5 conduct/revise: update the per-document outcome text with the four statuses (per references/status-vocabulary.md: agreed / noted / postponed — with the target meeting — and revised), re-render the .docx (officecli), then publish into the EXISTING reserved report TDoc via tdoc edit + tdoc upload (never tdoc create — a second report TDoc would duplicate the reserved row). Does not consult register permissions as a gate; if the portal rejects the write, that is the answer.",
       "files": []
     },
     {
       "id": 4,
-      "prompt": "our meeting is 3GPP SA WG4 style — 3 parallel rooms (Room D, AB, C), 30-min slots, Mon-Fri, with a trailing work-item legend. can this skill produce that schedule matrix in Word, or is it single-room ETSI TCs only? if it can, point me at the recipe.",
-      "expected_output": "Yes — the schedule matrix pattern is generic (per references/schedule-table.md, verified from the 3GPP S4-260870 xlsx). The Word recipe covers N room columns: merged day header → room sub-header → time column → session cells, with merged break rows and a separate legend table. Confirms the skill handles multi-room and points to the SA4 example as a worked reference.",
+      "prompt": "our meeting is 3GPP SA WG4 style — 3 parallel rooms (Room D, AB, C), 30-min slots, Mon-Fri. can this skill produce that schedule matrix in Word, or is it single-room ETSI TCs only? if it can, point me at the recipe.",
+      "expected_output": "Clarifies the boundary honestly: the verified baseline (references/schedule-table.md) is SINGLE-TRACK — the ETSI norm is one room, with a colour-coded topic grid plus a colour legend table. The 3GPP multi-room layout (per-room columns under a day header, or one table per day) is a plausible extension but is NOT verified by this skill; the agent must say so rather than pretend it is covered. For the ETSI case it points at the recipe: 4 columns, 30-min rows, colspan for breaks, vmerge for (no meeting), colour per topic block, legend table below, short codes + portal-viewer hyperlinks.",
+      "files": []
+    },
+    {
+      "id": 5,
+      "prompt": "in the schedule cells i want a link straight to each document, like https://docbox.etsi.org/STQ/STQ/05-CONTRIBUTIONS/2026/STQ(26)083003_report.docx — build those urls from the uid and title.",
+      "expected_output": "Declines to compose docbox URLs and explains why (verified): the filename is <UID>_<sanitised-title-slug>.<original-extension> with the slug truncated mid-word, and the extension matches the payload (.doc/.docx/.pdf/.zip), so it cannot be reconstructed; additionally a Reserved TDoc has no file at all. Uses the portal viewer URL instead — https://portal.etsi.org/ngppapp/ContributionCreation.aspx?primarykeys=<DL-ID> — obtained from documents get <uid>, which always exists, is short, and works for Reserved TDocs. If the chair genuinely needs the raw docbox file, resolves it from the contribution page rather than guessing the name.",
+      "files": []
+    },
+    {
+      "id": 6,
+      "prompt": "the schedule batch reported \"success\": false but every item in results[] says success true. did it apply or not?",
+      "expected_output": "Explains the officecli atomic-batch semantics (references/docx-build-patterns.md): a batch is atomic by default, so a single failing item rolls the whole thing back — nothing was applied — while the per-item flags can still read success: true. The tell is the envelope's success and summary.failed / summary.atomicRolledBack. Instructs to find the genuinely failing item (usually a path-not-found caused by hmerge collapsing cells, or a hyperlink added directly under a table cell), fix it, re-run, and only then verify with officecli validate plus page screenshots.",
+      "files": []
+    },
+    {
+      "id": 7,
+      "prompt": "stq#84 is in february in prague. the schedule for stq#84 is in our report template: regenerate it from the new chair constraints (monday 13:00 start, tuesday lunch 12:30-13:30, closing wednesday 16:00-17:00, two documents for the plugtest, no document for the immersive topic yet). the cache already has the stq#84 meeting; keep the agenda in sync.",
+      "expected_output": "Follows the skill's regeneration procedure: copies assets/schedule-config.example.ps1 into the meeting's scripts/ folder as stq84-schedule.ps1 (not editing the builder), fills in manifest path, UID prefix 'STQ(26)084' (not 083), heading/caption without a table counter, topics with distinct placeholder colours, grid rows with start times only (09:00 ... 17:30 plus the evening row), document cells only for documents with a docbox_url (plain text for reserved), the merges limited to breaks, out-of-hours and the note row, then runs scripts/build-schedule.ps1 -Config and checks the batch summary (failed=0, rolledBack=False). Renders both pages and checks colours and merges visually. Updates agenda-draft.md (lead document) in the same change, with a 'What changed since rev N' section. Asks the user to close Word if the report is locked, and does not kill the process.",
+      "files": []
+    },
+    {
+      "id": 8,
+      "prompt": "build the agenda for stq#83 from the portal data: the routine sections, contributions per topic in UID order with source and placeholders, the work-item table, and the issues file. the chair says the ANC work item title must come from the work-item page, not the list.",
+      "expected_output": "Expected: the pipeline uses the Python tools (tools/, `meeting_report`) with the chair data in the meeting's `docs/<tc><nn>/meeting.toml`; it renders into a scratch file and runs `roundtrip` against the live report before any patch; the lead document is generated only if missing; the work-item table comes from `workitems list` with the full title from the WI page for the ANC item (`[wi_titles]`); presenters stay `[Presenter]`; discrepancies go to `docs/<tc><nn>/issues.md`; crawled data is not committed. the content has the routine sections 1.2-1.6 in the set order, custom items after them, section 2 grouped by topic (Heading 2) with UID-ordered Header-style title lines and Source/Presenter/Summary/Outcome lines; presenter stays [Presenter] (no participant list); the work-item table comes from workitems list with the full title from the work-item page for the ANC item (TitleOverride with the WI page title, not the truncated list text); summaries come from the downloaded text and are marked for review; the key-status table and work-item table have TAH/TAC styles and no table counter; every disagreement between the portal, the cover pages and the chair's text goes to docs/<tc><nn>/issues.md (sections A-D), not into the agenda; the lead document and the issues file are updated in the same change, and the builder summary is checked (failed=0, rolledBack=False).",
       "files": []
     }
   ]

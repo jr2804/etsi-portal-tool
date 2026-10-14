@@ -2,8 +2,9 @@
 
 Agent skills for the etsi-portal-tool project. Each skill is a
 self-contained directory: a `SKILL.md` (with YAML frontmatter), plus
-optional `references/` (docs loaded on demand) and `assets/` (files used
-in output — templates, examples).
+optional `references/` (docs loaded on demand), `assets/` (files used
+in output — templates, examples) and `evals/` (eval definitions used by
+the `skill-creator` loop).
 
 ## Conventions
 
