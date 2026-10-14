@@ -259,108 +259,6 @@ Usage: `etsi-portal-tool completion zsh [flags]`
 | `-h, --help` | `bool` | — | help for zsh |
 | `--no-descriptions` | `bool` | — | disable completion descriptions |
 
-## `contrib`
-
-Dumps the server-rendered HTML of the contribution portlet to a file.
-Uses plain HTTP (no browser needed).
-
-The portlet URL is /ngppapp/ContributionPortlet.aspx?tbid=<tbid>&MeetingID=<meeting>,
-so the owning committee is required as well: pass it with -t (short code or
-TBID).
-
-The HTML is saved to the OS temp directory (etsi-contribution-dump.html) by
-default; pass -o to choose another file.
-
-Usage: `etsi-portal-tool contrib [flags]`
-
-Examples:
-
-```text
-etsi-portal-tool contrib -t STQ -m 82821
-etsi-portal-tool contrib -t 275 -m 82821 -o ./contrib.html
-```
-
-| Flag | Type | Default | Description |
-| ---- | ---- | ------- | ----------- |
-| `-h, --help` | `bool` | — | help for contrib |
-| `-m, --meeting-id` | `string` | — | Meeting ID (required) |
-| `-o, --output` | `string` | — | Output path |
-| `-t, --tc` | `string` | — | Committee owning the meeting: TBID or short code (required) |
-
-## `debug`
-
-Aids for inspecting the portal while writing or fixing a parser.
-
-These commands are development tools: they talk to the portal with the profile's
-cached session and print what comes back, so page structures can be read without a
-browser. They are intentionally absent from the MCP surface and may change without
-notice.
-
-Usage: `etsi-portal-tool debug [command]`
-
-| Flag | Type | Default | Description |
-| ---- | ---- | ------- | ----------- |
-| `-h, --help` | `bool` | — | help for debug |
-
-### `debug fetch`
-
-Fetch a URL with the profile's cached session cookies and print the response.
-
-Only portal.etsi.org and docbox.etsi.org URLs are accepted: the session cookies must
-never be sent to another host.
-
-With --grep the matching lines are printed with context, which is the useful mode
-when a page is large and only one table matters. With --data the request is a POST
-instead of a GET, which is what the portal's search forms expect:
-
-  etsi-portal-tool -p <profile> debug fetch "<url>" --grep "<pattern>" --context 3
-  etsi-portal-tool -p <profile> debug fetch "<url>" --data "LastName=pabst"
-
-Usage: `etsi-portal-tool debug fetch <url> [flags]`
-
-| Flag | Type | Default | Description |
-| ---- | ---- | ------- | ----------- |
-| `--content-type` | `string` | `application/x-www-form-urlencoded` | Content-Type for --data |
-| `--context` | `int` | `3` | Lines of context around each --grep match |
-| `--data` | `string` | — | Send a POST body instead of a GET, e.g. --data 'LastName=pabst&FirstName=' (search forms only answer a POST) |
-| `--data-file` | `string` | — | Read the POST body from this file (for large ASP.NET form bodies that exceed the command line) |
-| `--grep` | `string` | — | Print only lines matching this regular expression |
-| `--head` | `int` | — | Print only the first N lines (default: all) |
-| `-h, --help` | `bool` | — | help for fetch |
-| `--save` | `string` | — | Write the body to this file instead of printing it (for bundles and other large responses) |
-
-### `debug render`
-
-Load a URL in a headless Chromium-family browser with the profile's session
-cookies and print the DOM after JavaScript ran — plus, with --net, every request
-the page made while loading, which reveals the XHR/fetch endpoint an SPA's data
-comes from. Once that endpoint is known the data can usually be fetched directly
-and no browser is needed at runtime.
-
-Requires a Chromium-family browser (Chrome or Edge are auto-detected; set
-CHROMEDP_BROWSER to override). Only portal.etsi.org and docbox.etsi.org URLs are
-accepted, exactly like debug fetch.
-
-Usage: `etsi-portal-tool debug render <url> [flags]`
-
-Examples:
-
-```text
-etsi-portal-tool -p <profile> debug render "https://portal.etsi.org/meetings-management/?mtgId=84544" --net
-etsi-portal-tool -p <profile> debug render "<url>" --grep "(?i)participant" --context 3
-```
-
-| Flag | Type | Default | Description |
-| ---- | ---- | ------- | ----------- |
-| `--context` | `int` | `3` | Lines of context around each --grep match |
-| `--grep` | `string` | — | Print only DOM lines matching this regular expression |
-| `--head` | `int` | — | Print only the first N lines of the rendered DOM (default: all) |
-| `-h, --help` | `bool` | — | help for render |
-| `--net` | `bool` | — | Print every request the page made (reveals the XHR/fetch endpoints behind an SPA) |
-| `--save` | `string` | — | Write the rendered DOM to this file instead of printing it |
-| `--settle` | `int` | `2` | Seconds to wait after load for late XHR round trips |
-| `--timeout` | `int` | `30` | Overall timeout in seconds (browser start included) |
-
 ## `diagnose`
 
 Full login + session diagnostic report
@@ -635,60 +533,6 @@ etsi-portal-tool download open ./stq82_docs/tdoc_339450 # Open file
 | ---- | ---- | ------- | ----------- |
 | `-h, --help` | `bool` | — | help for open |
 
-## `form`
-
-Utilities to test and debug ASP.NET WebForms form handling.
-
-Subcommands:
-
-  test Fetch an ASPX page and display its form state
-  submit Submit an ASPX form with field values
-
-Usage: `etsi-portal-tool form [flags]`
-
-| Flag | Type | Default | Description |
-| ---- | ---- | ------- | ----------- |
-| `-h, --help` | `bool` | — | help for form |
-
-### `form submit`
-
-Submit an ASP.NET WebForms POST with __VIEWSTATE / __EVENTVALIDATION
-tokens and field values.
-
-Usage: `etsi-portal-tool form submit [flags]`
-
-Examples:
-
-```text
-etsi-portal-tool form submit --url "<form-url>" --field "hidAction=RESERVE" --trigger "btnSave"
-```
-
-| Flag | Type | Default | Description |
-| ---- | ---- | ------- | ----------- |
-| `--field` | `stringArray` | — | Form field in key=value format (repeatable) |
-| `-h, --help` | `bool` | — | help for submit |
-| `--trigger` | `string` | — | __EVENTTARGET value (submit button name) |
-| `--url` | `string` | — | ASPX page URL (required) |
-
-### `form test`
-
-Fetch an ASP.NET WebForms page and display its __VIEWSTATE,
-__EVENTVALIDATION, and hidden field values.
-
-Usage: `etsi-portal-tool form test [flags]`
-
-Examples:
-
-```text
-etsi-portal-tool form test --url "https://portal.etsi.org/ngppapp/ContributionUpload.aspx?TBID=275"
-etsi-portal-tool form test --url "https://portal.etsi.org/ngppapp/ContributionCreation.aspx?primarykeys=339463"
-```
-
-| Flag | Type | Default | Description |
-| ---- | ---- | ------- | ----------- |
-| `-h, --help` | `bool` | — | help for test |
-| `--url` | `string` | — | ASPX page URL to fetch (required) |
-
 ## `help`
 
 Help provides help for any command in the application.
@@ -851,6 +695,35 @@ etsi-portal-tool register cancel 82821
 | Flag | Type | Default | Description |
 | ---- | ---- | ------- | ----------- |
 | `-h, --help` | `bool` | — | help for cancel |
+
+### `register list`
+
+List the registered participants of a meeting (Meetings.svc/GetParticipants).
+
+The chair's per-meeting roster: name, contact, organisation, role and
+presence state (face-to-face vs online; attended vs not). The endpoint is
+authenticated - log in first. Results are paginated automatically.
+
+Usage: `etsi-portal-tool register list [meeting-id] [flags]`
+
+Aliases: `list, participants, attendees`
+
+Examples:
+
+```text
+etsi-portal-tool register list 12345
+etsi-portal-tool register list 12345 --presence f2f
+etsi-portal-tool register list 12345 --role Delegate
+etsi-portal-tool register list 12345 --json
+```
+
+| Flag | Type | Default | Description |
+| ---- | ---- | ------- | ----------- |
+| `-h, --help` | `bool` | — | help for list |
+| `-j, --json` | `bool` | — | Output JSON |
+| `--limit` | `int` | — | Cap the number of returned participants (0 = no cap) |
+| `--presence` | `string` | `all` | Filter by registration mode: f2f \| online \| all |
+| `--role` | `string` | `all` | Filter by role code, e.g. Delegate \| Chairman \| ViceChairman \| Staff |
 
 ### `register person`
 
@@ -1099,7 +972,7 @@ Bind a work item and a free-text additional contact (both optional):
     --wki 78261 # WKI id (the option VALUE)
   etsi-portal-tool tdoc create ... --wki "DTS/STQ-332 (TS 104 650)" # full code
   etsi-portal-tool tdoc create ... --wi "TS 104 650" # parent standard
-  etsi-portal-tool tdoc create ... --additional-contact "Alexander Hallmann, Jan Reimes"
+  etsi-portal-tool tdoc create ... --additional-contact "Alexander Samplemark, Jan Sample"
 --wki and --wi are aliases; the resolver accepts the numeric WKI id, the
 full option text, the WI code (e.g. "DTS/STQ-332"), or the parent
 standard (e.g. "TS 104 650"). A non-match or an ambiguous match fails
@@ -1113,8 +986,8 @@ them with --source/--contact, or set them once so they apply to every call:
 Precedence: flag, then environment, then settings file. Creating a TDoc with
 an unset source or contact is an error rather than a silent wrong attribution.
 The main contact is resolved against the form's dropdown options -- a bare
-name like "Jan Reimes" matches the full option value
-"Jan Reimes - HEAD acoustics GmbH" via the name part, but two contacts
+name like "Jan Sample" matches the full option value
+"Jan Sample - Example Systems GmbH" via the name part, but two contacts
 with the same name at different orgs fail with both options listed. A
 contact that does not appear in the form's options fails with the available
 options listed, so mis-attribution is impossible.
@@ -1123,7 +996,7 @@ options listed, so mis-attribution is impossible.
 | Flag | Type | Default | Description |
 | ---- | ---- | ------- | ----------- |
 | `--abstract` | `string` | — | Abstract/description |
-| `--additional-contact` | `string` | — | Free text for hidtxtAdditionalContactInfo (e.g. "Alexander Hallmann, Jan Reimes") |
+| `--additional-contact` | `string` | — | Free text for hidtxtAdditionalContactInfo (e.g. "Alexander Samplemark, Jan Sample") |
 | `--contact` | `string` | — | Main contact (default: $ETSI_CONTACT or config.json) |
 | `--for` | `string` | `rbForDiscussion` | Contribution for (rbForDecision\|rbForDiscussion\|rbForInformation) |
 | `-h, --help` | `bool` | — | help for create |
@@ -1156,7 +1029,7 @@ etsi-portal-tool tdoc edit 339463 --status "Noted"
 etsi-portal-tool tdoc edit 339463 --title "New" --abstract "Updated"
 etsi-portal-tool tdoc edit 339463 --wki 78261
 etsi-portal-tool tdoc edit 339463 --wki "DTS/STQ-332 (TS 104 650)"
-etsi-portal-tool tdoc edit 339463 --additional-contact "Jan Reimes"
+etsi-portal-tool tdoc edit 339463 --additional-contact "Jan Sample"
 ```
 
 | Flag | Type | Default | Description |
@@ -1164,7 +1037,7 @@ etsi-portal-tool tdoc edit 339463 --additional-contact "Jan Reimes"
 | `--abstract` | `string` | — | New abstract |
 | `--additional-contact` | `string` | — | New free text for hidtxtAdditionalContactInfo |
 | `--clear-wki` | `bool` | — | Remove the work-item binding (mutually exclusive with --wki) |
-| `--contact` | `string` | — | New main contact (full label, e.g. 'Maximilian Kentgens - HEAD acoustics GmbH') |
+| `--contact` | `string` | — | New main contact (full label, e.g. 'Maximilian Sampleton - Example Systems GmbH') |
 | `-h, --help` | `bool` | — | help for edit |
 | `--long-name` | `string` | — | New long name |
 | `--source` | `string` | — | New source |
@@ -1344,7 +1217,7 @@ WKI-ID and sub-committee. An ETSI number the portal has not assigned yet is show
 "number not yet assigned".
 
 The rapporteur is listed exactly as this page publishes it — surname first
-("Schevciw Andre"). The report page renders the same person given first, so use
+("Sampleman Andre"). The report page renders the same person given first, so use
 'workitems show <WKI-ID>' when the name order matters. The table truncates long
 cells to your terminal width; '--json' returns the full records.
 

@@ -6,7 +6,7 @@ set -e
 go build ./...
 ext="$(go env GOEXE)"
 mkdir -p bin
-for cmd in etsi-portal-tool probe debug_endpoints; do
+for cmd in etsi-portal-tool; do
   go build -o "bin/$cmd$ext" "./cmd/$cmd"
 done
 '''

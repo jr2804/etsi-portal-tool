@@ -27,7 +27,7 @@ WKI-ID and sub-committee. An ETSI number the portal has not assigned yet is show
 "number not yet assigned".
 
 The rapporteur is listed exactly as this page publishes it — surname first
-("Schevciw Andre"). The report page renders the same person given first, so use
+("Sampleman Andre"). The report page renders the same person given first, so use
 'workitems show <WKI-ID>' when the name order matters. The table truncates long
 cells to your terminal width; '--json' returns the full records.
 

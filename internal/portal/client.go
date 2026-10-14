@@ -15,8 +15,8 @@ import (
 // Client is a high-level ETSI portal client.
 // It wraps an authenticated auth.Client for API calls.
 type Client struct {
-	auth   *auth.Client
-	sess   *session.Store
+	auth *auth.Client
+	sess *session.Store
 }
 
 // NewClient creates a portal client for profile, trying to restore a cached
@@ -80,6 +80,13 @@ func (c *Client) Documents() *DocumentService {
 // WorkItems returns the WorkItemService for this client.
 func (c *Client) WorkItems() *WorkItemService {
 	return &WorkItemService{client: c}
+}
+
+// Participants returns the ParticipantService for this client. The participants
+// endpoint is authenticated; the caller must ensure the session is logged in
+// (e.g. via Login or by reloading a valid cached session) before calling List.
+func (c *Client) Participants() *ParticipantService {
+	return &ParticipantService{client: c}
 }
 
 // VerifySession checks if the current session is still valid.
@@ -201,16 +208,6 @@ func (c *Client) doGetHTML(url string) ([]byte, error) {
 // SetUserAgent sets the User-Agent header on outgoing requests (delegates to auth).
 func (c *Client) SetUserAgent(req *http.Request) {
 	c.auth.SetUserAgent(req)
-}
-
-// newGetRequest creates a GET request with standard headers set.
-func (c *Client) newGetRequest(url string) (*http.Request, error) {
-	req, err := http.NewRequest(http.MethodGet, url, nil)
-	if err != nil {
-		return nil, err
-	}
-	c.SetUserAgent(req)
-	return req, nil
 }
 
 // readResponse reads the full response body (with a 10 MB limit).

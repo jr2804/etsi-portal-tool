@@ -7,7 +7,7 @@ title: MCP tools reference
 
 ## MCP tools reference
 
-Generated from `etsi-portal-tool` **2026.10.29** — **20 tools**. Regenerate with `mise run
+Generated from `etsi-portal-tool` **2026.10.29** — **21 tools**. Regenerate with `mise run
 docs-gen-reference`; do not edit by hand. The server speaks JSON-RPC 2.0 over stdio; start it with
 `etsi-portal-tool -p <profile> mcp`.
 
@@ -164,6 +164,20 @@ List the available roles for a meeting (Delegate, Chair, Vice Chair, Secretary, 
 | -------- | ---- | -------- | ----------- |
 | `meeting_id` | `integer` | yes | Numeric meeting ID. |
 
+### `etsi_register_list`
+
+read-only, login required.
+
+List the registered participants of a meeting (the chair's roster): name, e-mail, phone, organisation, role and presence state (face-to-face vs
+online, attended vs not). Results are paginated automatically. Requires login.
+
+| Argument | Type | Required | Description |
+| -------- | ---- | -------- | ----------- |
+| `limit` | `integer` | no | Cap the number of returned participants (default: no cap). |
+| `meeting_id` | `integer` | yes | Numeric meeting ID. |
+| `presence` | `string` | no | Filter by registration mode: f2f \| online (default: all). |
+| `role` | `string` | no | Filter by role code: Delegate \| Chairman \| ViceChairman \| Staff (default: all). |
+
 ### `etsi_workitem_show`
 
 read-only, no login required.
@@ -192,14 +206,14 @@ mutating, login required.
 
 Create a new TDoc/contribution. Mutating; requires login and write permission for the meeting. Source and contact have no built-in default: pass them
 as arguments or configure the ETSI_SOURCE/ETSI_CONTACT environment variables or the profile settings file. The main contact is resolved against the
-form's dropdown options (a bare name like 'Jan Reimes' matches the full option value via the name part, but a non-match or an ambiguous match fails
+form's dropdown options (a bare name like 'Jan Sample' matches the full option value via the name part, but a non-match or an ambiguous match fails
 with the available options listed). The work-item identifier accepts the numeric WKI id, the full option text, the WI code, or the parent standard;
 --wi is an alias for --wki.
 
 | Argument | Type | Required | Description |
 | -------- | ---- | -------- | ----------- |
 | `abstract` | `string` | no | Abstract/description. |
-| `additional_contact` | `string` | no | Free text for hidtxtAdditionalContactInfo (e.g. 'Alexander Hallmann, Jan Reimes'). |
+| `additional_contact` | `string` | no | Free text for hidtxtAdditionalContactInfo (e.g. 'Alexander Samplemark, Jan Sample'). |
 | `contact` | `string` | no | Main contact (default: ETSI_CONTACT env or profile settings); resolved against the form's hidddlMainContact options. |
 | `contribution_for` | `string` | no | Contribution for: rbForDecision, rbForDiscussion (default) or rbForInformation. |
 | `long_name` | `string` | no | Long file name (auto-generated if empty). |

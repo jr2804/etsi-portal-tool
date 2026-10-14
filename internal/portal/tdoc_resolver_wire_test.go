@@ -102,14 +102,14 @@ func TestCreateTDocWIEmptyOptionsFails(t *testing.T) {
 }
 
 func TestCreateTDocContactResolverBareName(t *testing.T) {
-	// A bare name like "Jan Reimes" resolves to the full label
-	// "Jan Reimes - HEAD acoustics GmbH" via the name-part path.
+	// A bare name like "Jan Sample" resolves to the full label
+	// "Jan Sample - Example Systems GmbH" via the name-part path.
 	var got url.Values
 	stubForm := formHTMLWithSelects(
 		map[string]string{"hidFkMeeting": "82821", "hidddlCommitte": "275"},
 		map[string][]FormOption{
 			"hidddlMainContact": {
-				{Value: "Jan Reimes - HEAD acoustics GmbH", Text: "Jan Reimes - HEAD acoustics GmbH"},
+				{Value: "Jan Sample - Example Systems GmbH", Text: "Jan Sample - Example Systems GmbH"},
 			},
 		},
 	)
@@ -125,11 +125,11 @@ func TestCreateTDocContactResolverBareName(t *testing.T) {
 
 	if _, _, err := client.TDocs().CreateTDoc(TDocCreateInput{
 		MeetingID: 82821, TBID: 275, Type: ContributionNewDraft, Title: "T",
-		MainContact: "Jan Reimes",
+		MainContact: "Jan Sample",
 	}); err != nil {
 		t.Fatalf("CreateTDoc: %v", err)
 	}
-	if got := got.Get("hidddlMainContact"); got != "Jan Reimes - HEAD acoustics GmbH" {
+	if got := got.Get("hidddlMainContact"); got != "Jan Sample - Example Systems GmbH" {
 		t.Errorf("hidddlMainContact = %q, want the resolved full label", got)
 	}
 }
@@ -141,7 +141,7 @@ func TestCreateTDocContactResolverFullLabel(t *testing.T) {
 		map[string]string{"hidFkMeeting": "82821", "hidddlCommitte": "275"},
 		map[string][]FormOption{
 			"hidddlMainContact": {
-				{Value: "Jan Reimes - HEAD acoustics GmbH", Text: "Jan Reimes - HEAD acoustics GmbH"},
+				{Value: "Jan Sample - Example Systems GmbH", Text: "Jan Sample - Example Systems GmbH"},
 			},
 		},
 	)
@@ -157,11 +157,11 @@ func TestCreateTDocContactResolverFullLabel(t *testing.T) {
 
 	if _, _, err := client.TDocs().CreateTDoc(TDocCreateInput{
 		MeetingID: 82821, TBID: 275, Type: ContributionNewDraft, Title: "T",
-		MainContact: "Jan Reimes - HEAD acoustics GmbH",
+		MainContact: "Jan Sample - Example Systems GmbH",
 	}); err != nil {
 		t.Fatalf("CreateTDoc: %v", err)
 	}
-	if got := got.Get("hidddlMainContact"); got != "Jan Reimes - HEAD acoustics GmbH" {
+	if got := got.Get("hidddlMainContact"); got != "Jan Sample - Example Systems GmbH" {
 		t.Errorf("hidddlMainContact = %q, want the verbatim full label", got)
 	}
 }
@@ -173,8 +173,8 @@ func TestCreateTDocContactResolverAmbiguous(t *testing.T) {
 		map[string]string{"hidFkMeeting": "82821", "hidddlCommitte": "275"},
 		map[string][]FormOption{
 			"hidddlMainContact": {
-				{Value: "Jan Reimes - HEAD acoustics GmbH", Text: "Jan Reimes - HEAD acoustics GmbH"},
-				{Value: "Jan Reimes - Another Corp", Text: "Jan Reimes - Another Corp"},
+				{Value: "Jan Sample - Example Systems GmbH", Text: "Jan Sample - Example Systems GmbH"},
+				{Value: "Jan Sample - Another Corp", Text: "Jan Sample - Another Corp"},
 			},
 		},
 	)
@@ -190,7 +190,7 @@ func TestCreateTDocContactResolverAmbiguous(t *testing.T) {
 
 	_, _, err := client.TDocs().CreateTDoc(TDocCreateInput{
 		MeetingID: 82821, TBID: 275, Type: ContributionNewDraft, Title: "T",
-		MainContact: "Jan Reimes",
+		MainContact: "Jan Sample",
 	})
 	if err == nil {
 		t.Fatalf("CreateTDoc: expected error for ambiguous contact, got nil")
@@ -207,7 +207,7 @@ func TestCreateTDocContactResolverNotFound(t *testing.T) {
 		map[string]string{"hidFkMeeting": "82821", "hidddlCommitte": "275"},
 		map[string][]FormOption{
 			"hidddlMainContact": {
-				{Value: "Jan Reimes - HEAD acoustics GmbH", Text: "Jan Reimes - HEAD acoustics GmbH"},
+				{Value: "Jan Sample - Example Systems GmbH", Text: "Jan Sample - Example Systems GmbH"},
 			},
 		},
 	)
@@ -239,7 +239,7 @@ func TestCreateTDocContactResolverEmptyOptionsFallback(t *testing.T) {
 	// contract is split: a FULL LABEL ("Name - Organisation") passes verbatim
 	// (the user already knows the canonical form), and a BARE NAME errors
 	// loudly (otherwise the portal stores a raw first name, as the reporter
-	// hit on 2026-10-13 with --contact "Jan Reimes").
+	// hit on 2026-10-13 with --contact "Jan Sample").
 	var got url.Values
 	stubForm := formHTMLWithSelects(
 		map[string]string{"hidFkMeeting": "82821", "hidddlCommitte": "275"},
@@ -258,11 +258,11 @@ func TestCreateTDocContactResolverEmptyOptionsFallback(t *testing.T) {
 	// Full label: passes verbatim.
 	if _, _, err := client.TDocs().CreateTDoc(TDocCreateInput{
 		MeetingID: 82821, TBID: 275, Type: ContributionNewDraft, Title: "T",
-		MainContact: "Jan Reimes - HEAD acoustics GmbH",
+		MainContact: "Jan Sample - Example Systems GmbH",
 	}); err != nil {
 		t.Fatalf("CreateTDoc with full label: %v", err)
 	}
-	if got := got.Get("hidddlMainContact"); got != "Jan Reimes - HEAD acoustics GmbH" {
+	if got := got.Get("hidddlMainContact"); got != "Jan Sample - Example Systems GmbH" {
 		t.Errorf("hidddlMainContact = %q, want verbatim full label", got)
 	}
 	// Reset capture for the next sub-call (the handler was overwritten by the
@@ -272,7 +272,7 @@ func TestCreateTDocContactResolverEmptyOptionsFallback(t *testing.T) {
 	// Bare name: errors loudly.
 	if _, _, err := client.TDocs().CreateTDoc(TDocCreateInput{
 		MeetingID: 82821, TBID: 275, Type: ContributionNewDraft, Title: "T",
-		MainContact: "Jan Reimes",
+		MainContact: "Jan Sample",
 	}); err == nil {
 		t.Fatal("CreateTDoc with bare name succeeded; should have failed loud")
 	} else if !strings.Contains(err.Error(), "bare name") {
@@ -300,11 +300,11 @@ func TestCreateTDocAdditionalContact(t *testing.T) {
 
 	if _, _, err := client.TDocs().CreateTDoc(TDocCreateInput{
 		MeetingID: 82821, TBID: 275, Type: ContributionNewDraft, Title: "T",
-		AdditionalContact: "Alexander Hallmann, Jan Reimes",
+		AdditionalContact: "Alexander Samplemark, Jan Sample",
 	}); err != nil {
 		t.Fatalf("CreateTDoc: %v", err)
 	}
-	if got := got.Get("hidtxtAdditionalContactInfo"); got != "Alexander Hallmann, Jan Reimes" {
+	if got := got.Get("hidtxtAdditionalContactInfo"); got != "Alexander Samplemark, Jan Sample" {
 		t.Errorf("hidtxtAdditionalContactInfo = %q, want the verbatim additional contact", got)
 	}
 }

@@ -450,9 +450,6 @@ func init() {
 	documentsListCmd.Flags().IntVar(&docNbr, "nbr", 0, "Show every Nth document (e.g. --nbr 10 for one per 10)")
 	documentsListCmd.Flags().BoolVar(&docListJSON, "json", false, "Print the documents as JSON (includes each row's source, which the table omits)")
 
-	// documents get flags — no longer needed, UID is self-resolving
-	// (kept for backward compatibility but unused)
-
 	// documents download flags
 	documentsDownloadCmd.Flags().StringVarP(&docOutput, "output", "o", "", "Write a one-off copy to this file instead of the cache (cache untouched)")
 	documentsDownloadCmd.Flags().BoolVar(&docNoExtract, "no-extract", false, "Keep ZIP archives instead of extracting them (default: extract and remove the archive)")
@@ -466,8 +463,6 @@ func init() {
 	documentsURLCmd.Flags().BoolVar(&docURLJSON, "json", false, "Print uid, numeric id and url as JSON")
 	documentsDownloadCmd.Flags().StringVarP(&docTC, "tc", "t", "", "Ignored — UID alone is sufficient (kept for parity with `documents list`)")
 	documentsDownloadCmd.Flags().MarkHidden("meeting-id")
-
-	// documents url flags — no longer needed, UID is self-resolving
 
 	documentsCmd.AddCommand(documentsListCmd)
 	documentsCmd.AddCommand(documentsGetCmd)
