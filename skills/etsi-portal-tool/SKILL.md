@@ -272,7 +272,41 @@ etsi-portal-tool tdoc edit 339463 --status "Noted"
 
 # 4. Upload a file to an existing TDoc
 etsi-portal-tool tdoc upload 339463 /path/to/document.docx
+
+# 5. Upload with a chosen published file name (title is restored afterwards)
+etsi-portal-tool tdoc upload 339463 /path/to/document.docx \
+  --slug-title "Considerations on Plugtests for Bluetooth LE Audio"
 ```
+
+#### Published file names (how the URL is minted)
+
+The published file name — and therefore the docbox URL — is
+`<UID>_<slug>.<ext>`, where the **portal derives the slug from the document
+TITLE at the moment a file is uploaded**, and freezes it there (a later title
+edit does not rename the file). The slug rule (verified against live published
+names): take the **first 60 characters** of the raw title, keep letters, digits
+and `-`, turn **every other character into `_`** (nothing collapsed or trimmed —
+two spaces give two underscores, and the 60-char cut can land mid-word). The
+extension comes from the uploaded file.
+
+Consequences for daily use:
+
+- `tdoc show <id>` prints the projection for a file-less document
+  (`File name (once uploaded): <UID>_<slug>.<ext>`), so the URL is knowable
+  before any upload; once a file exists it prints the real stored name.
+- **There is no slug field before upload.** The portal stores nothing and
+  ignores the field on the create/edit forms — writing it does nothing. The
+  portal UI's "File name" display is the same live projection of the title,
+  not a stored value.
+- To get a URL different from the title's slug **without changing the
+document title**, use `tdoc upload --slug-title "<text>"`: the tool sets the
+title to that text for the upload only and restores the original immediately
+afterwards (also on upload failure). The CLI prints the exact name it will
+mint before touching the portal.
+- Titles are effectively ASCII-only: the portal silently drops `™`, `®` and
+  other non-ASCII characters. The tool applies that rule itself and warns
+  (`title adjusted for the portal …`) instead of letting the stored title
+differ from what you typed.
 
 ### E: Work items (committee agenda)
 
@@ -419,7 +453,16 @@ or digit.
    create real contributions on the portal. Test on past meetings or
    use `tdoc show` to verify state without side effects.
 
-8. **SecretSpec fallback:** If SecretSpec is configured but a required
+8. **The published file name cannot be changed before upload:** the portal
+   mints `<UID>_<slug>.<ext>` from the title at upload time and freezes it.
+   There is no stored slug to edit while a document has no file — posting the
+   field on the create/edit forms is ignored, and the portal UI's "File name"
+   display is a live projection of the title. The levers are the title itself
+   (before upload) or `tdoc upload --slug-title` (at upload, title restored
+   afterwards). Renaming after upload is not possible at all — a re-upload is
+   required.
+
+9. **SecretSpec fallback:** If SecretSpec is configured but a required
    secret is missing, `auth login` prints `SecretSpec: ... (falling back
    to vault)` on stderr and continues with the vault — a login that
    succeeds may not be using the credential source you intended.
