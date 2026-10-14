@@ -78,3 +78,6 @@ CLAUDE.md
 /site/
 
 site-offline/
+
+# DevTools captures contain live session cookies - never commit
+tmp/
