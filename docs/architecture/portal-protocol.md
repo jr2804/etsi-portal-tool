@@ -332,3 +332,4 @@ STQ(26)082031    LSin    Available   LS from 3GPP SA2 on new study item         
 | 2026-06-22 | Worky | chromedp DOM scraping implemented and verified |
 | 2026-06-23 | Worky | **Solved GetMeetings payload** via SPA bundle analysis (`getMeetingsInput` wrapper, `Tbs` array, bare-array response, public/no-auth). `meetings list` now works. |
 | 2026-09-18 | jan   | Added a "Where This Lives in the Code" map and cross-links to the usage guides and the authentication internals. |
+| 2026-10-15 | jan   | The chromedp scraper and the reverse-engineering commands (`debug fetch|render`, `form test|submit`, `contrib`) were removed: browser discovery happens outside the product (an owner DevTools HAR supplied the participants endpoint), so the tool ships no analysis surface. All findings below were re-confirmed as plain HTTP calls. |

@@ -210,16 +210,6 @@ func (c *Client) SetUserAgent(req *http.Request) {
 	c.auth.SetUserAgent(req)
 }
 
-// newGetRequest creates a GET request with standard headers set.
-func (c *Client) newGetRequest(url string) (*http.Request, error) {
-	req, err := http.NewRequest(http.MethodGet, url, nil)
-	if err != nil {
-		return nil, err
-	}
-	c.SetUserAgent(req)
-	return req, nil
-}
-
 // readResponse reads the full response body (with a 10 MB limit).
 func readResponse(resp *http.Response) ([]byte, error) {
 	return io.ReadAll(io.LimitReader(resp.Body, 10<<20))

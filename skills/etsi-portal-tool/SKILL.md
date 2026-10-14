@@ -31,7 +31,7 @@ meeting registration, and TDoc write operations (create, edit, upload).
 | TDoc ops      | `tdoc create`, `tdoc edit`, `tdoc show`, `tdoc upload`                                                            | Yes (+ write permission)            |
 | Work items    | `workitems list`                                                                                                  | No                                  |
 | Web GUI       | `serve`                                                                                                           | Uses cached session or /login       |
-| Debug         | `form test`, `form submit`, `contrib`, `diagnose`                                                                 | Varies                              |
+| Diagnostics   | `diagnose`                                                                                                         | No                                  |
 
 ## MCP Server Mode (AI agents)
 
@@ -365,23 +365,16 @@ etsi-portal-tool serve --addr 127.0.0.1:8080 --no-auto-login
 # only use it behind TLS termination and an authenticating proxy.
 ```
 
-### G: Debugging & diagnostics
+### G: Diagnostics
 
 ```bash
-# Full auth diagnostic
+# Full auth diagnostic (login + session + credential-source report)
 etsi-portal-tool diagnose
-
-# Test ASPX form state (no side effects)
-etsi-portal-tool form test --url "https://portal.etsi.org/ngppapp/ContributionCreation.aspx?primarykeys=339463"
-
-# Submit a form with custom fields
-etsi-portal-tool form submit --url "https://portal.etsi.org/ngppapp/ContributionCreation.aspx?primarykeys=339463" \
-  --field "hidTitle=New Title" --field "hidAbstract=Updated"
-
-# Dump contribution portlet HTML for debugging
-etsi-portal-tool contrib -m 82821
-etsi-portal-tool contrib -m 82821 -o /tmp/contrib.html
 ```
+
+For anything beyond that — inspecting what a portal page really returns while
+writing a parser — drive a browser externally (for example an agent browser or
+DevTools); the tool deliberately ships no reverse-engineering commands.
 
 ## Common patterns
 
