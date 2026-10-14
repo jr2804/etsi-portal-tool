@@ -132,7 +132,15 @@ func (s *TDocService) CreateTDoc(input TDocCreateInput) (int, string, error) {
 	wiID, wiText := "", ""
 	if input.WorkItem != "" {
 		var err error
-		wiID, wiText, err = resolveWorkItem(createForm, input.WorkItem)
+		wiID, wiText, err = resolveWorkItem(createForm, input.WorkItem, func(code string) (string, bool) {
+			items, _ := s.client.WorkItems().ListWorkItems(input.TBID)
+			for _, it := range items {
+				if normaliseIDLabel(extractWICode(it.Code)) == normaliseIDLabel(code) {
+					return it.WKIID, true
+				}
+			}
+			return "", false
+		})
 		if err != nil {
 			return 0, "", err
 		}
@@ -163,27 +171,26 @@ func (s *TDocService) CreateTDoc(input TDocCreateInput) (int, string, error) {
 
 	// Override with our values
 	overrides := map[string]string{
-		"hidAction":                     "SAVE",
-		"hidIsanEditMode":               "Create",
-		"hidIsanCreateMode":             "True",
-		"hndCommunityName":              community,
-		"hidContributionFor":            input.ContributionFor,
-		"hidNewDraftORWI":               "0",
-		"hidManualyEdit":                "0",
-		"hidEditType":                   "0",
-		"hidTabIndex":                   "0",
-		"hidTabnumber":                  "0",
-		"hidReloadrid":                  "0",
-		"hidFkMeeting":                  fmt.Sprintf("%d", input.MeetingID),
-		"hidFklateflag":                 "0",
-		"hidIsLate":                     "false",
-		"hidIsForced":                   "false",
-		"hidImageValue":                 "0",
-		"hidToggleValue":                "0",
-		"hisIsFlagClicked":              "false",
-		"hidNotifyOnRevise":             "0",
-		"hidPrevContributionDetails":    "0",
-		"hidValueSaveContribMeeting":    "0",
+		"hidAction":                  "SAVE",
+		"hidIsanEditMode":            "Create",
+		"hidIsanCreateMode":          "True",
+		"hndCommunityName":           community,
+		"hidContributionFor":         input.ContributionFor,
+		"hidNewDraftORWI":            "0",
+		"hidManualyEdit":             "0",
+		"hidEditType":                "0",
+		"hidTabIndex":                "0",
+		"hidTabnumber":               "0",
+		"hidReloadrid":               "0",
+		"hidFkMeeting":               fmt.Sprintf("%d", input.MeetingID),
+		"hidFklateflag":              "0",
+		"hidIsLate":                  "false",
+		"hidIsForced":                "false",
+		"hidImageValue":              "0",
+		"hidToggleValue":             "0",
+		"hisIsFlagClicked":           "false",
+		"hidNotifyOnRevise":          "0",
+		"hidPrevContributionDetails": "0", "hidValueSaveContribMeeting": "0",
 		"hidChkMeetingValSel":           "0",
 		"hidProxiedUser":                "0",
 		"hidIsProxy":                    "0",
@@ -270,12 +277,11 @@ func (s *TDocService) CreateTDoc(input TDocCreateInput) (int, string, error) {
 		"hidddlType":                               fmt.Sprintf("%d", input.Type),
 		"hidddlMainContact":                        input.MainContact,
 		"hidddlCommitte":                           fmt.Sprintf("%d", input.TBID),
-		"hidddlWICommitte":                         "0",
 		"hidddlWIReference":                        wiID,
 		"hidddlVersion":                            "0",
 		"hidddlRevisionOf":                         "",
 		"hidddlStandardType":                       "0",
-		"hidddlWIPCommitee":                        "0",
+
 		"hidddlWIPProject":                         "0",
 		"hidrbNew":                                 "0",
 		"hidrbCreateWIP":                           "0",
@@ -419,11 +425,29 @@ func (s *TDocService) EditTDocProperties(input TDocEditInput) error {
 	if input.WorkItem != "" {
 		// Resolve against the form's hidddlWIReference options (same contract
 		// as create: numeric id or text/leading-prefix on the option text).
-		wiID, wiText, err := resolveWorkItem(editForm, input.WorkItem)
+		wiID, wiText, err := resolveWorkItem(editForm, input.WorkItem, func(code string) (string, bool) {
+			tbid := 0
+			if v := editForm.RawFields["hidddlCommitte"]; v != "" {
+				if n, err := strconv.Atoi(v); err == nil {
+					tbid = n
+				}
+			}
+			if tbid == 0 {
+				return "", false
+			}
+			items, _ := s.client.WorkItems().ListWorkItems(tbid)
+			for _, it := range items {
+				if normaliseIDLabel(extractWICode(it.Code)) == normaliseIDLabel(code) {
+					return it.WKIID, true
+				}
+			}
+			return "", false
+		})
 		if err != nil {
 			return err
 		}
 		overrides["hidddlWIReference"] = wiID
+		overrides["hidddlWICommitte"] = editForm.RawFields["hidddlCommitte"]
 		overrides["hidRelatedWI"] = wiText
 	}
 	if input.AdditionalContact != "" {

@@ -221,17 +221,43 @@ func resolveContact(form *ASPXForm, input string) (string, error) {
 // options fails loudly (no fallback; the user is explicitly binding a
 // WKI, and silently passing an unbound WKI is the failure mode this
 // resolver exists to prevent).
-func resolveWorkItem(form *ASPXForm, input string) (value, text string, err error) {
+func resolveWorkItem(form *ASPXForm, input string, lookupWI func(code string) (id string, ok bool)) (value, text string, err error) {
 	if input == "" {
 		return "", "", nil
 	}
-	options := form.Selects["hidddlWIReference"]
-	if len(options) == 0 {
-		return "", "", fmt.Errorf("work item %q provided but the form has no work-item options; omit --wki to leave the WKI unbound", input)
+	// The create form's WKI control is a RadComboBox, so `form.Selects["hidddlWIReference"]`
+	// is empty at GET time — the real options load via a web-service. The portal
+	// accepts `hidddlWIReference=<id>` directly on save (same hidden-field pattern as
+	// committee/source/title), so a numeric id is passed through, and a code is
+	// resolved locally against the committee's WI list.
+	if isAllDigits(input) {
+		return input, input, nil
+	}
+	// A code can be given with or without the parent standard ("DTS/STQ-332" or
+	// "TS 104 650"); the lookup receives the code-shaped form only (it strips the
+	// parent-standard suffix from the committee's stored codes before comparing).
+	// The input may be a bare code ("DTS/STQ-332") or a full option text
+	// ("DTS/STQ-332 (TS 104 650)"). The committee data stores full option text;
+	// the lookup compares the code-shaped form of both, so we pass either the
+	// input as-is (if it's already a bare code) or the code extracted from it.
+	wiCode := extractWICode(input)
+	lookupKey := input
+	if wiCode != "" {
+		lookupKey = wiCode
+	}
+	if lookupWI != nil {
+		if id, ok := lookupWI(lookupKey); ok {
+			return id, input, nil
+		}
+		// Fall through: the form's options are the last resort; if the
+		// committee has no such WI we error with a list of what it DOES have.
+		if options := form.Selects["hidddlWIReference"]; len(options) == 0 {
+			return "", "", fmt.Errorf("work item %q not found in the committee's work items", input)
+		}
 	}
 	normalisedInput := normaliseIDLabel(input)
 	var matches []FormOption
-	for _, opt := range options {
+	for _, opt := range form.Selects["hidddlWIReference"] {
 		// Path 1: exact match against the option VALUE (normalised
 		// to digits only; only ever matches numeric input).
 		if normaliseIDLabel(opt.Value) == normalisedInput {
@@ -259,7 +285,7 @@ func resolveWorkItem(form *ASPXForm, input string) (value, text string, err erro
 	switch len(matches) {
 	case 0:
 		return "", "", fmt.Errorf("work item %q not found in form options; available: %s",
-			input, summariseWorkItemOptions(options))
+			input, summariseWorkItemOptions(form.Selects["hidddlWIReference"]))
 	case 1:
 		return matches[0].Value, matches[0].Text, nil
 	default:

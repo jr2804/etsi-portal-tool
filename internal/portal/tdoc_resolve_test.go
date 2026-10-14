@@ -102,12 +102,15 @@ func TestResolveContact(t *testing.T) {
 	}
 }
 
+// The RadComboBox for the WKI control never populates `form.Selects` at GET
+// time, so the resolver's two paths are: numeric input is passed through
+// (the portal accepts hidddlWIReference=<id> on save), and a code is resolved
+// against the committee's work-item list (a local lookup). The form's options
+// are only consulted as a last-resort fallback.
 func TestResolveWorkItem(t *testing.T) {
 	one := []FormOption{
 		{Value: "78261", Text: "DTS/STQ-332 (TS 104 650)"},
 	}
-	// Two options with the same parent standard -- resolves "TS 104 650" to
-	// both, so the user would have to disambiguate.
 	ambiguousStandard := []FormOption{
 		{Value: "78261", Text: "DTS/STQ-332 (TS 104 650)"},
 		{Value: "99999", Text: "DTS/STQ-999 (TS 104 650)"},
@@ -117,66 +120,82 @@ func TestResolveWorkItem(t *testing.T) {
 		{Value: "2", Text: "DTS/STQ-002 (TS 100 002)"},
 		{Value: "3", Text: "DTS/STQ-003 (TS 100 003)"},
 	}
-	// Options without the " (" separator -- whole text is the single
-	// canonical form.
-	bare := []FormOption{
-		{Value: "100", Text: "DTS/STQ-100"},
+	bare := []FormOption{{Value: "100", Text: "DTS/STQ-100"}}
+
+	committee := []WorkItem{
+		{WKIID: "78261", Code: "DTS/STQ-332 (TS 104 650)"},
+		{WKIID: "75375", Code: "DTS/STQ-326 (TS 104 234)"},
+		{WKIID: "99999", Code: "DTS/STQ-999"},
 	}
+	lookupCode := func(code string) (string, bool) {
+		for _, it := range committee {
+			// The input can be a bare code, a parent standard, or a full option
+			// text; match against any of those forms of the committee's stored code.
+			normalised := normaliseIDLabel(code)
+			for _, form := range []string{it.Code, extractWICode(it.Code), extractParentStandard(it.Code)} {
+				if form != "" && normaliseIDLabel(form) == normalised {
+					return it.WKIID, true
+				}
+			}
+		}
+		return "", false
+	}
+	noLookup := func(string) (string, bool) { return "", false }
 
 	tests := []struct {
 		name    string
 		options []FormOption
 		input   string
+		lookup  func(code string) (string, bool)
 		wantID  string
 		wantTxt string
 		wantErr string
 	}{
-		{"empty input short-circuits", one, "", "", "", ""},
+		// Empty input short-circuits.
+		{"empty input short-circuits", one, "", lookupCode, "", "", ""},
 
-		// Path 1: VALUE (numeric, normalised to digits only).
-		{"numeric id matches value exactly", one, "78261", "78261", "DTS/STQ-332 (TS 104 650)", ""},
+		// Numeric input passes through (no lookup needed, no options needed).
+		{"numeric id passes through with no options", nil, "78261", noLookup, "78261", "78261", ""},
+		{"numeric id passes through with options", one, "78261", noLookup, "78261", "78261", ""},
+		{"numeric id passes through even when unknown to the committee", nil, "99999", lookupCode, "99999", "99999", ""},
 
-		// Path 2: WI code alone (text up to " (").
-		{"WI code alone matches the option's WI code", one, "DTS/STQ-332", "78261", "DTS/STQ-332 (TS 104 650)", ""},
-		{"WI code with hyphen variant matches (per the owner-approved normaliser)", one, "DTS-STQ-332", "78261", "DTS/STQ-332 (TS 104 650)", ""},
-		{"WI code with space variant matches (per the owner-approved normaliser)", one, "DTS STQ 332", "78261", "DTS/STQ-332 (TS 104 650)", ""},
-		{"WI code case-insensitive", one, "dts/stq-332", "78261", "DTS/STQ-332 (TS 104 650)", ""},
+		// Code resolution via the committee lookup.
+		{"code resolved via committee lookup", nil, "DTS/STQ-332", lookupCode, "78261", "DTS/STQ-332", ""},
+		{"code with hyphen variant resolves via lookup", nil, "DTS-STQ-326", lookupCode, "75375", "DTS-STQ-326", ""},
+		{"code with space variant resolves via lookup", nil, "DTS STQ 332", lookupCode, "78261", "DTS STQ 332", ""},
+		{"code with parent standard resolves via lookup", nil, "TS 104 650", lookupCode, "78261", "TS 104 650", ""},
+		{"unknown code with no options errors", nil, "DTS/STQ-XXX", lookupCode, "", "", "not found in the committee"},
+		{"unknown code with options falls through to the options and errors", others, "DTS/STQ-XXX", lookupCode, "", "", "work item"},
 
-		// Path 3: Parent standard alone (text inside "()").
-		{"parent standard alone matches the option's parent standard", one, "TS 104 650", "78261", "DTS/STQ-332 (TS 104 650)", ""},
-		{"parent standard case-insensitive", one, "ts 104 650", "78261", "DTS/STQ-332 (TS 104 650)", ""},
-
-		// Must equal a complete canonical form. No prefix matching.
-		{"parent standard prefix (TS 104) does NOT match TS 104 650", one, "TS 104", "", "", "not found in form options"},
-		{"parent standard prefix (TS 104 6) does NOT match TS 104 650", one, "TS 104 6", "", "", "not found in form options"},
-		{"WI code prefix (DTS/) does NOT match DTS/STQ-332", one, "DTS/", "", "", "not found in form options"},
-		{"WI code prefix (DTS/STQ) does NOT match DTS/STQ-332", one, "DTS/STQ", "", "", "not found in form options"},
-		{"parent standard middle substring (104 650) does NOT match", one, "104 650", "", "", "not found in form options"},
-
-		// Path 4: full TEXT.
-		{"full text matches (with parens)", one, "DTS/STQ-332 (TS 104 650)", "78261", "DTS/STQ-332 (TS 104 650)", ""},
-		{"full text case-insensitive", one, "dts/stq-332 (ts 104 650)", "78261", "DTS/STQ-332 (TS 104 650)", ""},
-
-		// No-parens option: whole text is the single canonical form.
-		{"bare text matches when no parens", bare, "DTS/STQ-100", "100", "DTS/STQ-100", ""},
-		{"bare text prefix does NOT match (must equal complete form)", bare, "DTS", "", "", "not found in form options"},
-
-		// Ambiguity: two options share a parent standard.
-		{"ambiguous parent standard fails with candidates listed", ambiguousStandard, "TS 104 650", "", "", "matches 2 options"},
-
-		// Not found.
-		{"numeric id not in list fails with options listed", others, "99999", "", "", "work item \"99999\" not found"},
-		{"text not in list fails with options listed", others, "DTS/STQ-Nope", "", "", "work item \"DTS/STQ-Nope\" not found"},
-
-		// Empty options fails loudly (no fallback -- the user is binding).
-		{"empty options fails loudly (no fallback)", nil, "78261", "", "", "no work-item options"},
+		// Code resolution with no lookup, options populated (the legacy path).
+		{"WI code alone matches the option's WI code", one, "DTS/STQ-332", noLookup, "78261", "DTS/STQ-332 (TS 104 650)", ""},
+		{"WI code with hyphen variant matches", one, "DTS-STQ-332", noLookup, "78261", "DTS/STQ-332 (TS 104 650)", ""},
+		{"WI code case-insensitive", one, "dts/stq-332", noLookup, "78261", "DTS/STQ-332 (TS 104 650)", ""},
+		{"parent standard alone matches", one, "TS 104 650", noLookup, "78261", "DTS/STQ-332 (TS 104 650)", ""},
+		{"parent standard case-insensitive", one, "ts 104 650", noLookup, "78261", "DTS/STQ-332 (TS 104 650)", ""},
+		// No prefix matching.
+		{"parent standard prefix (TS 104) does NOT match", one, "TS 104", noLookup, "", "", "not found"},
+		{"parent standard prefix (TS 104 6) does NOT match", one, "TS 104 6", noLookup, "", "", "not found"},
+		{"WI code prefix (DTS/) does NOT match", one, "DTS/", noLookup, "", "", "not found"},
+		{"WI code prefix (DTS/STQ) does NOT match", one, "DTS/STQ", noLookup, "", "", "not found"},
+		{"parent standard middle substring (104 650) does NOT match", one, "104 650", noLookup, "", "", "not found"},
+		// Full text.
+		{"full text matches (with parens)", one, "DTS/STQ-332 (TS 104 650)", noLookup, "78261", "DTS/STQ-332 (TS 104 650)", ""},
+		{"full text case-insensitive", one, "dts/stq-332 (ts 104 650)", noLookup, "78261", "DTS/STQ-332 (TS 104 650)", ""},
+		// No-parens option.
+		{"bare text matches when no parens", bare, "DTS/STQ-100", noLookup, "100", "DTS/STQ-100", ""},
+		{"bare text prefix does NOT match (must equal complete form)", bare, "DTS", noLookup, "", "", "not found"},
+		// Ambiguity.
+		{"ambiguous parent standard fails with candidates listed", ambiguousStandard, "TS 104 650", noLookup, "", "", "matches 2 options"},
+		// Not found in options (no lookup involved).
+		{"numeric id not in list passes through (portal validates on save)", others, "99999", noLookup, "99999", "99999", ""},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			form := &ASPXForm{Selects: map[string][]FormOption{
 				"hidddlWIReference": tc.options,
 			}}
-			gotID, gotTxt, err := resolveWorkItem(form, tc.input)
+			gotID, gotTxt, err := resolveWorkItem(form, tc.input, tc.lookup)
 			if tc.wantErr != "" {
 				if err == nil {
 					t.Fatalf("resolveWorkItem(%q): expected error containing %q, got nil (id %q, text %q)", tc.input, tc.wantErr, gotID, gotTxt)

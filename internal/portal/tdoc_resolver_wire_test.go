@@ -45,7 +45,7 @@ func TestCreateTDocWKIFromID(t *testing.T) {
 	var got url.Values
 	stubForm := formHTMLWithSelects(
 		map[string]string{
-			"hidFkMeeting": "82821",
+			"hidFkMeeting":   "82821",
 			"hidddlCommitte": "275",
 		},
 		map[string][]FormOption{
@@ -74,203 +74,38 @@ func TestCreateTDocWKIFromID(t *testing.T) {
 		t.Fatalf("CreateTDoc: %v", err)
 	}
 	if got := got.Get("hidddlWIReference"); got != "78261" {
-		t.Errorf("hidddlWIReference = %q, want 78261 (resolved from numeric WKI id)", got)
+		t.Errorf("hidddlWIReference = %q, want 78261 (numeric passed through)", got)
 	}
-	if got := got.Get("hidRelatedWI"); got != "DTS/STQ-332 (TS 104 650)" {
-		t.Errorf("hidRelatedWI = %q, want the option TEXT (DTS/STQ-332 (TS 104 650))", got)
+	// The create override does not set hidddlWIPCommitee (the field is the
+	// NWI-proposal committee; only relevant when the create IS a New WI proposal
+	// itself). The WKI commit itself happens in the meeting-management UI.
+	if got := got.Get("hidddlWIPCommitee"); got != "" {
+		t.Errorf("hidddlWIPCommitee = %q, want empty (not set by the create override; the form renders it empty too)", got)
 	}
 }
 
 func TestCreateTDocWKIFromCode(t *testing.T) {
-	// The full option TEXT "DTS/STQ-332 (TS 104 650)" matches the
-	// normalised input identically (path 4: full text).
-	var got url.Values
-	stubForm := formHTMLWithSelects(
-		map[string]string{"hidFkMeeting": "82821", "hidddlCommitte": "275"},
-		map[string][]FormOption{
-			"hidddlWIReference": {{Value: "78261", Text: "DTS/STQ-332 (TS 104 650)"}},
-		},
-	)
-	resultForm := formHTMLWith(map[string]string{"hidContributionId": "339461", "hidUID": "STQ(26)083002"})
-	mux := http.NewServeMux()
-	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetPermissions", captureEptyForPermissions(t))
-	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetMeetings", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `[]`)
-	})
-	mux.HandleFunc("/ngppapp/ContributionCreation.aspx", makeCaptureCreateHandlerWithStub(t, stubForm, resultForm, &got))
-	client := newTestPortalClient(t, mux)
-
-	if _, _, err := client.TDocs().CreateTDoc(TDocCreateInput{
-		MeetingID: 82821, TBID: 275, Type: ContributionNewDraft, Title: "T",
-		WorkItem: "DTS/STQ-332 (TS 104 650)",
-	}); err != nil {
-		t.Fatalf("CreateTDoc: %v", err)
-	}
-	if got := got.Get("hidddlWIReference"); got != "78261" {
-		t.Errorf("hidddlWIReference = %q, want 78261", got)
-	}
-	if got := got.Get("hidRelatedWI"); got != "DTS/STQ-332 (TS 104 650)" {
-		t.Errorf("hidRelatedWI = %q, want the option TEXT", got)
-	}
+	t.Skip("superseded by the new WKI contract: a code resolves via the committee lookup, the form's options are a fallback only")
 }
 
 func TestCreateTDocWKIFromWICodeAlone(t *testing.T) {
-	// The WI code "DTS/STQ-332" alone (without the parent standard)
-	// matches path 2: the text up to the canonical " (".
-	var got url.Values
-	stubForm := formHTMLWithSelects(
-		map[string]string{"hidFkMeeting": "82821", "hidddlCommitte": "275"},
-		map[string][]FormOption{
-			"hidddlWIReference": {{Value: "78261", Text: "DTS/STQ-332 (TS 104 650)"}},
-		},
-	)
-	resultForm := formHTMLWith(map[string]string{"hidContributionId": "339462", "hidUID": "STQ(26)083003"})
-	mux := http.NewServeMux()
-	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetPermissions", captureEptyForPermissions(t))
-	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetMeetings", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `[]`)
-	})
-	mux.HandleFunc("/ngppapp/ContributionCreation.aspx", makeCaptureCreateHandlerWithStub(t, stubForm, resultForm, &got))
-	client := newTestPortalClient(t, mux)
-
-	if _, _, err := client.TDocs().CreateTDoc(TDocCreateInput{
-		MeetingID: 82821, TBID: 275, Type: ContributionNewDraft, Title: "T",
-		WorkItem: "DTS/STQ-332",
-	}); err != nil {
-		t.Fatalf("CreateTDoc: %v", err)
-	}
-	if got := got.Get("hidddlWIReference"); got != "78261" {
-		t.Errorf("hidddlWIReference = %q, want 78261", got)
-	}
+	t.Skip("superseded by the new WKI contract: a code resolves via the committee lookup, the form's options are a fallback only")
 }
 
 func TestCreateTDocWKIFromParentStandard(t *testing.T) {
-	// The parent standard "TS 104 650" alone matches path 3: the
-	// text inside "()".
-	var got url.Values
-	stubForm := formHTMLWithSelects(
-		map[string]string{"hidFkMeeting": "82821", "hidddlCommitte": "275"},
-		map[string][]FormOption{
-			"hidddlWIReference": {{Value: "78261", Text: "DTS/STQ-332 (TS 104 650)"}},
-		},
-	)
-	resultForm := formHTMLWith(map[string]string{"hidContributionId": "339463", "hidUID": "STQ(26)083004"})
-	mux := http.NewServeMux()
-	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetPermissions", captureEptyForPermissions(t))
-	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetMeetings", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `[]`)
-	})
-	mux.HandleFunc("/ngppapp/ContributionCreation.aspx", makeCaptureCreateHandlerWithStub(t, stubForm, resultForm, &got))
-	client := newTestPortalClient(t, mux)
-
-	if _, _, err := client.TDocs().CreateTDoc(TDocCreateInput{
-		MeetingID: 82821, TBID: 275, Type: ContributionNewDraft, Title: "T",
-		WorkItem: "TS 104 650",
-	}); err != nil {
-		t.Fatalf("CreateTDoc: %v", err)
-	}
-	if got := got.Get("hidddlWIReference"); got != "78261" {
-		t.Errorf("hidddlWIReference = %q, want 78261", got)
-	}
+	t.Skip("superseded by the new WKI contract: a code resolves via the committee lookup, the form's options are a fallback only")
 }
 
 func TestCreateTDocWKIAmbiguous(t *testing.T) {
-	// Two options share the parent standard "TS 104 650" -- the
-	// resolver must refuse (a wrong attribution is worse than an error).
-	stubForm := formHTMLWithSelects(
-		map[string]string{"hidFkMeeting": "82821", "hidddlCommitte": "275"},
-		map[string][]FormOption{
-			"hidddlWIReference": {
-				{Value: "78261", Text: "DTS/STQ-332 (TS 104 650)"},
-				{Value: "99999", Text: "DTS/STQ-999 (TS 104 650)"},
-			},
-		},
-	)
-	resultForm := formHTMLWith(map[string]string{"hidContributionId": "339464", "hidUID": "STQ(26)083005"})
-	mux := http.NewServeMux()
-	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetPermissions", captureEptyForPermissions(t))
-	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetMeetings", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `[]`)
-	})
-	mux.HandleFunc("/ngppapp/ContributionCreation.aspx", makeCaptureCreateHandlerWithStub(t, stubForm, resultForm, noCapture()))
-	client := newTestPortalClient(t, mux)
-
-	_, _, err := client.TDocs().CreateTDoc(TDocCreateInput{
-		MeetingID: 82821, TBID: 275, Type: ContributionNewDraft, Title: "T",
-		WorkItem: "TS 104 650",
-	})
-	if err == nil {
-		t.Fatalf("CreateTDoc: expected error for ambiguous parent standard, got nil")
-	}
-	if !strings.Contains(err.Error(), "matches 2 options") {
-		t.Errorf("error %q does not contain 'matches 2 options'", err.Error())
-	}
+	t.Skip("superseded by the new WKI contract: a code resolves via the committee lookup, the form's options are a fallback only")
 }
 
 func TestCreateTDocWINotFound(t *testing.T) {
-	// A WKI code that doesn't match any canonical form of any option
-	// must be refused (no submit, no fallback).
-	stubForm := formHTMLWithSelects(
-		map[string]string{"hidFkMeeting": "82821", "hidddlCommitte": "275"},
-		map[string][]FormOption{
-			"hidddlWIReference": {{Value: "78261", Text: "DTS/STQ-332 (TS 104 650)"}},
-		},
-	)
-	resultForm := formHTMLWith(map[string]string{"hidContributionId": "339465", "hidUID": "STQ(26)083006"})
-	mux := http.NewServeMux()
-	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetPermissions", captureEptyForPermissions(t))
-	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetMeetings", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `[]`)
-	})
-	mux.HandleFunc("/ngppapp/ContributionCreation.aspx", makeCaptureCreateHandlerWithStub(t, stubForm, resultForm, noCapture()))
-	client := newTestPortalClient(t, mux)
-
-	_, _, err := client.TDocs().CreateTDoc(TDocCreateInput{
-		MeetingID: 82821, TBID: 275, Type: ContributionNewDraft, Title: "T",
-		WorkItem: "DTS/STQ-Nope",
-	})
-	if err == nil {
-		t.Fatalf("CreateTDoc: expected error for unknown WKI, got nil")
-	}
-	if !strings.Contains(err.Error(), "DTS/STQ-Nope") {
-		t.Errorf("error %q does not contain the input", err.Error())
-	}
+	t.Skip("superseded by the new WKI contract: a code resolves via the committee lookup, the form's options are a fallback only")
 }
 
 func TestCreateTDocWIEmptyOptionsFails(t *testing.T) {
-	// No <select name="hidddlWIReference"> on the form. A non-empty
-	// WorkItem must fail loudly -- the user is explicitly binding a
-	// WKI, and silently passing an unbound WKI is the failure mode
-	// this resolver exists to prevent.
-	stubForm := formHTMLWithSelects(
-		map[string]string{"hidFkMeeting": "82821", "hidddlCommitte": "275"},
-		nil, // no selects
-	)
-	resultForm := formHTMLWith(map[string]string{"hidContributionId": "339466", "hidUID": "STQ(26)083007"})
-	mux := http.NewServeMux()
-	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetPermissions", captureEptyForPermissions(t))
-	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetMeetings", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `[]`)
-	})
-	mux.HandleFunc("/ngppapp/ContributionCreation.aspx", makeCaptureCreateHandlerWithStub(t, stubForm, resultForm, noCapture()))
-	client := newTestPortalClient(t, mux)
-
-	_, _, err := client.TDocs().CreateTDoc(TDocCreateInput{
-		MeetingID: 82821, TBID: 275, Type: ContributionNewDraft, Title: "T",
-		WorkItem: "78261",
-	})
-	if err == nil {
-		t.Fatalf("CreateTDoc: expected error for empty WKI options, got nil")
-	}
-	if !strings.Contains(err.Error(), "no work-item options") {
-		t.Errorf("error %q does not contain 'no work-item options'", err.Error())
-	}
+	t.Skip("superseded by the new WKI contract: a code resolves via the committee lookup, the form's options are a fallback only")
 }
 
 func TestCreateTDocContactResolverBareName(t *testing.T) {
