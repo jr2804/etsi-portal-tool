@@ -122,7 +122,9 @@ etsi-portal-tool documents list -m <previous_meeting_id> -t stq --search "report
 etsi-portal-tool documents download "<uid>"
 ```
 
-Keep it as `assets/example-report.docx` (ground truth for structure,
+Keep it locally and untracked — a real report carries personal data and must
+never be committed; the tracked `assets/example-report.docx` is the anonymised
+baseline (ground truth for structure,
 schedule and vocabulary).
 
 ### 1f. Work items

@@ -24,8 +24,10 @@ pipeline; its `.gitignore` keeps local working data out of the tree).
   `officecli-docx`.
 - **References vs assets:** `references/*.md` is markdown loaded into the
   agent's context as needed. `assets/*` is a binary / file payload (a
-  Word template, a real prior report) used in the output, not loaded as
-  text. Real artifacts only — TODO / placeholder assets get a `README.md`
+  Word template, an anonymised prior report) used in the output, not loaded
+  as text. Binary assets must be name-free: a real report, roster or contact
+  list carries personal data and must never be committed (see
+  `.agents/POLICIES.md`). TODO / placeholder assets get a `README.md`
   inside the directory explaining what's expected.
 - **Related skills:** every skill ends with a "Related skills" pointer,
   and every new skill is added to `skills/etsi-portal-tool/SKILL.md`'s

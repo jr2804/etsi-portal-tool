@@ -25,7 +25,7 @@ recognise and surface them.
 | **Agreed** | Accepted (often as the basis for further work). | "The contribution is Noted as agreed for basis for further work." |
 | **Revised** | Edited; a new revision UID is referenced. | "The contribution was edited and revised in STQ(26)082013r1." |
 | **Approved** | Formal TC-level approval (titles, LSs, reports). Almost always preceded by "Decision:". | "Decision: TC STQ approved the change." |
-| **Decision:** (prefix) | A formal decision statement, not a status per se. Always followed by an action (approve, send out, etc.). | "Decision: Antoine will send it out." |
+| **Decision:** (prefix) | A formal decision statement, not a status per se. Always followed by an action (approve, send out, etc.). | "Decision: Anton will send it out." |
 
 The exact phrase is the signal, not a parsed field. Detection is
 phrase-match ("Noted", "Agreed", "Revised", "Decision: ... approved"),

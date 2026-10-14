@@ -2,7 +2,7 @@
 
 Hard-won mechanics for rendering the schedule grid + legend into the report
 template via `officecli`. Everything here is verified against
-`assets/example-report.docx` / the STQ#83 template.
+`assets/example-report.docx` (anonymised) / the meeting-report template.
 
 > The generic officecli mechanics below (atomic batch rollback,
 > `colspan` vs `hmerge`, hyperlink placement inside cells, PowerShell/BOM
