@@ -77,7 +77,7 @@ def main() -> int:
         "show_note": False,
         "items": [
             {"uid": "STQ(26)083009", "title": "Draft TS 104 234", "source": "Example Systems GmbH"},
-            {"uid": "STQ(26)083010", "title": "Suggested improvements", "source": "ZES BVBA"},
+            {"uid": "STQ(26)083010", "title": "Suggested improvements", "source": "Sample Telecom"},
         ],
         "wis": [
             {"uid": "DEG/STQ-318", "title": "Unified test methods"},
