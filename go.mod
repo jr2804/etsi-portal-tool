@@ -2,11 +2,6 @@ module forge.etsi.org/reimes/etsi-portal-tool
 
 go 1.27.1
 
-// Vendored chromedp fork (etsi-afm) — see internal/vendor/github.com/chromedp/chromedp/allocate.go
-// for the "close of closed channel" recover patch on Windows teardown. Once
-// chromedp upstream ships a fix, drop the replace and delete the vendor tree.
-replace github.com/chromedp/chromedp => ./internal/vendor/github.com/chromedp/chromedp
-
 require (
 	github.com/PuerkitoBio/goquery v1.12.0
 	github.com/alexedwards/scs/v2 v2.9.0

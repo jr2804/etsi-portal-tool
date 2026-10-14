@@ -18,12 +18,6 @@ func TestRenderExecutesJavaScriptAndCapturesRequests(t *testing.T) {
 	// machine (see bd for the two failure modes and what was tried); the render
 	// pass worked on its first live use and the investigation is tracked. Run
 	// with ETSI_TEST_BROWSER=1 when working on it.
-	//
-	// As of etsi-afm the package consumes a vendored fork (see replace
-	// directive in go.mod) with two upstream patches: a recover around the
-	// double-close in ExecAllocator.Allocate.func3, and a `--headless=new`
-	// alongside the legacy flag for Chrome/Edge >= 127. Once upstream ships
-	// either fix, drop the replace and delete internal/vendor/chromedp.
 	if os.Getenv("ETSI_TEST_BROWSER") == "" {
 		t.Skip("browser render is env-gated while chromedp v0.21.0's lazy start is investigated (bd etsi-7kj)")
 	}
