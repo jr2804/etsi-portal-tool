@@ -65,7 +65,7 @@ Bind a work item and a free-text additional contact (both optional):
     --wki 78261                          # WKI id (the option VALUE)
   etsi-portal-tool tdoc create ... --wki "DTS/STQ-332 (TS 104 650)"  # full code
   etsi-portal-tool tdoc create ... --wi  "TS 104 650"               # parent standard
-  etsi-portal-tool tdoc create ... --additional-contact "Alexander Hallmann, Jan Reimes"
+  etsi-portal-tool tdoc create ... --additional-contact "Alexander Samplemark, Jan Sample"
 
 --wki and --wi are aliases; the resolver accepts the numeric WKI id, the
 full option text, the WI code (e.g. "DTS/STQ-332"), or the parent
@@ -83,8 +83,8 @@ them with --source/--contact, or set them once so they apply to every call:
 Precedence: flag, then environment, then settings file. Creating a TDoc with
 an unset source or contact is an error rather than a silent wrong attribution.
 The main contact is resolved against the form's dropdown options -- a bare
-name like "Jan Reimes" matches the full option value
-"Jan Reimes - HEAD acoustics GmbH" via the name part, but two contacts
+name like "Jan Sample" matches the full option value
+"Jan Sample - Example Systems GmbH" via the name part, but two contacts
 with the same name at different orgs fail with both options listed. A
 contact that does not appear in the form's options fails with the available
 options listed, so mis-attribution is impossible.
@@ -192,7 +192,7 @@ Examples:
   etsi-portal-tool tdoc edit 339463 --title "New" --abstract "Updated"
   etsi-portal-tool tdoc edit 339463 --wki 78261
   etsi-portal-tool tdoc edit 339463 --wki "DTS/STQ-332 (TS 104 650)"
-  etsi-portal-tool tdoc edit 339463 --additional-contact "Jan Reimes"
+  etsi-portal-tool tdoc edit 339463 --additional-contact "Jan Sample"
 `,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -475,7 +475,7 @@ func init() {
 	tdocCreateCmd.Flags().String("abstract", "", "Abstract/description")
 	tdocCreateCmd.Flags().String("wki", "", "Work item code or id (resolves against hidddlWIReference; alias --wi also accepted)")
 	tdocCreateCmd.Flags().String("wi", "", "Alias of --wki (use either name)")
-	tdocCreateCmd.Flags().String("additional-contact", "", "Free text for hidtxtAdditionalContactInfo (e.g. \"Alexander Hallmann, Jan Reimes\")")
+	tdocCreateCmd.Flags().String("additional-contact", "", "Free text for hidtxtAdditionalContactInfo (e.g. \"Alexander Samplemark, Jan Sample\")")
 	tdocCmd.AddCommand(tdocCreateCmd)
 
 	// tdoc edit flags
@@ -483,7 +483,7 @@ func init() {
 	tdocEditCmd.Flags().String("abstract", "", "New abstract")
 	tdocEditCmd.Flags().String("long-name", "", "New long name")
 	tdocEditCmd.Flags().String("source", "", "New source")
-	tdocEditCmd.Flags().String("contact", "", `New main contact (full label, e.g. 'Maximilian Kentgens - HEAD acoustics GmbH')`)
+	tdocEditCmd.Flags().String("contact", "", `New main contact (full label, e.g. 'Maximilian Sampleton - Example Systems GmbH')`)
 	tdocEditCmd.Flags().String("status", "", "New status value")
 	tdocEditCmd.Flags().String("wki", "", "New work item code or id (alias --wi also accepted)")
 	tdocEditCmd.Flags().String("wi", "", "Alias of --wki")

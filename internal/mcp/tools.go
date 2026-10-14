@@ -493,7 +493,7 @@ func Tools(d Deps) []Tool {
 		},
 		{
 			Name:        "etsi_tdoc_create",
-			Description: "Create a new TDoc/contribution. Mutating; requires login and write permission for the meeting. Source and contact have no built-in default: pass them as arguments or configure the ETSI_SOURCE/ETSI_CONTACT environment variables or the profile settings file. The main contact is resolved against the form's dropdown options (a bare name like 'Jan Reimes' matches the full option value via the name part, but a non-match or an ambiguous match fails with the available options listed). The work-item identifier accepts the numeric WKI id, the full option text, the WI code, or the parent standard; --wi is an alias for --wki.",
+			Description: "Create a new TDoc/contribution. Mutating; requires login and write permission for the meeting. Source and contact have no built-in default: pass them as arguments or configure the ETSI_SOURCE/ETSI_CONTACT environment variables or the profile settings file. The main contact is resolved against the form's dropdown options (a bare name like 'Jan Sample' matches the full option value via the name part, but a non-match or an ambiguous match fails with the available options listed). The work-item identifier accepts the numeric WKI id, the full option text, the WI code, or the parent standard; --wi is an alias for --wki.",
 			InputSchema: obj(map[string]any{
 				"meeting_id":         prop("integer", true, "Numeric meeting ID."),
 				"tbid":               prop("integer", true, "Technical committee TBID (e.g. 275 for STQ)."),
@@ -506,7 +506,7 @@ func Tools(d Deps) []Tool {
 				"source_type":        prop("string", false, "Source type."),
 				"contribution_for":   prop("string", false, "Contribution for: rbForDecision, rbForDiscussion (default) or rbForInformation."),
 				"wki":                prop("string", false, "Work item code or id: numeric WKI id (e.g. 78261), full option text (e.g. 'DTS/STQ-332 (TS 104 650)'), WI code (e.g. 'DTS/STQ-332'), or parent standard (e.g. 'TS 104 650'). A non-match or an ambiguous match fails with the available options listed."),
-				"additional_contact": prop("string", false, "Free text for hidtxtAdditionalContactInfo (e.g. 'Alexander Hallmann, Jan Reimes')."),
+				"additional_contact": prop("string", false, "Free text for hidtxtAdditionalContactInfo (e.g. 'Alexander Samplemark, Jan Sample')."),
 			}),
 			Handler: withClient(true, func(raw json.RawMessage, pc *portal.Client) (string, error) {
 				var a struct {

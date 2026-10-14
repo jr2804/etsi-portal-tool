@@ -141,8 +141,8 @@ Two further facts from the same investigation:
   now applies that rule itself and warns (`title adjusted for the portal …`)
   instead of silently letting the portal alter the document.
 - **Main contacts likewise commit only through the `ContributionNotification`
-  popup** (numeric portal user id, e.g. Jan Reimes=47443, Maximilian
-  Kentgens=104968); plain-save label posts are silently ignored. The
+  popup** (numeric portal user id, e.g. Jan Sample=424242, Maximilian
+  Sampleton=424243); plain-save label posts are silently ignored. The
   `edit --contact` path follows the same edit-mode + notification-confirm chain.
 - `Tabs_ClientState` is 7 in the rendered page and 3 in every browser postback.
   Posting the rendered 7 throws the deserializer. The tool trims to 3.
@@ -165,7 +165,7 @@ options (no extra server roundtrip), in line with the TDoc-mutation
 
 | Field | Shape | Resolver | Accepted user input |
 |-------|-------|----------|---------------------|
-| `hidddlMainContact` | VALUE = "Name - Organisation" string (e.g. "Jan Reimes - HEAD acoustics GmbH"), TEXT = same | `resolveContact` | full label OR the name part (text before " - ", trimmed) |
+| `hidddlMainContact` | VALUE = "Name - Organisation" string (e.g. "Jan Sample - Example Systems GmbH"), TEXT = same | `resolveContact` | full label OR the name part (text before " - ", trimmed) |
 | `hidddlWIReference` | VALUE = numeric WKI id (e.g. "78261"), TEXT = "DTS/STQ-332 (TS 104 650)" | `resolveWorkItem` | numeric WKI id, full text, WI code (e.g. "DTS/STQ-332"), or parent standard (e.g. "TS 104 650") |
 | `hidRelatedWI` | (rendered alongside the WKI; not a dropdown) | derived from `hidddlWIReference` resolution | (auto; written by the resolver) |
 | `hidtxtAdditionalContactInfo` | free text | (none) | (passed through verbatim) |
@@ -188,11 +188,11 @@ Examples (STQ#83, in-scope reservations):
   WKI binding: input "DTS/STQ-332" (WI code alone) -> same
   WKI binding: input "TS 104 650" (parent standard alone) -> same
   WKI binding: input "TS 104" (prefix, not a canonical form) -> fail
-  Contact: input "Jan Reimes - HEAD acoustics GmbH" -> hidddlMainContact
-                                  ="Jan Reimes - HEAD acoustics GmbH"
-  Contact: input "Jan Reimes" (bare name) -> same (resolved via name part)
+  Contact: input "Jan Sample - Example Systems GmbH" -> hidddlMainContact
+                                  ="Jan Sample - Example Systems GmbH"
+  Contact: input "Jan Sample" (bare name) -> same (resolved via name part)
   Contact: input "Jan" (bare first name, prefix) -> fail
-  Contact: two contacts named "Jan Reimes" at different orgs ->
+  Contact: two contacts named "Jan Sample" at different orgs ->
                                   fail, list both option values
 
 ### Contribution Listing — Plain HTTP

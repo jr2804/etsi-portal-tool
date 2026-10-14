@@ -972,7 +972,7 @@ Bind a work item and a free-text additional contact (both optional):
     --wki 78261 # WKI id (the option VALUE)
   etsi-portal-tool tdoc create ... --wki "DTS/STQ-332 (TS 104 650)" # full code
   etsi-portal-tool tdoc create ... --wi "TS 104 650" # parent standard
-  etsi-portal-tool tdoc create ... --additional-contact "Alexander Hallmann, Jan Reimes"
+  etsi-portal-tool tdoc create ... --additional-contact "Alexander Samplemark, Jan Sample"
 --wki and --wi are aliases; the resolver accepts the numeric WKI id, the
 full option text, the WI code (e.g. "DTS/STQ-332"), or the parent
 standard (e.g. "TS 104 650"). A non-match or an ambiguous match fails
@@ -986,8 +986,8 @@ them with --source/--contact, or set them once so they apply to every call:
 Precedence: flag, then environment, then settings file. Creating a TDoc with
 an unset source or contact is an error rather than a silent wrong attribution.
 The main contact is resolved against the form's dropdown options -- a bare
-name like "Jan Reimes" matches the full option value
-"Jan Reimes - HEAD acoustics GmbH" via the name part, but two contacts
+name like "Jan Sample" matches the full option value
+"Jan Sample - Example Systems GmbH" via the name part, but two contacts
 with the same name at different orgs fail with both options listed. A
 contact that does not appear in the form's options fails with the available
 options listed, so mis-attribution is impossible.
@@ -996,7 +996,7 @@ options listed, so mis-attribution is impossible.
 | Flag | Type | Default | Description |
 | ---- | ---- | ------- | ----------- |
 | `--abstract` | `string` | — | Abstract/description |
-| `--additional-contact` | `string` | — | Free text for hidtxtAdditionalContactInfo (e.g. "Alexander Hallmann, Jan Reimes") |
+| `--additional-contact` | `string` | — | Free text for hidtxtAdditionalContactInfo (e.g. "Alexander Samplemark, Jan Sample") |
 | `--contact` | `string` | — | Main contact (default: $ETSI_CONTACT or config.json) |
 | `--for` | `string` | `rbForDiscussion` | Contribution for (rbForDecision\|rbForDiscussion\|rbForInformation) |
 | `-h, --help` | `bool` | — | help for create |
@@ -1029,7 +1029,7 @@ etsi-portal-tool tdoc edit 339463 --status "Noted"
 etsi-portal-tool tdoc edit 339463 --title "New" --abstract "Updated"
 etsi-portal-tool tdoc edit 339463 --wki 78261
 etsi-portal-tool tdoc edit 339463 --wki "DTS/STQ-332 (TS 104 650)"
-etsi-portal-tool tdoc edit 339463 --additional-contact "Jan Reimes"
+etsi-portal-tool tdoc edit 339463 --additional-contact "Jan Sample"
 ```
 
 | Flag | Type | Default | Description |
@@ -1037,7 +1037,7 @@ etsi-portal-tool tdoc edit 339463 --additional-contact "Jan Reimes"
 | `--abstract` | `string` | — | New abstract |
 | `--additional-contact` | `string` | — | New free text for hidtxtAdditionalContactInfo |
 | `--clear-wki` | `bool` | — | Remove the work-item binding (mutually exclusive with --wki) |
-| `--contact` | `string` | — | New main contact (full label, e.g. 'Maximilian Kentgens - HEAD acoustics GmbH') |
+| `--contact` | `string` | — | New main contact (full label, e.g. 'Maximilian Sampleton - Example Systems GmbH') |
 | `-h, --help` | `bool` | — | help for edit |
 | `--long-name` | `string` | — | New long name |
 | `--source` | `string` | — | New source |
@@ -1217,7 +1217,7 @@ WKI-ID and sub-committee. An ETSI number the portal has not assigned yet is show
 "number not yet assigned".
 
 The rapporteur is listed exactly as this page publishes it — surname first
-("Schevciw Andre"). The report page renders the same person given first, so use
+("Sampleman Andre"). The report page renders the same person given first, so use
 'workitems show <WKI-ID>' when the name order matters. The table truncates long
 cells to your terminal width; '--json' returns the full records.
 

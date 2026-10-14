@@ -44,8 +44,8 @@ var portalSlugCases = []struct {
 	},
 	{
 		"STQ(26)000021",
-		"TC STQ Vice-Chair application Jan Reimes",
-		"TC_STQ_Vice-Chair_application_Jan_Reimes",
+		"TC STQ Vice-Chair application Jan Sample",
+		"TC_STQ_Vice-Chair_application_Jan_Sample",
 	},
 	{
 		"STQ(26)083008a1",

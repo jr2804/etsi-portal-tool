@@ -165,7 +165,7 @@ func newStubDeps(t *testing.T) *stubDeps {
 				`<tr><td class="RowHead">&nbsp;</td><td class="RowHead"><b>Work Item Reference</b></td>`+
 				`<td class="RowHead"><b>Rapporteur</b></td></tr>`+
 				`<tr><td class="Head1">&nbsp;</td><td class="Table">DTS/STQ-0001</td>`+
-				`<td class="Table">Andre Schevciw</td></tr>`+
+				`<td class="Table">Andre Sampleman</td></tr>`+
 				`<tr><td class="Head1">Title</td><td class="Table" colspan="2">Test methods and objectives</td></tr>`+
 				`</table></body></html>`)
 		},
@@ -184,7 +184,7 @@ func newStubDeps(t *testing.T) *stubDeps {
 				`<input type="hidden" name="ResultRadGrid$ctl00$ctl04$ctl00" value="345068" /></td>`+
 				`<td><a>STQ(26)083009</a></td>`+
 				`<td>Draft - M-Measure framework</td><td>Available</td>`+
-				`<td>HEAD acoustics GmbH</td><td>Draft</td></tr></table></body></html>`)
+				`<td>Example Systems GmbH</td><td>Draft</td></tr></table></body></html>`)
 		},
 		"/ngppapp/ContributionPortlet.aspx": func(w http.ResponseWriter, r *http.Request) {
 			if r.URL.Query().Has("MeetingID") {
@@ -446,7 +446,7 @@ func TestAuthToolsEnsureSessionThenSucceed(t *testing.T) {
 		// additional_contact is a passthrough (no resolver); the resolver
 		// paths are tested in the portal package. Harness only verifies
 		// the schema accepts the new arg and the value flows through.
-		{"etsi_tdoc_create", `{"meeting_id":1,"tbid":275,"type":7,"title":"My Draft","additional_contact":"Alexander Hallmann, Jan Reimes"}`, `"contribution_id":339450`, false, nil},
+		{"etsi_tdoc_create", `{"meeting_id":1,"tbid":275,"type":7,"title":"My Draft","additional_contact":"Alexander Samplemark, Jan Sample"}`, `"contribution_id":339450`, false, nil},
 		{"etsi_tdoc_edit", `{"contribution_id":339450,"title":"New"}`, `"updated":true`, false, nil},
 		{"etsi_tdoc_show", `{"contribution_id":339450}`, `"uid":"STQ(26)082029"`, false, nil},
 		{"etsi_tdoc_upload", `{}`, `"uploaded":true`, false, func(t *testing.T) string {
