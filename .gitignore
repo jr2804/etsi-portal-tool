@@ -83,3 +83,4 @@ site-offline/
 tmp/
 # agent runtime caches
 .pi/
+.codegraph/
