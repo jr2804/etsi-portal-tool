@@ -63,7 +63,8 @@ type TDocEditInput struct {
 	Source            string // New source
 	Status            string // New status value
 	MainContact       string // New main contact (full label)
-	WorkItem          string // New work item code or id (matches hidddlWIReference)
+	WorkItem          string // New work item code or id; bound via the popup chain
+	ClearWorkItems    bool   // Remove the contribution's work-item binding
 	AdditionalContact string // Free text for hidtxtAdditionalContactInfo
 }
 
@@ -130,10 +131,10 @@ func (s *TDocService) CreateTDoc(input TDocCreateInput) (int, string, error) {
 	// silently mis-attribute. Empty inputs skip resolution so the form's
 	// own defaults stay in place (existing tests with empty MainContact
 	// must not regress).
-	wiID, wiText := "", ""
+	wiID := ""
 	if input.WorkItem != "" {
 		var err error
-		wiID, wiText, err = resolveWorkItem(createForm, input.WorkItem, func(code string) (string, bool) {
+		wiID, _, err = resolveWorkItem(createForm, input.WorkItem, func(code string) (string, bool) {
 			items, _ := s.client.WorkItems().ListWorkItems(input.TBID)
 			for _, it := range items {
 				if normaliseIDLabel(extractWICode(it.Code)) == normaliseIDLabel(code) {
@@ -214,7 +215,6 @@ func (s *TDocService) CreateTDoc(input TDocCreateInput) (int, string, error) {
 		"hidChangeRelatedContrib":       "",
 		"hidReleatedContribution":       "",
 		"hidReleatedContribution1":      "",
-		"hidRelatedWI":                  wiText,
 		"hidRWI":                        "",
 		"hidRWIDetails":                 "",
 		"hidWPMWKI":                     "",
@@ -278,7 +278,6 @@ func (s *TDocService) CreateTDoc(input TDocCreateInput) (int, string, error) {
 		"hidddlType":                               fmt.Sprintf("%d", input.Type),
 		"hidddlMainContact":                        input.MainContact,
 		"hidddlCommitte":                           fmt.Sprintf("%d", input.TBID),
-		"hidddlWIReference":                        wiID,
 		"hidddlVersion":                            "0",
 		"hidddlRevisionOf":                         "",
 		"hidddlStandardType":                       "0",
@@ -381,6 +380,15 @@ func (s *TDocService) CreateTDoc(input TDocCreateInput) (int, string, error) {
 		return 0, "", fmt.Errorf("create rejected (%s) — the document was NOT created; check the fields (title, source, contact, for, work item) and retry", detail)
 	}
 
+	// Bind the work item through the browser-equivalent popup chain: the
+	// create form's hidddlWIReference/hidRelatedWI fields are ignored by the
+	// portal (verified live), so --wki is committed here instead.
+	if wiID != "" {
+		if err := s.SetWorkItems(contribID, []string{wiID}); err != nil {
+			return contribID, uid, fmt.Errorf("created %s but binding work item %s failed: %w", uid, wiID, err)
+		}
+	}
+
 	return contribID, uid, nil
 }
 
@@ -423,10 +431,14 @@ func (s *TDocService) EditTDocProperties(input TDocEditInput) error {
 	if input.Status != "" {
 		overrides["hidStatusValue"] = input.Status
 	}
+	wiID := ""
+	if input.ClearWorkItems && input.WorkItem != "" {
+		return fmt.Errorf("--wki and --clear-wki are mutually exclusive")
+	}
 	if input.WorkItem != "" {
 		// Resolve against the form's hidddlWIReference options (same contract
 		// as create: numeric id or text/leading-prefix on the option text).
-		wiID, wiText, err := resolveWorkItem(editForm, input.WorkItem, func(code string) (string, bool) {
+		id, _, err := resolveWorkItem(editForm, input.WorkItem, func(code string) (string, bool) {
 			tbid := 0
 			if v := editForm.RawFields["hidddlCommitte"]; v != "" {
 				if n, err := strconv.Atoi(v); err == nil {
@@ -447,9 +459,8 @@ func (s *TDocService) EditTDocProperties(input TDocEditInput) error {
 		if err != nil {
 			return err
 		}
-		overrides["hidddlWIReference"] = wiID
+		wiID = id
 		overrides["hidddlWICommitte"] = editForm.RawFields["hidddlCommitte"]
-		overrides["hidRelatedWI"] = wiText
 	}
 	if input.AdditionalContact != "" {
 		overrides["hidtxtAdditionalContactInfo"] = input.AdditionalContact
@@ -479,9 +490,26 @@ func (s *TDocService) EditTDocProperties(input TDocEditInput) error {
 	fields["hidIsanEditMode"] = ""
 	fields["hidIsanCreateMode"] = ""
 
-	_, err = s.client.Forms().PostForm(editForm, fields, "")
-	if err != nil {
-		return fmt.Errorf("submitting edit form: %w", err)
+	// A work-item-only edit skips this plain save: the portal ignores the
+	// WI fields on it, and the binding chain below performs its own saves.
+	otherFields := input.Title != "" || input.Abstract != "" || input.LongName != "" ||
+		input.Source != "" || input.Status != "" || input.AdditionalContact != ""
+	if otherFields {
+		_, err = s.client.Forms().PostForm(editForm, fields, "")
+		if err != nil {
+			return fmt.Errorf("submitting edit form: %w", err)
+		}
+	}
+
+	if wiID != "" {
+		if err := s.SetWorkItems(input.ContributionID, []string{wiID}); err != nil {
+			return fmt.Errorf("binding work item %s: %w", wiID, err)
+		}
+	}
+	if input.ClearWorkItems {
+		if err := s.SetWorkItems(input.ContributionID, nil); err != nil {
+			return fmt.Errorf("clearing the work items: %w", err)
+		}
 	}
 
 	return nil

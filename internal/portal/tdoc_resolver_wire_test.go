@@ -39,48 +39,41 @@ func noCapture() *url.Values {
 }
 
 func TestCreateTDocWKIFromID(t *testing.T) {
-	// WKI id "78261" is the option VALUE; the option TEXT is the
-	// full "DTS/STQ-332 (TS 104 650)" pair. ResolveWorkItem should
-	// match on the numeric VALUE and return (78261, "DTS/STQ-332 (TS 104 650)").
-	var got url.Values
-	stubForm := formHTMLWithSelects(
-		map[string]string{
-			"hidFkMeeting":   "82821",
-			"hidddlCommitte": "275",
-		},
-		map[string][]FormOption{
-			"hidddlWIReference": {
-				{Value: "78261", Text: "DTS/STQ-332 (TS 104 650)"},
-			},
-		},
-	)
-	resultForm := formHTMLWith(map[string]string{
-		"hidContributionId": "339460",
-		"hidUID":            "STQ(26)083001",
-	})
-	mux := http.NewServeMux()
+	// The new contract: the create POST itself carries NO work-item fields
+	// (the portal ignores them); the binding happens through the popup chain
+	// right after the create, on the new contribution id.
+	log, mux := newWorkItemChainStub(t, "")
 	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetPermissions", captureEptyForPermissions(t))
 	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetMeetings", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprint(w, `[]`)
 	})
-	mux.HandleFunc("/ngppapp/ContributionCreation.aspx", makeCaptureCreateHandlerWithStub(t, stubForm, resultForm, &got))
 	client := newTestPortalClient(t, mux)
 
-	if _, _, err := client.TDocs().CreateTDoc(TDocCreateInput{
+	id, uid, err := client.TDocs().CreateTDoc(TDocCreateInput{
 		MeetingID: 82821, TBID: 275, Type: ContributionNewDraft, Title: "T",
 		WorkItem: "78261",
-	}); err != nil {
+	})
+	if err != nil {
 		t.Fatalf("CreateTDoc: %v", err)
 	}
-	if got := got.Get("hidddlWIReference"); got != "78261" {
-		t.Errorf("hidddlWIReference = %q, want 78261 (numeric passed through)", got)
+	if id != 339460 || uid != "STQ(26)083001" {
+		t.Fatalf("created (%d, %s), want (339460, STQ(26)083001)", id, uid)
 	}
-	// The create override does not set hidddlWIPCommitee (the field is the
-	// NWI-proposal committee; only relevant when the create IS a New WI proposal
-	// itself). The WKI commit itself happens in the meeting-management UI.
-	if got := got.Get("hidddlWIPCommitee"); got != "" {
-		t.Errorf("hidddlWIPCommitee = %q, want empty (not set by the create override; the form renders it empty too)", got)
+	if b := log.body("POST create"); b != nil {
+		for _, k := range []string{"hidddlWIReference", "hidRelatedWI"} {
+			if _, ok := b[k]; ok {
+				t.Errorf("create POST carries %q, want none (binding happens through the chain)", k)
+			}
+		}
+	}
+	if b := log.body("POST btnOK"); b != nil {
+		if got := b.Get("lstWI"); got != "78261" {
+			t.Errorf("chain btnOK lstWI = %q, want 78261", got)
+		}
+	}
+	if seq := log.sequence(); !strings.Contains(strings.Join(seq, ","), "POST save") {
+		t.Errorf("chain did not reach the committing save: %v", seq)
 	}
 }
 

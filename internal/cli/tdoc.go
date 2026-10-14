@@ -215,11 +215,15 @@ Examples:
 		if workItem == "" {
 			workItem, _ = cmd.Flags().GetString("wi")
 		}
+		clearWI, _ := cmd.Flags().GetBool("clear-wki")
+		if clearWI && workItem != "" {
+			return fmt.Errorf("--wki and --clear-wki are mutually exclusive")
+		}
 		additionalContact, _ := cmd.Flags().GetString("additional-contact")
 
 		if title == "" && abstract == "" && longName == "" && source == "" && status == "" &&
-			workItem == "" && additionalContact == "" && mainContact == "" {
-			return fmt.Errorf("at least one field to edit is required (--title, --abstract, --long-name, --source, --status, --wki, --additional-contact, --contact)")
+			workItem == "" && additionalContact == "" && mainContact == "" && !clearWI {
+			return fmt.Errorf("at least one field to edit is required (--title, --abstract, --long-name, --source, --status, --wki, --clear-wki, --additional-contact, --contact)")
 		}
 
 		pc, err := newPortalClient()
@@ -252,6 +256,7 @@ Examples:
 			Source:            source,
 			Status:            status,
 			WorkItem:          workItem,
+			ClearWorkItems:    clearWI,
 			AdditionalContact: additionalContact,
 		}
 
@@ -278,6 +283,9 @@ Examples:
 		}
 		if workItem != "" {
 			changed = append(changed, "wki")
+		}
+		if clearWI {
+			changed = append(changed, "wi (cleared)")
 		}
 		if additionalContact != "" {
 			changed = append(changed, "additional-contact")
@@ -480,6 +488,7 @@ func init() {
 	tdocEditCmd.Flags().String("wki", "", "New work item code or id (alias --wi also accepted)")
 	tdocEditCmd.Flags().String("wi", "", "Alias of --wki")
 	tdocEditCmd.Flags().String("additional-contact", "", "New free text for hidtxtAdditionalContactInfo")
+	tdocEditCmd.Flags().Bool("clear-wki", false, "Remove the work-item binding (mutually exclusive with --wki)")
 	tdocCmd.AddCommand(tdocEditCmd)
 
 	// tdoc upload

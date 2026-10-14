@@ -270,6 +270,11 @@ etsi-portal-tool tdoc edit 339463 --title "Updated Title"
 etsi-portal-tool tdoc edit 339463 --abstract "New abstract text"
 etsi-portal-tool tdoc edit 339463 --status "Noted"
 
+# 3a. Bind a work item to a TDoc (the "Related WI(s)" / "Deliverable(s)" list)
+etsi-portal-tool tdoc edit 339463 --wki 78261
+etsi-portal-tool tdoc edit 339463 --wki "DTS/STQ-332 (TS 104 650)"
+etsi-portal-tool tdoc edit 339463 --clear-wki    # remove the binding
+
 # 4. Upload a file to an existing TDoc
 etsi-portal-tool tdoc upload 339463 /path/to/document.docx
 
@@ -307,6 +312,36 @@ mint before touching the portal.
   other non-ASCII characters. The tool applies that rule itself and warns
   (`title adjusted for the portal …`) instead of letting the stored title
 differ from what you typed.
+
+#### Work-item binding (the "Related WI(s)" / "Deliverable(s)" list)
+
+The portal commits a work-item change only through the full browser click
+chain: the picker popup plus a parent refresh postback plus a final save.
+A plain form post with `hidddlWIReference` set is silently ignored.
+
+The tool drives that chain in Go (`internal/portal/tdoc_workitems.go`,
+`TDocService.SetWorkItems`). `--wki` on create and edit resolves the id
+(numeric or `DTS/STQ-332` code), enters edit mode, picks the work item in
+the picker popup, refreshes the parent page, and saves. Verified live on
+STQ#83 (083015, 083016 bound to WKI 78261).
+
+```bash
+# Bind one work item (id or code)
+etsi-portal-tool tdoc edit 345630 --wki 78261
+etsi-portal-tool tdoc edit 345630 --wki "DTS/STQ-332 (TS 104 650)"
+
+# Remove the binding
+etsi-portal-tool tdoc edit 345630 --clear-wki
+
+# On `tdoc create`, --wki binds the work item after the create saves
+etsi-portal-tool tdoc create --meeting 84544 --tbid 275 --type 9 \
+  --title "..." --source "..." --contact "..." --for rbForDiscussion \
+  --wki 78261
+```
+
+A work-item-only edit (only `--wki` or `--clear-wki`) skips the plain save —
+the chain performs its own. The `Changed: wki` / `Changed: wi (cleared)`
+lines in the CLI summary report the binding step.
 
 ### E: Work items (committee agenda)
 
@@ -462,10 +497,17 @@ or digit.
    afterwards). Renaming after upload is not possible at all — a re-upload is
    required.
 
-9. **SecretSpec fallback:** If SecretSpec is configured but a required
-   secret is missing, `auth login` prints `SecretSpec: ... (falling back
-   to vault)` on stderr and continues with the vault — a login that
-   succeeds may not be using the credential source you intended.
+9. **Work-item binding needs the full popup chain, not a field post:** the
+   "Related WI(s)" link on a contribution is committed by the page's own
+   Telerik JavaScript through a `ManageRelatedWI.aspx` popup plus a
+   `ChangeRWI` postback plus a final save. Posting `hidddlWIReference` on
+   the form is silently ignored; only `tdoc edit --wki <id>` (which drives
+   the chain) and the browser click sequence work. Verified live.
+
+10. **SecretSpec fallback:** If SecretSpec is configured but a required
+    secret is missing, `auth login` prints `SecretSpec: ... (falling back
+    to vault)` on stderr and continues with the vault — a login that
+    succeeds may not be using the credential source you intended.
 
 ## Related skills
 

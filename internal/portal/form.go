@@ -322,6 +322,70 @@ func (s *FormService) PostForm(form *ASPXForm, extraFields map[string]string, tr
 	return parseForm(respBody, action)
 }
 
+// PostFormRaw POSTs a raw field set to a URL as the RadAjax partial postback
+// the page's own JS sends (adds __ASYNCPOST/RadAJAXControlID; the eventTarget
+// becomes __EVENTTARGET). The response is the pipe protocol (text/plain), so
+// the raw body is returned for the caller's hidden-field threading instead of
+// being parsed as a form.
+func (s *FormService) PostFormRaw(pageURL string, fields, extraFields map[string]string, eventTarget string) (string, error) {
+	data := url.Values{}
+	for k, v := range fields {
+		data.Set(k, v)
+	}
+	for k, v := range radAjaxFields() {
+		data.Set(k, v)
+	}
+	for k, v := range extraFields {
+		data.Set(k, v)
+	}
+	data.Set("__EVENTTARGET", eventTarget)
+	data.Set("__EVENTARGUMENT", "")
+	return s.postURLEncoded(pageURL, data.Encode())
+}
+
+// PostFormFields POSTs a raw field set to a URL as a plain document postback
+// and parses the HTML response as a form (used for the save step of chains
+// whose field state was threaded from earlier RadAjax responses).
+func (s *FormService) PostFormFields(pageURL string, fields map[string]string) (*ASPXForm, error) {
+	data := url.Values{}
+	for k, v := range fields {
+		data.Set(k, v)
+	}
+	body, err := s.postURLEncoded(pageURL, data.Encode())
+	if err != nil {
+		return nil, err
+	}
+	return parseForm([]byte(body), pageURL)
+}
+
+// postURLEncoded sends an urlencoded POST through the authenticated client
+// and returns the raw response body.
+func (s *FormService) postURLEncoded(pageURL, bodyStr string) (string, error) {
+	req, err := http.NewRequest(http.MethodPost, pageURL, strings.NewReader(bodyStr))
+	if err != nil {
+		return "", fmt.Errorf("creating POST request: %w", err)
+	}
+	s.client.SetUserAgent(req)
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+
+	if dumpPath := os.Getenv("ETSI_DEBUG_POST_BODY"); dumpPath != "" {
+		_ = os.WriteFile(dumpPath, []byte(bodyStr), 0o600)
+	}
+
+	resp, err := s.client.auth.HTTP.Do(req)
+	if err != nil {
+		return "", fmt.Errorf("POST %s: %w", pageURL, err)
+	}
+	defer resp.Body.Close()
+
+	respBody, err := io.ReadAll(io.LimitReader(resp.Body, 10<<20))
+	if err != nil {
+		return "", fmt.Errorf("reading response: %w", err)
+	}
+	return string(respBody), nil
+}
+
 // PostFormMultipart submits a POST request with multipart/form-data encoding
 // (for file uploads). Includes ASPX state tokens plus extra fields.
 func (s *FormService) PostFormMultipart(form *ASPXForm, extraFields map[string]string,

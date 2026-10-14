@@ -140,6 +140,16 @@ Two further facts from the same investigation:
   cannot carry trademarks. The POST is correct; the portal drops them. The tool
   now applies that rule itself and warns (`title adjusted for the portal …`)
   instead of silently letting the portal alter the document.
+- **Main contacts likewise commit only through the `ContributionNotification`
+  popup** (numeric portal user id, e.g. Jan Reimes=47443, Maximilian
+  Kentgens=104968); plain-save label posts are silently ignored. The
+  `edit --contact` path follows the same edit-mode + notification-confirm chain.
+- `Tabs_ClientState` is 7 in the rendered page and 3 in every browser postback.
+  Posting the rendered 7 throws the deserializer. The tool trims to 3.
+- `hidWorkItemIds` stays empty on the wire (the close-argument theory was
+  wrong); the WI ids travel only in the popup's own postbacks, and persistence
+  needs a final `hidSaveButton` save. The 8-step chain in `tdoc_workitems.go`
+  covers that ground (see "Writing: binding a work item" below).
 
 ### TDoc Form Fields (verified live 2026-10-13, STQ#83)
 
