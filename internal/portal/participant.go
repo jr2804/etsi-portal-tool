@@ -18,13 +18,16 @@ import (
 	"time"
 )
 
-// PresenceType enumerates the portal's PresenceType integer codes. The portal
-// sends 1 for face-to-face and 2 for online; the page's "0 attended" counter
-// is a separate PresenceStatus value (0 = not checked in). See bead etsi-afm
-// for the live-observed values.
+// PresenceType enumerates the portal's PresenceType integer codes. The
+// portal returns 1 for online and 2 for face-to-face (live-verified on
+// STQ#83 = 84544, 2026-10-15: 5 online / 10 f2f; the earlier comment had
+// these inverted, see the live probe behind bd etsi-oht). The portal's
+// GetParticipants endpoint IGNORES the PresenceType field in the request
+// body (returns the full roster for any value 0..5), so the filter is
+// applied client-side after the call.
 const (
-	PresenceTypeFaceToFace = 1
-	PresenceTypeOnline     = 2
+	PresenceTypeOnline     = 1
+	PresenceTypeFaceToFace = 2
 )
 
 // PresenceStatus enumerates the portal's PresenceStatus integer codes. 0 =
@@ -338,7 +341,18 @@ func (s *ParticipantService) List(meetingID int, opts *ListParticipantsOptions) 
 		if err := json.Unmarshal(body, &pageItems); err != nil {
 			return nil, fmt.Errorf("parsing participants response: %w (body: %s)", err, truncate(string(body), 200))
 		}
-		all = append(all, pageItems...)
+		// Client-side filter: the portal ignores our PresenceType (verified live
+	// 2026-10-15), so apply it here. Cheap: a meeting roster is bounded.
+	if opts.PresenceType != 0 {
+		filtered := pageItems[:0]
+		for _, p := range pageItems {
+			if p.PresenceType == opts.PresenceType {
+				filtered = append(filtered, p)
+			}
+		}
+		pageItems = filtered
+	}
+	all = append(all, pageItems...)
 
 		// Partial page → done. (The portal returns fewer than ResultsPerPage
 		// rows when the list is exhausted.)

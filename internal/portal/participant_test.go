@@ -46,7 +46,7 @@ const minimalParticipant = `{
   "ParticipantId": 1000001,
   "PersonId": 100002,
   "PresenceStatus": 0,
-  "PresenceType": 1,
+  "PresenceType": 2,
   "RegistrantKey": null,
   "RegistrationDate": "\/Date(1700000000000+0200)\/",
   "RepresentingOrganisation": {
@@ -217,7 +217,7 @@ func TestParticipantListRequests(t *testing.T) {
 	if !strings.Contains(gotBody, `"MeetingId":12345`) {
 		t.Errorf("body should set MeetingId: %s", gotBody)
 	}
-	if !strings.Contains(gotBody, `"PresenceType":1`) {
+	if !strings.Contains(gotBody, `"PresenceType":2`) {
 		t.Errorf("body should set PresenceType when filtered: %s", gotBody)
 	}
 	if len(all) != 2 {
@@ -249,6 +249,45 @@ func TestParticipantListNoFilters(t *testing.T) {
 	}
 	if !strings.Contains(gotBody, `"Role":null`) {
 		t.Errorf("Role should be null when not filtered: %s", gotBody)
+	}
+}
+
+// TestParticipantListClientFilter proves the presence-type filter is
+// applied client-side after the portal returns the full roster (the
+// portal ignores the input filter field; verified live 2026-10-15 on
+// STQ#83, see bd etsi-oht). The stub returns one online + one f2f
+// record; each filter call must return exactly the matching record.
+func TestParticipantListClientFilter(t *testing.T) {
+	f2f := `{"ActiveUser":false,"EOL":null,"Email":"a@example.org","Firstname":"Alex","Lastname":"F2F","HiringOrganisation":null,"JobTitle":null,"LastPresenceConfirmationBy":null,"LastPresenceConfirmationDate":null,"MobilePhone":null,"ParticipantId":1,"PersonId":1,"PresenceStatus":0,"PresenceType":2,"RegistrantKey":null,"RegistrationDate":null,"RepresentingOrganisation":null,"Role":null,"Title":null,"Token":""}`
+	online := `{"ActiveUser":false,"EOL":null,"Email":"b@example.org","Firstname":"Bea","Lastname":"Online","HiringOrganisation":null,"JobTitle":null,"LastPresenceConfirmationBy":null,"LastPresenceConfirmationDate":null,"MobilePhone":null,"ParticipantId":2,"PersonId":2,"PresenceStatus":0,"PresenceType":1,"RegistrantKey":null,"RegistrationDate":null,"RepresentingOrganisation":null,"Role":null,"Title":null,"Token":""}`
+	_, srv := stubPortal(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		_, _ = w.Write([]byte(`[` + f2f + `,` + online + `]`))
+	})
+	ps := newTestClient(t, srv).Participants()
+
+	all, err := ps.List(99, &ListParticipantsOptions{})
+	if err != nil {
+		t.Fatalf("List (no filter): %v", err)
+	}
+	if len(all) != 2 {
+		t.Errorf("baseline: want 2, got %d", len(all))
+	}
+
+	onlyF2F, err := ps.List(99, &ListParticipantsOptions{PresenceType: PresenceTypeFaceToFace})
+	if err != nil {
+		t.Fatalf("List (f2f): %v", err)
+	}
+	if len(onlyF2F) != 1 || onlyF2F[0].Firstname != "Alex" {
+		t.Errorf("f2f filter: want only Alex, got %+v", onlyF2F)
+	}
+
+	onlyOnline, err := ps.List(99, &ListParticipantsOptions{PresenceType: PresenceTypeOnline})
+	if err != nil {
+		t.Fatalf("List (online): %v", err)
+	}
+	if len(onlyOnline) != 1 || onlyOnline[0].Firstname != "Bea" {
+		t.Errorf("online filter: want only Bea, got %+v", onlyOnline)
 	}
 }
 
