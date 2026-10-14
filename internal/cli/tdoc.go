@@ -414,6 +414,18 @@ Examples:
 				rows = append(rows, []string{metaLabels[mf.Key], v})
 			}
 		}
+		// The published file name: for a document that already carries a file the
+		// portal reports it in hidLongName; before the upload it does not exist, and
+		// what the portal UI shows is a projection it computes from the title on
+		// every render. This mirrors that projection (verified byte-identical on
+		// live data, see internal/portal/tdoc_slug_portal_test.go), so the URL is
+		// knowable before the file goes up.
+		if longName := form.RawFields["hidLongName"]; longName != "" {
+			rows = append(rows, []string{"File name", longName})
+		} else if uid, title := form.RawFields["hidUID"], form.RawFields["hidTitle"]; uid != "" && title != "" {
+			rows = append(rows, []string{"File name (once uploaded)",
+				uid + "_" + portal.SlugifyFileName(title) + ".<ext>"})
+		}
 		pterm.DefaultTable.WithBoxed().WithData(append([][]string{{"Field", "Value"}}, rows...)).Render()
 
 		// Show all hidden fields if --all flag
