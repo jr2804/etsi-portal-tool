@@ -67,7 +67,7 @@ interpret it**.
 A TDoc paragraph from the verified report reads:
 
 > **STQ(26)082024** Draft – DTS/STQ-332 v0.0.1 (TSD 104 650) ...
-> Jan Reimes presented the first draft for TS 104 650. The contribution
+> Jan Sample presented the first draft for TS 104 650. The contribution
 > is **Noted as agreed** for basis for further work.
 
 That paragraph carries:

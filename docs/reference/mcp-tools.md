@@ -206,14 +206,14 @@ mutating, login required.
 
 Create a new TDoc/contribution. Mutating; requires login and write permission for the meeting. Source and contact have no built-in default: pass them
 as arguments or configure the ETSI_SOURCE/ETSI_CONTACT environment variables or the profile settings file. The main contact is resolved against the
-form's dropdown options (a bare name like 'Jan Reimes' matches the full option value via the name part, but a non-match or an ambiguous match fails
+form's dropdown options (a bare name like 'Jan Sample' matches the full option value via the name part, but a non-match or an ambiguous match fails
 with the available options listed). The work-item identifier accepts the numeric WKI id, the full option text, the WI code, or the parent standard;
 --wi is an alias for --wki.
 
 | Argument | Type | Required | Description |
 | -------- | ---- | -------- | ----------- |
 | `abstract` | `string` | no | Abstract/description. |
-| `additional_contact` | `string` | no | Free text for hidtxtAdditionalContactInfo (e.g. 'Alexander Hallmann, Jan Reimes'). |
+| `additional_contact` | `string` | no | Free text for hidtxtAdditionalContactInfo (e.g. 'Alexander Samplemark, Jan Sample'). |
 | `contact` | `string` | no | Main contact (default: ETSI_CONTACT env or profile settings); resolved against the form's hidddlMainContact options. |
 | `contribution_for` | `string` | no | Contribution for: rbForDecision, rbForDiscussion (default) or rbForInformation. |
 | `long_name` | `string` | no | Long file name (auto-generated if empty). |

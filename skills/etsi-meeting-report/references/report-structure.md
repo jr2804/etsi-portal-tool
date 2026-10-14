@@ -31,7 +31,7 @@ From the verified report:
 ```text
 ETSI TC STQ                                              STQ(26)082003r1
 Report for STQ#82 (22-24 June 2026)            ETSI Sophia Antipolis, France
-Source: ETSI Secretariat, TO Antoine Burckard
+Source: ETSI Secretariat, TO Antoine Samplecourt
 ```
 
 Fields:
@@ -50,9 +50,9 @@ From the verified report (rendered with bullet markers):
 
 ```text
 STQ(26)082024 Draft – DTS/STQ-332 v0.0.1 (TSD 104 650) "Immersive Sound
-Field Reproduction" — HEAD acoustics GmbH
+Field Reproduction" — Example Systems GmbH
 
-Jan Reimes presented the first draft for TS 104 650. The contribution
+Jan Sample presented the first draft for TS 104 650. The contribution
 is Noted as agreed for basis for further work.
 ```
 

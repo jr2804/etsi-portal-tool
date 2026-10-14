@@ -14,7 +14,7 @@ func TestTDocMetadataValueSourceFallback(t *testing.T) {
 		ok   bool
 	}{
 		{"primary field wins", map[string]string{"hidSource": "Primary GmbH", "hidlblSourcevalue": "Label GmbH"}, "Primary GmbH", true},
-		{"falls back to the displayed value", map[string]string{"hidSource": "", "hidlblSourcevalue": "HEAD acoustics GmbH"}, "HEAD acoustics GmbH", true},
+		{"falls back to the displayed value", map[string]string{"hidSource": "", "hidlblSourcevalue": "Example Systems GmbH"}, "Example Systems GmbH", true},
 		{"placeholder counts as empty", map[string]string{"hidSource": "0", "hidlblSourcevalue": "Label GmbH"}, "Label GmbH", true},
 		{"neither present", map[string]string{}, "", false},
 	}
@@ -31,14 +31,14 @@ func TestTDocMetadataValueSourceFallback(t *testing.T) {
 // GetTDocMetadata builds the curated map the show surfaces read, so the fallback
 // has to reach it as well.
 func TestGetTDocMetadataCarriesFallbackSource(t *testing.T) {
-	raw := map[string]string{"hidSource": "", "hidlblSourcevalue": "HEAD acoustics GmbH"}
+	raw := map[string]string{"hidSource": "", "hidlblSourcevalue": "Example Systems GmbH"}
 	meta := map[string]string{}
 	for _, f := range TDocMetadataFields {
 		if v, ok := TDocMetadataValue(raw, f.Field); ok {
 			meta[f.Key] = v
 		}
 	}
-	if meta["source"] != "HEAD acoustics GmbH" {
+	if meta["source"] != "Example Systems GmbH" {
 		t.Errorf("curated source = %q, want the displayed organisation", meta["source"])
 	}
 }

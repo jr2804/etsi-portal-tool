@@ -6,7 +6,7 @@
 // chosen option's VALUE (a numeric WKI id; a "Name - Organisation" string
 // for contacts) and renders the option's TEXT alongside it. Submitting a
 // value that the form doesn't list is silently mis-attributed: a bare
-// "Jan Reimes" goes to a contact the portal doesn't know about and the
+// "Jan Sample" goes to a contact the portal doesn't know about and the
 // contribution ends up routed to no real person.
 //
 // These resolvers close that hole by matching the user-supplied identifier
@@ -17,9 +17,9 @@
 // in a multi-option form; the reporter's principle: a wrong attribution
 // is worse than an error). The accepted canonical forms are:
 //
-//   - contact: the full option VALUE (e.g. "Jan Reimes - HEAD acoustics
+//   - contact: the full option VALUE (e.g. "Jan Sample - Example Systems
 //     GmbH") or the name part of the option TEXT (the text before " - ",
-//     trimmed -- e.g. "Jan Reimes").
+//     trimmed -- e.g. "Jan Sample").
 //   - work item: the option VALUE when normalised to digits only
 //     ("78261"); the full option TEXT ("DTS/STQ-332 (TS 104 650)"); the
 //     WI code (text up to the canonical " (", e.g. "DTS/STQ-332"); or
@@ -29,7 +29,7 @@
 // every rune in { whitespace, '-', '/' }. Everything else is preserved
 // (dots, parens, digits, letters). So the user can type any
 // hyphen/slash/space variation -- "dts stq 332", "DTS-STQ-332",
-// "TS 104 650", "Jan Reimes - HEAD acoustics GmbH" -- and all reach
+// "TS 104 650", "Jan Sample - Example Systems GmbH" -- and all reach
 // the same canonical form as the option text. The name part of a
 // contact label is extracted *before* normalisation, so the " - "
 // boundary is preserved (no risk of "Jan - Surname" collapsing oddly).
@@ -46,7 +46,7 @@ import (
 )
 
 // contactSeparator is the literal " - " between name and organisation in
-// the contact option text (e.g. "Jan Reimes - HEAD acoustics GmbH"). The
+// the contact option text (e.g. "Jan Sample - Example Systems GmbH"). The
 // portal renders with a single space each side of the hyphen.
 const contactSeparator = " - "
 
@@ -59,9 +59,9 @@ const wiParenSeparator = " ("
 // contact and work-item identifiers: lowercase the whole string, then
 // strip every rune in { whitespace, '-', '/' }. Everything else (dots,
 // parens, digits, letters) is preserved. So "DTS-STQ-332", "dts/stq
-// 332", "DTS STQ-332" all become "dtsstq332"; "Jan Reimes - HEAD
-// acoustics GmbH" and "jan reimes-head acoustics gmbh" both become
-// "janreimesheadacousticsgmbh". Comparison is by == on the normalised
+// 332", "DTS STQ-332" all become "dtsstq332"; "Jan Sample - HEAD
+// acoustics GmbH" and "jan sample-example systems gmbh" both become
+// "jansampleexamplesystemsgmbh". Comparison is by == on the normalised
 // form (case has already been lowered).
 //
 // Distinct from workitem_details.go's normaliseIDLabel, which is a
@@ -163,14 +163,14 @@ func resolveContact(form *ASPXForm, input string) (string, error) {
 		// No contact options on the form (the create form's RadComboBox loads them
 		// via a web-service on typing, so the source form is empty). A bare name
 		// cannot be resolved here, and passing it verbatim silently mis-attributes the
-		// contribution (reporter hit this 2026-10-13: "--contact \"Jan Reimes\"" was
+		// contribution (reporter hit this 2026-10-13: "--contact \"Jan Sample\"" was
 		// accepted by the create flow and stored as the raw first name; the portal
 		// wants the canonical "Name - Organisation" string). A full label with the
 		// " - " separator is a verbatim pass-through, by design.
 		if strings.Contains(input, " - ") {
 			return input, nil
 		}
-		return "", fmt.Errorf("main contact %q is a bare name and the form offers no contact list to resolve it against; pass the full label as it appears on the contribution page, e.g. \"Jan Reimes - HEAD acoustics GmbH\"", input)
+		return "", fmt.Errorf("main contact %q is a bare name and the form offers no contact list to resolve it against; pass the full label as it appears on the contribution page, e.g. \"Jan Sample - Example Systems GmbH\"", input)
 	}
 	var matches []FormOption
 	for _, opt := range options {

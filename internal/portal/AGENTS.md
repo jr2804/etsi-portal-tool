@@ -98,7 +98,7 @@ Meetings.svc REST API), technical documents, and work items (via HTML scraping).
   chosen option's VALUE and renders the option's TEXT alongside it. The
   relevant fields are:
   - `hidddlMainContact` — VALUE = "Name - Organisation" string (e.g. "Jan
-    Reimes - HEAD acoustics GmbH"), TEXT = the same. Resolved against the
+    Sample - Example Systems GmbH"), TEXT = the same. Resolved against the
     form's options by `resolveContact` (in `tdoc_resolve.go`): exact match
     on the full VALUE, or exact match on the name part (text before " - ",
     trimmed). No leading-prefix substring matching — "Jan" would match every
@@ -118,8 +118,8 @@ Meetings.svc REST API), technical documents, and work items (via HTML scraping).
   - `hidRelatedWI` — when the WKI is resolved, the resolver writes the
     option TEXT (the human-readable label) here. The portal renders this
     alongside the stored WKI id.
-  - `hidtxtAdditionalContactInfo` — free text (e.g. "Alexander Hallmann, Jan
-    Reimes"). No resolution, plain passthrough.
+  - `hidtxtAdditionalContactInfo` — free text (e.g. "Alexander Samplemark, Jan
+    Sample"). No resolution, plain passthrough.
   These resolvers operate on the already-fetched form's options (no extra
   server roundtrip), in line with the TDoc-mutation "no GetPermissions"
   load-bearing test contract.

@@ -17,18 +17,18 @@ func mkContactOptions(vs ...string) []FormOption {
 }
 
 func TestResolveContact(t *testing.T) {
-	single := mkContactOptions("Jan Reimes - HEAD acoustics GmbH")
+	single := mkContactOptions("Jan Sample - Example Systems GmbH")
 	ambiguous := mkContactOptions(
-		"Jan Reimes - HEAD acoustics GmbH",
-		"Jan Reimes - Another Corp",
+		"Jan Sample - Example Systems GmbH",
+		"Jan Sample - Another Corp",
 	)
 	others := mkContactOptions(
-		"Maximilian Kentgens - HEAD acoustics GmbH",
-		"Valeriya Tarasova - HEAD acoustics GmbH",
-		"Andre Schevciw - HEAD acoustics GmbH",
+		"Maximilian Sampleton - Example Systems GmbH",
+		"Valeriya Samplefield - Example Systems GmbH",
+		"Andre Sampleman - Example Systems GmbH",
 	)
 	exactName := mkContactOptions(
-		"Jan Reimes - HEAD acoustics GmbH",
+		"Jan Sample - Example Systems GmbH",
 		"Some One - Other Org",
 	)
 
@@ -40,41 +40,41 @@ func TestResolveContact(t *testing.T) {
 		wantErr string // substring expected in error, "" for no error
 	}{
 		{"empty input short-circuits", single, "", "", ""},
-		{"empty options + bare name: rejected (reporter's silent-mis-attribute bug 2026-10-13)", nil, "Jan Reimes", "", "is a bare name and the form offers no contact list"},
-		{"empty options + full label: verbatim pass-through", nil, "Jan Reimes - HEAD acoustics GmbH", "Jan Reimes - HEAD acoustics GmbH", ""},
-		{"empty options + hyphen variant (no spaces) is a bare name: rejected", nil, "Jan Reimes-HEAD acoustics GmbH", "", "bare name"},
+		{"empty options + bare name: rejected (reporter's silent-mis-attribute bug 2026-10-13)", nil, "Jan Sample", "", "is a bare name and the form offers no contact list"},
+		{"empty options + full label: verbatim pass-through", nil, "Jan Sample - Example Systems GmbH", "Jan Sample - Example Systems GmbH", ""},
+		{"empty options + hyphen variant (no spaces) is a bare name: rejected", nil, "Jan Sample-Example Systems GmbH", "", "bare name"},
 
-		{"exact value match (full label)", single, "Jan Reimes - HEAD acoustics GmbH", "Jan Reimes - HEAD acoustics GmbH", ""},
-		{"exact value match, hyphen variant normalises", single, "Jan Reimes-HEAD acoustics GmbH", "Jan Reimes - HEAD acoustics GmbH", ""},
-		{"exact value match, extra spaces normalise", single, "  Jan  Reimes  -  HEAD acoustics  GmbH  ", "Jan Reimes - HEAD acoustics GmbH", ""},
-		{"exact value match, lowercase (case-insensitive after normalise)", single, "jan reimes - head acoustics gmbh", "Jan Reimes - HEAD acoustics GmbH", ""},
+		{"exact value match (full label)", single, "Jan Sample - Example Systems GmbH", "Jan Sample - Example Systems GmbH", ""},
+		{"exact value match, hyphen variant normalises", single, "Jan Sample-Example Systems GmbH", "Jan Sample - Example Systems GmbH", ""},
+		{"exact value match, extra spaces normalise", single, "  Jan  Sample  -  Example Systems  GmbH  ", "Jan Sample - Example Systems GmbH", ""},
+		{"exact value match, lowercase (case-insensitive after normalise)", single, "jan sample - example systems gmbh", "Jan Sample - Example Systems GmbH", ""},
 
-		{"name part exact match (bare name)", single, "Jan Reimes", "Jan Reimes - HEAD acoustics GmbH", ""},
-		{"name part case-insensitive exact match (uppercase input)", single, "JAN REIMES", "Jan Reimes - HEAD acoustics GmbH", ""},
-		{"name part with extra whitespace exact match", single, "  Jan  Reimes  ", "Jan Reimes - HEAD acoustics GmbH", ""},
+		{"name part exact match (bare name)", single, "Jan Sample", "Jan Sample - Example Systems GmbH", ""},
+		{"name part case-insensitive exact match (uppercase input)", single, "JAN SAMPLE", "Jan Sample - Example Systems GmbH", ""},
+		{"name part with extra whitespace exact match", single, "  Jan  Sample  ", "Jan Sample - Example Systems GmbH", ""},
 
 		// The new contract: must equal a complete canonical form. A bare
-		// "Maximilian" is a prefix of "Maximilian Kentgens" but does
+		// "Maximilian" is a prefix of "Maximilian Sampleton" but does
 		// not equal the name part after normalisation -- the resolver
 		// must refuse.
-		{"name prefix (Maximilian) does NOT match Maximilian Kentgens",
-			mkContactOptions("Maximilian Kentgens - HEAD acoustics GmbH"),
+		{"name prefix (Maximilian) does NOT match Maximilian Sampleton",
+			mkContactOptions("Maximilian Sampleton - Example Systems GmbH"),
 			"Maximilian", "", "not found in form options"},
-		{"name prefix (Jan Reime) does NOT match Jan Reimes",
-			single, "Jan Reime", "", "not found in form options"},
+		{"name prefix (Jan Sampl) does NOT match Jan Sample",
+			single, "Jan Sampl", "", "not found in form options"},
 		{"bare first name (Jan) does NOT match (not found; no prefix matching)",
 			mkContactOptions(
-				"Jan Reimes - HEAD acoustics GmbH",
+				"Jan Sample - Example Systems GmbH",
 				"Jan Example - Other Corp",
 			), "Jan", "", "not found in form options"},
 
 		{"ambiguous name part (two contacts with same name at different orgs) fails with options listed",
-			ambiguous, "Jan Reimes", "", "matches 2 options"},
+			ambiguous, "Jan Sample", "", "matches 2 options"},
 
 		{"bare name that does not exist fails with first few options", others, "Nobody", "", "not found in form options"},
 
-		{"full label among others resolves", exactName, "Jan Reimes - HEAD acoustics GmbH", "Jan Reimes - HEAD acoustics GmbH", ""},
-		{"name part among others resolves", exactName, "Jan Reimes", "Jan Reimes - HEAD acoustics GmbH", ""},
+		{"full label among others resolves", exactName, "Jan Sample - Example Systems GmbH", "Jan Sample - Example Systems GmbH", ""},
+		{"name part among others resolves", exactName, "Jan Sample", "Jan Sample - Example Systems GmbH", ""},
 		{"non-matching name part fails", exactName, "Some Other", "", "not found in form options"},
 	}
 	for _, tc := range tests {
@@ -225,10 +225,10 @@ func TestNormaliseIDLabel(t *testing.T) {
 		// Contact labels.
 		{"", ""},
 		{"   ", ""},
-		{"Jan Reimes - HEAD acoustics GmbH", "janreimesheadacousticsgmbh"},
-		{"Jan Reimes-HEAD acoustics GmbH", "janreimesheadacousticsgmbh"},
-		{"  Jan   Reimes  -  HEAD  acoustics  GmbH  ", "janreimesheadacousticsgmbh"},
-		{"JAN REIMES - HEAD ACOUSTICS GMBH", "janreimesheadacousticsgmbh"},
+		{"Jan Sample - Example Systems GmbH", "jansampleexamplesystemsgmbh"},
+		{"Jan Sample-Example Systems GmbH", "jansampleexamplesystemsgmbh"},
+		{"  Jan   Sample  -  Example  Systems  GmbH  ", "jansampleexamplesystemsgmbh"},
+		{"JAN SAMPLE - EXAMPLE SYSTEMS GMBH", "jansampleexamplesystemsgmbh"},
 		// WI codes / parent standards.
 		{"DTS/STQ-332 (TS 104 650)", "dtsstq332(ts104650)"},
 		{"  DTS/STQ-332  (TS  104  650)  ", "dtsstq332(ts104650)"},

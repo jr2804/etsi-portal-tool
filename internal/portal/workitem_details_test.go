@@ -53,8 +53,8 @@ const workItemReportFixture = `<html><body>
     </tr>
     <tr>
       <td class="Head1">&nbsp;</td>
-      <td class="Table"><a href="#">Andre Schevciw</a></td>
-      <td class="Table" colspan="2">Antoine Burckard</td>
+      <td class="Table"><a href="#">Andre Sampleman</a></td>
+      <td class="Table" colspan="2">Antoine Samplecourt</td>
       <td class="Table" colspan="2">No</td>
     </tr>
     <tr><td class="RowHead" colspan="8">&nbsp;</td></tr>
@@ -108,10 +108,10 @@ func TestParseWorkItemReport(t *testing.T) {
 	}
 	// The list page renders this person surname-first; this page is the
 	// given-first one, which is why the detail fetch exists (bd etsi-8bh).
-	if d.Rapporteur != "Andre Schevciw" {
+	if d.Rapporteur != "Andre Sampleman" {
 		t.Errorf("Rapporteur = %q, want the page's given-first rendering", d.Rapporteur)
 	}
-	if d.TechnicalOfficer != "Antoine Burckard" || d.HarmonisedStandard != "No" {
+	if d.TechnicalOfficer != "Antoine Samplecourt" || d.HarmonisedStandard != "No" {
 		t.Errorf("officer/harmonised = %q / %q", d.TechnicalOfficer, d.HarmonisedStandard)
 	}
 	if !strings.Contains(d.Title, "Adaptive ANC Test Methods") || !strings.Contains(d.Title, "Speech and multimedia") {
