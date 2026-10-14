@@ -1,109 +1,107 @@
 # Report structure
 
-Verified against `assets/example-report.docx` (STQ#82, June 2026). ETSI
-TC meeting reports follow a de-facto section order. The exact section
-titles vary by TC; the *pattern* is stable. The agent must produce all
-sections the chair's notes imply, even if some are "N/A" — leaving them
-out is a deliverable gap.
+Verified against `assets/example-report.docx` (STQ#82, TDoc STQ(26)082003r1), the
+STQ#83 agenda (STQ(26)083002) and the STQ#83 report draft (STQ(26)083003). Section
+titles vary by TC; the pattern is stable.
 
-## Section order (verified)
+## The central fact: agenda and report are the same document
 
-| # | Section | Purpose | Where the agent's input lands |
-|---|---|---|---|
-| 1 | **Title block** | TC name · TDoc UID · meeting number · dates · location · source / TO | Header from meeting metadata + `tdoc create --source` flag |
-| 2 | **Opening / Agenda** | Reference to the agenda items handled this meeting | Pulled from `documents list -m <id> -t <tc> --type Agenda` |
-| 3 | **Meeting schedule** | Time-slot × day matrix: which TDoc handled in which slot | `references/schedule-table.md` |
-| 4 | **Per-TDoc decisions** | One paragraph group per TDoc: presenter, outcome, next steps | Chair's notes (free text) → parsed via `references/status-vocabulary.md` |
-| 5 | **Open Work Items' status** | Heading + narrative intro referencing ETSI Directives 1.6.5 | Static boilerplate from the chair / ETSI Directives |
-| 6 | **WI status key** | Small table mapping the lifecycle codes (`0a`/`1`/`2`/…/`12`) to stages | Read from the report itself (varies per TC) |
-| 7 | **WI tracking table** | One row per active WI: ETSI number · title · rapporteur · last-draft + status · planned approval · notes | Chair-supplied; mostly copied from the previous report with updates |
-| 8 | **Wrap-up and closure** | Sub-sections: Any Other Business · Approvals · Final drafts · LSs OUT · STF/TTF Reports · New WIs · Stopped WIs · Future Meetings | Per-sub-section: chair's notes (paragraph form) or `N/A` |
-| 9 | **Closure** | One line: chair closes at HH:MM TZ on date | Static from the chair's call |
+The agenda and the report are one document at two stages of its life: same
+structure, same paragraph IDs, same boilerplate. The report continues the agenda.
 
-Sections 1–4 are mandatory. Sections 5–9 are mandatory *if* the meeting
-addresses them; render each one, defaulting to `N/A` if the chair had
-nothing to report.
+| | Agenda | Report |
+|---|---|---|
+| Drafted by | TO + chair + vice-chair(s), jointly | TO (on behalf of the chair) |
+| When | before and during the meeting | at the end of the meeting |
+| Focus | planning (slots, order, open points) | decisions and formalism |
+| Lifecycle | living document, revised during the meeting | concludes the meeting |
 
-## Title block — exact fields
+Practical consequence: to scaffold a report, start from the meeting's agenda and
+adapt it. A blank template loses the meeting-specific boilerplate and the planned
+slot content.
 
-From the verified report:
+## Section order (as built for STQ#83, rev 6)
+
+| # | Section | Content |
+|---|---|---|
+| — | Title block | TC, TDoc UID, `Report for <TC>#<NN> (<dates>)`, venue, `Source:` |
+| 1 | Admin, LSs, STQ/STQM matters | umbrella heading |
+| 1.1 | Opening, IPR call, Antitrust & competition, Code of Conduct reminder | boilerplate, the schedule (1.1.1) and the legend |
+| 1.1.1 | Meeting schedule for `<TC>#<NN>` (heading 3) | caption (no table counter), grid, legend, note row — see `schedule-table.md` |
+| 1.1.2–1.1.4 | IPR Statement, Antitrust, Code of Conduct | standard ETSI boilerplate, verbatim |
+| 1.2 | Approval of agenda | the agenda TDoc, and the decision sentence |
+| 1.3 | Work Programme status | pointer to section 3 |
+| 1.4 | Liaison Statements IN/OUT | LS IN with their TDoc blocks (Source, Presenter, Summary, Outcome), then the LS OUT decision |
+| 1.5 | Report from ETSI Board, General Assembly and any other ETSI matters | BOARD and GA sub-headings, reports by the TO |
+| 1.6 | STQ Mobile update on work programme, report from last meeting, AOB | Meeting report STQMOBILE#NN (1.6.1); STQ Mobile WIs for approval/publication (1.6.2) |
+| 1.7, 1.8, … | custom admin items | e.g. officials renewal; Bluetooth LE Audio plugtest |
+| 2 | Meeting Contributions | Heading 2 per topic group; TDoc blocks in UID order — see below |
+| 3 | Open Work Items' status | intro (ETSI Directives clause 1.6.5, work-programme link), key status codes table, work-item table (generated from the portal) |
+| 4 | Wrap-up and closure | 4.1 Approvals, 4.2 Future Meetings / Events, 4.3 Any Other Business, 4.4 Closure |
+
+The routine items (1.2 to 1.6) are always present, in this order. Custom items
+follow them.
+
+## Section 2 — contributions per topic
+
+Group the TDocs by topic or work item (Heading 2), not by UID. Liaison statements IN are in 1.4, not here. Within a group, list the documents in UID order. Each TDoc is a block of five lines:
 
 ```text
-ETSI TC STQ                                              STQ(26)082003r1
-Report for STQ#82 (22-24 June 2026)            ETSI Sophia Antipolis, France
+STQ(26)083008<tab>Draft - DEG/STQ-318 v0.7.1 (EG 204 110) "Unified test methods and requirements"   (Header style)
+Source:<tab>Example Systems GmbH                           (style EX)
+Presenter:<tab>[Presenter]                                 (style EX)
+Summary:<tab><abstract ...; review before publication>     (style EX)
+Outcome:<tab>[To be recorded during the meeting]           (style EX)
+```
+
+Rules:
+
+- The title line uses the **portal title** by default. Cover-page titles that differ go to the issues file, not into the agenda.
+- **Source** is the **official portal source** (`documents list -m <meeting> -t <tc> --json`, per row). A chair text that differs from the portal is reported in the issues file, and the portal value is used.
+- Key lines use the **EX** style with a real tab after the key, so values align (the EX hanging indent is the tab stop). The title line tab stop is set to the same position.
+- Regular text uses the document's **Normal** style. No direct font formatting in the body.
+- **Presenter** is the chair-facing placeholder. If the meeting has a participants roster (`etsi-portal-tool register list <meeting-id> --json`, v2026.10.30+), the name of the presenting delegate can be filled in: read the TDoc's main-contact from `tdoc show <id>` and the participants' `RepresentingOrganisation` from the roster. Until then, keep `[Presenter]`. Affiliations of contributors come from the work-item supporting organisations (per `workitems show <wki>`) and the per-contribution source.
+- **Summary** is written from the downloaded text plus the work-item page and the agenda context. Keep it short (two to four sentences) and factual. A reserved TDoc with no file gets a placeholder.
+- **Outcome** stays a placeholder until the meeting records it.
+
+## Section 3 — open work items
+
+1. Narrative intro (static ETSI boilerplate): the STQ group keeps track of ongoing
+   work; NB on ETSI Directives clause 1.6.5 (automatic stop after one year without
+   progress); NB with the ETSI work-programme search link.
+2. Key status codes table (`0a`, `1`, `2`, `4`, `6`, `8`, `12`). Both tables are in ETSI
+   style: header row TAH, content TAC, centred, no table counter.
+3. Work-item table, generated from `workitems list --tc <TC>`. Columns:
+   `ETSI and WI Numbers | Title | Rapporteur | Last Draft and Status | Next Step | Notes on Status`.
+   The portal list truncates long titles and status texts. Use the full title from
+   the work-item page (`WorkProgram/Report_WorkItem.asp?WKI_ID=…`) when it is available.
+
+## Section 4 — wrap-up and closure
+
+- 4.1 Approvals: sub-labels in bold, each followed by the decision or `N/A`:
+  Final drafts · LSs OUT · STF/TTF Reports · New WIs · Stopped WIs.
+- 4.2 Future Meetings / Events: one line per meeting (`STQ#84: Mon 1st to Wed 3rd
+  Feb 2027 …`). Use plain lines, not tabs.
+- 4.3 Any Other Business.
+- 4.4 Closure: `The Chair closed the meeting at HH:MM CEST on <date>.`
+
+## Title block
+
+```text
+ETSI TC STQ                                                    STQ(26)083003
+Report for STQ#83 (19-21 October 2026)      Example Systems GmbH, Herzogenrath (Aachen), Germany
 Source: ETSI Secretariat, TO Antoine Samplecourt
 ```
 
-Fields:
+## Reserved report TDoc — do not create a new one
 
-- TC name + TDoc display UID on the first line, separated by tabs to
-  align right vs left.
-- Meeting number + date range + location on the second line.
-- `Source:` line naming the responsible organisation and TO.
+The report TDoc exists on the portal before the meeting, with status `Reserved`
+and no payload (`STQ(26)083003`, DL-ID `338669`). Publish with `tdoc edit` and
+`tdoc upload` against that ID. Never `tdoc create`, which would duplicate the
+reserved row. See `portal-recipe.md`, phase 4.
 
-The TDoc display UID is the same one used to publish the report
-(`STQ(YY)MMDDXX[rev]`), accessible via `documents list -m <id>`.
+## Placeholder convention
 
-## Per-TDoc paragraph shape
-
-From the verified report (rendered with bullet markers):
-
-```text
-STQ(26)082024 Draft – DTS/STQ-332 v0.0.1 (TSD 104 650) "Immersive Sound
-Field Reproduction" — Example Systems GmbH
-
-Jan Sample presented the first draft for TS 104 650. The contribution
-is Noted as agreed for basis for further work.
-```
-
-Each paragraph carries:
-
-- TDoc UID + title + contributing organisation (header line, bold).
-- Presenter name + outcome sentence (one to three lines).
-- Sometimes a "Schedule is updated as follows: ..." line.
-- Sometimes a "Decision: ..." prefix for formal approvals.
-
-The agent's draft step parses each paragraph into:
-
-- `uid`, `title`, `organisation`, `presenter`, `outcome` (status),
-  `next_step`, `decision?`.
-
-## Wrap-up sub-section order
-
-These eight sub-headings appear in this order under "Wrap-up and
-closure", each either filled by the chair's notes or marked `N/A`:
-
-1. Any Other Business
-2. Approvals
-3. Final drafts
-4. LSs OUT
-5. STF/TTF Reports
-6. New WIs
-7. Stopped WIs
-8. Future Meetings / Events
-
-The "LSs OUT" sub-section is the most decision-dense — each LS gets a
-"Decision: TC STQ approved the LSout in <uid>" sentence. The agent must
-surface every LS with its disposition.
-
-## Future Meetings sub-section shape
-
-From the verified report:
-
-```text
-STQ#83   Mon 19 to Wed 21 Oct. 2026 (starting 13:00 first day,
-         ending 17:00 last day) in Aachen, Germany
-STQ MOBILE#83   Tue 20 to Wed 21 Oct. 2026 (starting 10:00 first day,
-         ending 13:00 last day) in Aachen, Germany tbc
-```
-
-Fields per line: meeting name · date range · daily start/end times ·
-location.
-
-## Putting it together
-
-The skill's phase-3 render step writes the Word document in the section
-order above. Phase 2's draft step collects the inputs (chair's notes,
-agenda, previous report, WI tracking table) and maps each one to a
-target section. Per-TDoc decisions are the most structured — they map to
-section 4 — and the most variable — every paragraph has its own shape.
+While drafting, mark every undecided text with square brackets in italics, for
+example `[To be recorded during the meeting]`. They are then findable
+(`officecli query <f> 'p:contains("[")'`). Resolve all of them before publishing.

@@ -1,18 +1,23 @@
 # assets/
 
-Two files belong here.
+| File | Purpose |
+|---|---|
+| `schedule-config.example.ps1` | Config template for the schedule grid (legacy PowerShell path): manifest path, UID prefix, heading and caption, topics, slot rows, topic per cell, document cells, merges, legend note. |
+| `stq83-schedule.ps1` | Worked example of the schedule config (meeting 84544). Its `Doc` path assumes the file sits in `scripts/`, next to the report. |
+| `agenda-template.md` | Lead-document skeleton (for reference; the Python `lead` command now generates new lead documents). |
+| `meeting-report.docx` | Generic Word template (title block, admin boilerplate, per-TDoc block shape, WI tables, wrap-up sub-labels). Use as a checklist of required content. |
+| `example-report.docx` | A real prior report (STQ#82, TDoc STQ(26)082003r1): ground truth for section order, schedule and vocabulary. |
 
-| File | Status | Purpose |
-|---|---|---|
-| `meeting-report.docx` | **committed** | A minimal Word template the agent fills. Generated from the verified 9-section anatomy in `references/report-structure.md` (title block · schedule placeholder · per-TDoc decisions · WI status key · WI tracking table · 8 wrap-up sub-sections · closure). Edit freely — the agent will read whatever shape you give it. |
-| `example-report.docx` | untracked | A real prior STQ meeting report (STQ#82, June 2026, TDoc STQ(26)082003r1) — ground truth for the status vocabulary, schedule matrix, and section anatomy. Used by `references/*.md`. Not committed because the original lives on `docbox.etsi.org` behind auth; this copy is a local working reference. |
+The Python pipeline (agenda body, lead document, round trip) lives in `tools/`, see
+`references/python-pipeline.md`. The agenda builder in PowerShell has been removed.
 
-Until both land, the skill still works end-to-end with placeholders:
+Issues convention (`docs/<tc><nn>/issues.md`): see `references/issues-and-data-conflicts.md`.
+Chair data for a meeting: `docs/<tc><nn>/meeting.toml` (see the python pipeline reference).
 
-- `meeting-report.docx` is loaded by `officecli-docx` only. If missing, the
-  render phase fails. The committed copy above is a minimal starting
-  point — replace it with your institute's canonical template.
-- `example-report.docx` is read by humans (to fill the two TODO reference
-  files); the agent does not need it at runtime. The current copy is the
-  ground truth for `status-vocabulary.md`, `report-structure.md`, and
-  `schedule-table.md`.
+## Regenerating the schedule (PowerShell, until ported)
+
+1. Copy `schedule-config.example.ps1` to `scripts/<tc><nn>-schedule.ps1`, and fill it in.
+2. Run `powershell -ExecutionPolicy Bypass -File scripts/build-schedule.ps1 -Config scripts/<config>.ps1`.
+3. Check the summary (`failed=0`, `rolledBack=False`), render the pages, update the lead document.
+
+All configs must be saved as UTF-8 **with BOM** (they contain dashes). The builder refuses a config without one.

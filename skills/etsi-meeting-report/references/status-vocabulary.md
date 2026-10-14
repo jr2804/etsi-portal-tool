@@ -1,7 +1,17 @@
 # Status vocabulary
 
-Two distinct vocabularies appear in ETSI meeting reports. Don't conflate
-them — they answer different questions.
+THREE distinct vocabularies appear around an ETSI meeting report. Don't
+conflate them — they answer different questions.
+
+| # | Vocabulary | Where it lives | Answers |
+|---|---|---|---|
+| 1 | Per-document outcome | narrative paragraph per TDoc (section 2 + wrap-up) | what did the TC do with this document? |
+| 2 | Work-item lifecycle code | `Last Draft and Status` column of the WI tracking table | how far has this work item progressed? |
+| 3 | Portal disposition (`For:`) | the portal, per TDoc | what is the document *for* (Decision / Discussion / Information) |
+
+The portal disposition is not printed in the report, but it drives the
+schedule colour semantics (an item tabled "For: Decision" is an approval
+item) and it is available from `documents get <uid>`.
 
 ## 1. Per-document decision (the chair's call on each TDoc)
 
@@ -55,6 +65,23 @@ The codes are defined in the report's own **"Key Status" sub-table**
 agent must read that sub-table for the exact mapping — codes can vary
 between ETSI groups, and the key sub-table is the authoritative source
 in the meeting itself.
+
+**The portal work programme is authoritative for the code.**
+`workitems list --tc <TC>` reports each WI's current status and the next
+step (e.g. `Stable draft (2026-10-02)`, `next: Final draft`), which is the
+value the report's table should carry. Verified against STQ#83:
+
+| WI | Portal says | report code |
+|---|---|---|
+| EG 204 110 (DEG/STQ-318) | Stable draft, next: Final draft | `4` — not `6`, even though its draft is tabled for approval |
+| TS 104 234 (DTS/STQ-326) | Stable draft, next: Final draft | `4` |
+| TS 104 273 (DTS/STQ-327) | Stable draft, next: Final draft | `4` |
+| TR 103 907 (RTR/STQ-325) | Final draft registered by the Secretariat, next: publication | `8` |
+| TS 103 640 (RTS/STQ-331) | Start of work | `1` — not `0a` |
+
+Lesson: a draft being *tabled* does not advance the WI status code. The
+code changes when the milestone is actually reached (approval at the
+meeting, registration by the Secretariat).
 
 Common compound forms found in the verified report: `0` (zero / not
 started — but `0a` means "adopted"), `-` (no draft yet), trailing
