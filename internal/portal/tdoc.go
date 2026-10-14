@@ -62,6 +62,7 @@ type TDocEditInput struct {
 	LongName          string // New long name
 	Source            string // New source
 	Status            string // New status value
+	MainContact       string // New main contact (full label)
 	WorkItem          string // New work item code or id (matches hidddlWIReference)
 	AdditionalContact string // Free text for hidtxtAdditionalContactInfo
 }
@@ -282,48 +283,48 @@ func (s *TDocService) CreateTDoc(input TDocCreateInput) (int, string, error) {
 		"hidddlRevisionOf":                         "",
 		"hidddlStandardType":                       "0",
 
-		"hidddlWIPProject":                         "0",
-		"hidrbNew":                                 "0",
-		"hidrbCreateWIP":                           "0",
-		"hidtxtVersion1":                           "0",
-		"hidtxtVersion2":                           "0",
-		"hidtxtVersion3":                           "0",
-		"hidtxtRequestedWiReference1":              "0",
-		"hidtxtRequestedWiReference2":              "0",
-		"hidtxtFormaltitle1":                       "0",
-		"hidtxtFormaltitle2":                       "0",
-		"hidtxtFormaltitle3":                       "0",
-		"hidtxtWorkingTitle":                       "0",
-		"hidtxtScopeOfWork":                        "0",
-		"hidtxtWIPProject":                         "",
-		"hidtxtWIPCommitee":                        "",
-		"hidtxtRevisionof":                         "",
-		"hidtxtProcedure":                          "",
-		"hidtxtAdditionalContactInfo":              input.AdditionalContact,
-		"hidtxtPersonalNote":                       "0",
-		"hidtxtRemarks":                            "0",
-		"hidtxtCommentsAspects":                    "0",
-		"hidlblRapporteurValue":                    "0",
-		"hidProcedureValue":                        "0",
-		"hidHarmonizedValue":                       "0",
-		"hiddpWIEndorsed":                          "0",
-		"hiddpTBVoteInitiated":                     "0",
-		"hiddpTBVoteClosed":                        "0",
-		"hiddpMatureDraft":                         "0",
-		"hiddpTBAdoption":                          "0",
-		"hiddpStartWork":                           "0",
-		"hiddpEarlyDraft":                          "0",
-		"hidpDraftForApproval":                     "0",
-		"hiddpStableDraft":                         "0",
-		"hiddpWgApproval":                          "0",
-		"hiddpTbApproval":                          "0",
-		"hidcbEnvironmentalAspects":                "0",
-		"hidcbUsersConsumers":                      "0",
-		"hidcbWorkplaceAspects":                    "0",
-		"hidcbSMEAspects":                          "0",
-		"hidcbSecurityAspects":                     "",
-		"hidNewMeetingDetails":                     fmt.Sprintf("<b>%s</b>", meeting),
-		"hidMeetingAllocation":                     fmt.Sprintf("<b>%s</b>", meeting),
+		"hidddlWIPProject":            "0",
+		"hidrbNew":                    "0",
+		"hidrbCreateWIP":              "0",
+		"hidtxtVersion1":              "0",
+		"hidtxtVersion2":              "0",
+		"hidtxtVersion3":              "0",
+		"hidtxtRequestedWiReference1": "0",
+		"hidtxtRequestedWiReference2": "0",
+		"hidtxtFormaltitle1":          "0",
+		"hidtxtFormaltitle2":          "0",
+		"hidtxtFormaltitle3":          "0",
+		"hidtxtWorkingTitle":          "0",
+		"hidtxtScopeOfWork":           "0",
+		"hidtxtWIPProject":            "",
+		"hidtxtWIPCommitee":           "",
+		"hidtxtRevisionof":            "",
+		"hidtxtProcedure":             "",
+		"hidtxtAdditionalContactInfo": input.AdditionalContact,
+		"hidtxtPersonalNote":          "0",
+		"hidtxtRemarks":               "0",
+		"hidtxtCommentsAspects":       "0",
+		"hidlblRapporteurValue":       "0",
+		"hidProcedureValue":           "0",
+		"hidHarmonizedValue":          "0",
+		"hiddpWIEndorsed":             "0",
+		"hiddpTBVoteInitiated":        "0",
+		"hiddpTBVoteClosed":           "0",
+		"hiddpMatureDraft":            "0",
+		"hiddpTBAdoption":             "0",
+		"hiddpStartWork":              "0",
+		"hiddpEarlyDraft":             "0",
+		"hidpDraftForApproval":        "0",
+		"hiddpStableDraft":            "0",
+		"hiddpWgApproval":             "0",
+		"hiddpTbApproval":             "0",
+		"hidcbEnvironmentalAspects":   "0",
+		"hidcbUsersConsumers":         "0",
+		"hidcbWorkplaceAspects":       "0",
+		"hidcbSMEAspects":             "0",
+		"hidcbSecurityAspects":        "",
+		"hidNewMeetingDetails":        fmt.Sprintf("<b>%s</b>", meeting),
+		"hidMeetingAllocation":        fmt.Sprintf("<b>%s</b>", meeting),
 	}
 
 	for k, v := range overrides {
@@ -452,6 +453,18 @@ func (s *TDocService) EditTDocProperties(input TDocEditInput) error {
 	}
 	if input.AdditionalContact != "" {
 		overrides["hidtxtAdditionalContactInfo"] = input.AdditionalContact
+	}
+	if input.MainContact != "" {
+		// NOTE: the portal commits a main-contact change through the
+		// ContributionNotification popup, not a plain save. The fields
+		// below match the popup's postback payload and the right confirm
+		// flag; the server still requires the popup's viewstate to accept
+		// the change, so on a plain edit the value is carried in the body
+		// but reverts on the response. The CLI flag is kept so the path
+		// is ready when a future change drives the popup, and so the value
+		// in the body is correct for the chair's meeting-management bind.
+		overrides["hidddlMainContact"] = input.MainContact
+		overrides["Tabs$TabGeneral$ddlMainContact"] = input.MainContact
 	}
 
 	for k, v := range overrides {

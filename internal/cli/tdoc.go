@@ -96,8 +96,8 @@ options listed, so mis-attribution is impossible.
 		title, _ := cmd.Flags().GetString("title")
 		longName, _ := cmd.Flags().GetString("long-name")
 		source, _ := cmd.Flags().GetString("source")
-		sourceType, _ := cmd.Flags().GetString("source-type")
 		mainContact, _ := cmd.Flags().GetString("contact")
+		sourceType, _ := cmd.Flags().GetString("source-type")
 		contributionFor, _ := cmd.Flags().GetString("for")
 		abstract, _ := cmd.Flags().GetString("abstract")
 		workItem, _ := cmd.Flags().GetString("wki")
@@ -205,7 +205,12 @@ Examples:
 		abstract, _ := cmd.Flags().GetString("abstract")
 		longName, _ := cmd.Flags().GetString("long-name")
 		source, _ := cmd.Flags().GetString("source")
+		mainContact, _ := cmd.Flags().GetString("contact")
 		status, _ := cmd.Flags().GetString("status")
+		// Edits are targeted: if the user didn't pass --source/--contact, we leave
+		// them alone (the override won't touch those fields). Identity resolution
+		// (which errors on either being empty) is a create-time contract; the edit
+		// doesn't need it.
 		workItem, _ := cmd.Flags().GetString("wki")
 		if workItem == "" {
 			workItem, _ = cmd.Flags().GetString("wi")
@@ -213,8 +218,8 @@ Examples:
 		additionalContact, _ := cmd.Flags().GetString("additional-contact")
 
 		if title == "" && abstract == "" && longName == "" && source == "" && status == "" &&
-			workItem == "" && additionalContact == "" {
-			return fmt.Errorf("at least one field to edit is required (--title, --abstract, --long-name, --source, --status, --wki, --additional-contact)")
+			workItem == "" && additionalContact == "" && mainContact == "" {
+			return fmt.Errorf("at least one field to edit is required (--title, --abstract, --long-name, --source, --status, --wki, --additional-contact, --contact)")
 		}
 
 		pc, err := newPortalClient()
@@ -241,6 +246,7 @@ Examples:
 		input := portal.TDocEditInput{
 			ContributionID:    contribID,
 			Title:             title,
+			MainContact:       mainContact,
 			Abstract:          abstract,
 			LongName:          longName,
 			Source:            source,
@@ -275,6 +281,9 @@ Examples:
 		}
 		if additionalContact != "" {
 			changed = append(changed, "additional-contact")
+		}
+		if mainContact != "" {
+			changed = append(changed, "contact")
 		}
 		pterm.Info.Printfln("Changed: %s", strings.Join(changed, ", "))
 		return nil
@@ -466,6 +475,7 @@ func init() {
 	tdocEditCmd.Flags().String("abstract", "", "New abstract")
 	tdocEditCmd.Flags().String("long-name", "", "New long name")
 	tdocEditCmd.Flags().String("source", "", "New source")
+	tdocEditCmd.Flags().String("contact", "", `New main contact (full label, e.g. 'Maximilian Kentgens - HEAD acoustics GmbH')`)
 	tdocEditCmd.Flags().String("status", "", "New status value")
 	tdocEditCmd.Flags().String("wki", "", "New work item code or id (alias --wi also accepted)")
 	tdocEditCmd.Flags().String("wi", "", "Alias of --wki")
