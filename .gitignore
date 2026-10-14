@@ -81,3 +81,5 @@ site-offline/
 
 # DevTools captures contain live session cookies - never commit
 tmp/
+# agent runtime caches
+.pi/
