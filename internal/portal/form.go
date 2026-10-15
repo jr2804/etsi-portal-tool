@@ -466,8 +466,15 @@ func (s *FormService) PostFormMultipart(form *ASPXForm, extraFields map[string]s
 	writeField("__EVENTTARGET", form.EventTarget)
 	writeField("__EVENTARGUMENT", form.EventArgument)
 
-	// Write original raw fields.
+	// Write original raw fields, skipping any the caller overrides: ASP.NET
+	// joins a repeated multipart field name with a comma, so writing both the
+	// page's own hidden value and ours produced hidContributionId="0,345607"
+	// and the upload page answered "No contribution Id found" (bd etsi-bp6).
+	// PostForm and PostFormRaw already overlay with Set.
 	for k, v := range form.RawFields {
+		if _, overridden := extraFields[k]; overridden {
+			continue
+		}
 		w.WriteField(k, v)
 	}
 

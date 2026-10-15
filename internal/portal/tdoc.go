@@ -612,9 +612,15 @@ func (s *TDocService) UploadFile(contributionID int, filename string, fileConten
 
 	// Build extra fields
 	extraFields := map[string]string{
-		"hidContributionId":             fmt.Sprintf("%d", contributionID),
-		"hidAction":                     "UPLOAD",
-		"hidFileName":                   filename,
+		"hidContributionId": fmt.Sprintf("%d", contributionID),
+		"hidAction":         "UPLOAD",
+		"hidFileName":       filename,
+		// The upload page's own trigger is an <input type="submit"
+		// name="hidUploadDoc" value="">; WebForms runs a button's handler only
+		// when the button itself is posted, the same rule as the save trigger
+		// hidSaveButton (verified live for saves). The button's value is empty,
+		// so an empty string is the value to post.
+		"hidUploadDoc":                  "",
 		"hidIsForced":                   "0",
 		"hidIsLate":                     "0",
 		"hidToggleValue":                "0",

@@ -137,6 +137,18 @@ Two further facts from the same investigation:
   page after the POST and fails loudly when the link is missing ("carries no
   file — the upload was dropped"), and both `PostForm` and `PostFormMultipart`
   reject a non-200 response instead of parsing an error page as a form.
+- **A multipart POST must not repeat a field name.** ASP.NET joins a repeated
+  name with a comma, so sending the page's own hidden `hidContributionId="0"`
+  *and* the caller's `"345607"` arrived as `"0,345607"` and the upload page
+  answered **"No contribution Id found. Please select a contribution before
+  uploading a file."** (live, bd etsi-bp6). `PostForm` and `PostFormRaw` built
+  their bodies with `url.Values.Set`, so the caller's value silently won; only
+  `PostFormMultipart` wrote both loops. It now skips a raw field the caller
+  overrides. The upload POST also carries the page's own trigger,
+  `<input type="submit" name="hidUploadDoc" value="">`, on the same rule as
+  `hidSaveButton` — WebForms runs a button's handler only when the button
+  itself is posted. The file part's name is `RadUploadContribution`, taken from
+  the control the page looks up itself (`$find("RadUploadContribution")`).
   To see the server's own message on such a rejection, set
   **`ETSI_DEBUG_POST_RESPONSE=<dir>`**: every POST response body is then written
   to that directory (one numbered file per POST, so a multi-POST flow keeps the
