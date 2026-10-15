@@ -2,6 +2,7 @@
 package portal
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -581,6 +582,14 @@ func (s *TDocService) GetTDocMetadata(contributionID int) (map[string]string, er
 
 // UploadFile uploads a file to an existing TDoc/contribution.
 // Uses the existing form engine's UploadFile method.
+//
+// The portal can accept the multipart POST and still not attach the file
+// (observed live on a Reserved contribution, bd etsi-bp6: the upload page
+// answered 200 with an ordinary form and the file never appeared). So the
+// POST alone is not success — after it, the contribution page is re-read and
+// the file link checked (the same parse the download manifest uses; the link
+// exists exactly when the portal linked a payload). A missing link fails
+// loudly instead of reporting a success that did not happen.
 func (s *TDocService) UploadFile(contributionID int, filename string, fileContent io.Reader) error {
 	// The contribution form carries the committee TBID, which the upload page
 	// needs (it is rendered per committee).
@@ -634,6 +643,17 @@ func (s *TDocService) UploadFile(contributionID int, filename string, fileConten
 	_, err = s.client.Forms().PostFormMultipart(uploadForm, extraFields, "RadUploadContribution", filename, fileData)
 	if err != nil {
 		return fmt.Errorf("uploading file: %w", err)
+	}
+
+	// Verify the file actually landed: re-read the contribution page and
+	// require its file link. ErrNoPayload means the portal dropped the
+	// upload; any other failure means we could not verify (report it, never
+	// claim success on the transport alone).
+	if _, verr := s.client.Documents().ResolveDocboxURL(strconv.Itoa(contributionID)); verr != nil {
+		if errors.Is(verr, ErrNoPayload) {
+			return fmt.Errorf("the portal accepted the upload POST but contribution %d carries no file - the upload was dropped; inspect the contribution page (ContributionCreation.aspx?primarykeys=%d) before retrying", contributionID, contributionID)
+		}
+		return fmt.Errorf("uploaded, but verifying the contribution page failed: %w", verr)
 	}
 
 	return nil

@@ -25,7 +25,7 @@ func TestUploadFileWithTitleSetsUploadsRestores(t *testing.T) {
 			`<input type="hidden" name="hidTitle" value="` + title + `"/>` +
 			`<input type="hidden" name="hidFkMeeting" value="84544"/>` +
 			`<input type="hidden" name="hidddlCommitte" value="275"/>` +
-			`</form></body></html>`
+			`</form><a id="Tabs_TabGeneral_hlinkFile" href="https://docbox.etsi.org/report.pdf">f</a></body></html>`
 	}
 	mux.HandleFunc("/ngppapp/ContributionCreation.aspx", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost {

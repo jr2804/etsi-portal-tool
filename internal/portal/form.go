@@ -319,6 +319,13 @@ func (s *FormService) PostForm(form *ASPXForm, extraFields map[string]string, tr
 		return nil, fmt.Errorf("reading response: %w", err)
 	}
 
+	// A non-200 answer is an error even when the transport succeeded: the
+	// portal serves error pages as ordinary HTML, which would otherwise parse
+	// as a form and look like success (seen live, bd etsi-bp6).
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("POST %s: HTTP %d (response: %s)", action, resp.StatusCode, truncate(string(respBody), 200))
+	}
+
 	return parseForm(respBody, action)
 }
 
@@ -450,6 +457,12 @@ func (s *FormService) PostFormMultipart(form *ASPXForm, extraFields map[string]s
 	respBody, err := io.ReadAll(io.LimitReader(resp.Body, 10<<20))
 	if err != nil {
 		return nil, fmt.Errorf("reading response: %w", err)
+	}
+
+	// Same non-200 guard as PostForm: an error page parses as a form and
+	// would silently look like success (bd etsi-bp6).
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("POST %s: HTTP %d (response: %s)", action, resp.StatusCode, truncate(string(respBody), 200))
 	}
 
 	return parseForm(respBody, action)

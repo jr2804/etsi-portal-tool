@@ -122,6 +122,21 @@ Two further facts from the same investigation:
   `hidFileName`, which its JavaScript fills from the chosen file) on the create or
   edit form is accepted and then ignored — so a file-less record correctly shows as
   `STQ(26)083013_`, and the lever for a different published name is the title.
+- **An upload POST can succeed at the HTTP level and still not attach the file.**
+  Observed live 2026-10-14 (bd etsi-bp6): `tdoc upload` to a `Reserved`
+  contribution (type 9, no payload) posted the multipart form to
+  `ContributionUpload.aspx` (`hidAction=UPLOAD`), got a **200 with an ordinary
+  form** back, and reported success — while the contribution page carried no
+  file link afterwards and the document stayed `Reserved` / `payload: none`.
+  The same body is served whether the file attaches or not, so neither the
+  status code nor the response page is a usable success signal. The
+  authoritative signal is the **file link (`#Tabs_TabGeneral_hlinkFile`) on the
+  contribution page** — it exists exactly when the portal linked a payload,
+  which is the same parse `ResolveDocboxURL` and the download manifest's
+  `docbox_url` already use. Since this was recorded, `UploadFile` re-reads that
+  page after the POST and fails loudly when the link is missing ("carries no
+  file — the upload was dropped"), and both `PostForm` and `PostFormMultipart`
+  reject a non-200 response instead of parsing an error page as a form.
 - **The slug rule (verified against nine live published names):** take the first
   **60** characters of the *raw* title, then map each character — ASCII letters,
   digits and `-` are kept, everything else (space, `.`, `/`, `(`…, `"`, `&`, `™`,
