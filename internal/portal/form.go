@@ -9,10 +9,49 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/PuerkitoBio/goquery"
 )
+
+// postResponseSeq numbers the files dumpPostResponse writes within one
+// process, so a multi-POST flow keeps every page in order.
+var postResponseSeq int
+
+// dumpPostResponse writes a POST response body when ETSI_DEBUG_POST_RESPONSE
+// names a directory (development aid, env-gated like ETSI_DEBUG_POST_BODY so
+// it never surprises a normal run). Every POST of a flow is kept - a save
+// chain issues several GETs and POSTs, and the interesting page would
+// otherwise be overwritten. The server's own message on a rejected write
+// exists only in this body: an upload POST can answer 200 and attach nothing
+// (bd etsi-bp6), and only the response page says why. Filenames carry a
+// timestamp, a counter and the endpoint, with anything unusable as '_'.
+func dumpPostResponse(action string, body []byte) {
+	dir := os.Getenv("ETSI_DEBUG_POST_RESPONSE")
+	if dir == "" {
+		return
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return
+	}
+	postResponseSeq++
+	label := strings.Map(func(r rune) rune {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '-', r == '_', r == '.':
+			return r
+		default:
+			return '_'
+		}
+	}, action)
+	if len(label) > 80 {
+		label = label[len(label)-80:]
+	}
+	name := fmt.Sprintf("%s-%s-%s.html", time.Now().Format("20060102-150405"), strconv.Itoa(postResponseSeq), label)
+	_ = os.WriteFile(filepath.Join(dir, name), body, 0o600)
+}
 
 // ASPXForm represents an ASP.NET WebForms page with its state tokens.
 // These are required for any POST that triggers a server-side event.
@@ -318,6 +357,7 @@ func (s *FormService) PostForm(form *ASPXForm, extraFields map[string]string, tr
 	if err != nil {
 		return nil, fmt.Errorf("reading response: %w", err)
 	}
+	dumpPostResponse(action, respBody)
 
 	// A non-200 answer is an error even when the transport succeeded: the
 	// portal serves error pages as ordinary HTML, which would otherwise parse
@@ -390,6 +430,14 @@ func (s *FormService) postURLEncoded(pageURL, bodyStr string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("reading response: %w", err)
 	}
+	dumpPostResponse(pageURL, respBody)
+
+	// The same non-200 guard the multipart path uses: this helper backs the
+	// RadAjax chain and PostFormFields, where an error page would otherwise be
+	// threaded onward as if it were the page the chain expects.
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("POST %s: HTTP %d (response: %s)", pageURL, resp.StatusCode, truncate(string(respBody), 200))
+	}
 	return string(respBody), nil
 }
 
@@ -458,6 +506,7 @@ func (s *FormService) PostFormMultipart(form *ASPXForm, extraFields map[string]s
 	if err != nil {
 		return nil, fmt.Errorf("reading response: %w", err)
 	}
+	dumpPostResponse(action, respBody)
 
 	// Same non-200 guard as PostForm: an error page parses as a form and
 	// would silently look like success (bd etsi-bp6).

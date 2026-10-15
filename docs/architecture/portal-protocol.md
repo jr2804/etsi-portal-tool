@@ -137,6 +137,11 @@ Two further facts from the same investigation:
   page after the POST and fails loudly when the link is missing ("carries no
   file — the upload was dropped"), and both `PostForm` and `PostFormMultipart`
   reject a non-200 response instead of parsing an error page as a form.
+  To see the server's own message on such a rejection, set
+  **`ETSI_DEBUG_POST_RESPONSE=<dir>`**: every POST response body is then written
+  to that directory (one numbered file per POST, so a multi-POST flow keeps the
+  page that matters). `ETSI_DEBUG_POST_BODY=<file>` dumps the request body the
+  same way. Both are development aids and are gated on the env var being set.
 - **The slug rule (verified against nine live published names):** take the first
   **60** characters of the *raw* title, then map each character — ASCII letters,
   digits and `-` are kept, everything else (space, `.`, `/`, `(`…, `"`, `&`, `™`,
