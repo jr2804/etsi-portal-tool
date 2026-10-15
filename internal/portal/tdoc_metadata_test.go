@@ -69,7 +69,8 @@ func TestUploadFilePathUsesBaseName(t *testing.T) {
 	})
 	mux.HandleFunc("/ngppapp/ContributionCreation.aspx", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
-		fmt.Fprint(w, formHTMLWith(map[string]string{"hidFkMeeting": "82821", "hidddlCommitte": "275"}))
+		fmt.Fprint(w, formHTMLWith(map[string]string{"hidFkMeeting": "82821", "hidddlCommitte": "275"})+
+			`<a id="Tabs_TabGeneral_hlinkFile" href="https://docbox.etsi.org/report.pdf">f</a>`)
 	})
 	mux.HandleFunc("/ngppapp/ContributionUpload.aspx", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
