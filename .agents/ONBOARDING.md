@@ -18,10 +18,8 @@ mise run build      # go build ./... + builds executables into bin/
 mise run vet        # = go vet ./...
 mise run test       # = go test ./...
 
-# build the binary (default: SecretSpec stub — vault fallback works as-is)
+# build the binary: default (vault fallback) or embed_lib — see "Secrets / credentials"
 go build -o bin/etsi-portal-tool ./cmd/etsi-portal-tool/
-
-# build with SecretSpec wired up (native libsecretspec_ffi staged under lib/)
 #go build -tags embed_lib -o bin/etsi-portal-tool ./cmd/etsi-portal-tool/
 
 # run the web GUI
