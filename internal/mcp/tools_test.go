@@ -273,9 +273,19 @@ func newStubDeps(t *testing.T) *stubDeps {
 				`</form></body></html>`)
 		},
 		"/docbox/tdoc-339450.pdf": func(w http.ResponseWriter, r *http.Request) {
+			docboxBody := "%PDF-1.4 fake tdoc bytes"
+			// The published object's identity, which moves when the portal takes an
+			// upload: the upload check reads it with a HEAD (bd etsi-0ql). The size
+			// stays the body's own, so a GET is not truncated.
+			etag := `"1"`
+			if stubPortalUploaded {
+				etag = `"2"`
+			}
+			w.Header().Set("Last-Modified", "Fri, 16 Oct 2026 08:32:14 GMT")
+			w.Header().Set("ETag", etag)
 			w.Header().Set("Content-Type", "application/pdf")
 			w.Header().Set("Content-Disposition", `attachment; filename="STQ-26-082029.pdf"`)
-			fmt.Fprint(w, "%PDF-1.4 fake tdoc bytes")
+			fmt.Fprint(w, docboxBody)
 		},
 	}}}
 

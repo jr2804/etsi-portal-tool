@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"forge.etsi.org/reimes/etsi-portal-tool/internal/auth"
@@ -165,6 +166,69 @@ func (s *DocumentService) ResolveDocboxURL(numericID string) (string, error) {
 	}
 
 	return href, nil
+}
+
+// DocboxObject is a published file's own identity at its docbox URL. It is what
+// proves a write changed the payload: the contribution page's history is not
+// evidence - the portal appends an "Uploaded" event for a submit that never
+// republishes (verified live, bd etsi-0ql) - while a same-name replacement
+// legitimately keeps the link identical, so the link alone cannot tell either.
+type DocboxObject struct {
+	URL          string
+	LastModified string
+	ETag         string
+	Size         int64
+}
+
+// Changed reports whether the object differs from another one: a republished
+// payload changes at least one of its identity fields. Two empty identities (no
+// object was read) are not a change.
+func (o DocboxObject) Changed(other DocboxObject) bool {
+	if o == (DocboxObject{}) || other == (DocboxObject{}) {
+		return false
+	}
+	return o.LastModified != other.LastModified || o.ETag != other.ETag || o.Size != other.Size
+}
+
+// String renders the identity for an error message: the fields a human needs to
+// see that nothing moved.
+func (o DocboxObject) String() string {
+	return fmt.Sprintf("%s (Last-Modified %q, ETag %q, %d bytes)", o.URL, o.LastModified, o.ETag, o.Size)
+}
+
+// HeadDocboxObject reads a docbox object's identity with a HEAD. It forwards the
+// portal session cookies the way the download does, because docbox serves the
+// login shell without them.
+func (s *DocumentService) HeadDocboxObject(uid, docboxURL string) (DocboxObject, error) {
+	object := DocboxObject{URL: docboxURL}
+	req, err := http.NewRequest(http.MethodHead, docboxURL, nil)
+	if err != nil {
+		return object, fmt.Errorf("creating HEAD request for %s: %w", uid, err)
+	}
+	s.client.SetUserAgent(req)
+	req.Header.Set("Referer", ContributionViewerURL(uid))
+	portalU, _ := url.Parse(auth.PortalBase)
+	for _, c := range s.client.auth.HTTP.Jar.Cookies(portalU) {
+		req.AddCookie(c)
+	}
+
+	resp, err := s.client.auth.HTTP.Do(req)
+	if err != nil {
+		return object, fmt.Errorf("reading the published object of TDoc %s: %w", uid, err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return object, fmt.Errorf("reading the published object of TDoc %s: HTTP %d", uid, resp.StatusCode)
+	}
+	object.LastModified = resp.Header.Get("Last-Modified")
+	object.ETag = resp.Header.Get("ETag")
+	if size, err := strconv.ParseInt(resp.Header.Get("Content-Length"), 10, 64); err == nil {
+		object.Size = size
+	}
+	if object.LastModified == "" && object.ETag == "" && object.Size == 0 {
+		return object, fmt.Errorf("the published object of TDoc %s carries no identity (no Last-Modified, ETag or size)", uid)
+	}
+	return object, nil
 }
 
 // DownloadTDoc resolves the docbox URL from the contribution page and

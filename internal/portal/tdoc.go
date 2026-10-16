@@ -612,9 +612,9 @@ func (s *TDocService) UploadFile(contributionID int, filename string, fileConten
 	if err != nil {
 		return fmt.Errorf("parsing contribution %d: %w", contributionID, err)
 	}
-	before, err := uploadIdentityFromHTML(creationHTML)
+	before, err := s.publishedIdentity(contributionID, creationHTML)
 	if err != nil {
-		return err
+		return fmt.Errorf("reading the published payload of contribution %d: %w", contributionID, err)
 	}
 	tbid, err := tbidFromForm(form, contributionID)
 	if err != nil {
@@ -698,23 +698,24 @@ func (s *TDocService) UploadFile(contributionID int, filename string, fileConten
 	}
 
 	// Verify the write landed: re-read the contribution page and require both its
-	// file link (bd etsi-bp6) and a change the portal recorded (bd etsi-hro). The
-	// portal answers an upload it refuses with HTTP 200 and its own "An error
-	// occured during upload" page, so a payload that already exists - the
-	// replacement case - is exactly where a status code lies.
+	// file link (bd etsi-bp6) and a change in the published OBJECT (bd etsi-hro,
+	// bd etsi-0ql). The portal answers an upload it refuses with HTTP 200 and its
+	// own "An error occured during upload" page, and it appends an "Uploaded"
+	// history event whether or not it republishes - which is exactly why the
+	// object's own identity, not the page's history, is the signal.
 	afterHTML, err := s.client.doGetHTML(creationURL)
 	if err != nil {
 		return fmt.Errorf("uploaded, but verifying the contribution page failed: %w", err)
 	}
-	after, err := uploadIdentityFromHTML(afterHTML)
+	after, err := s.publishedIdentity(contributionID, afterHTML)
 	if err != nil {
-		return fmt.Errorf("uploaded, but verifying the contribution page failed: %w", err)
+		return fmt.Errorf("uploaded, but verifying the published payload failed: %w", err)
 	}
 	if after.Link == "" {
 		return fmt.Errorf("the portal accepted the upload POST but contribution %d carries no file - the upload was dropped; inspect the contribution page (ContributionCreation.aspx?primarykeys=%d) before retrying", contributionID, contributionID)
 	}
 	if !before.advanced(after) {
-		return fmt.Errorf("the portal answered the upload but contribution %d is unchanged: the published file is still %q and its upload history gained no entry, so the portal ignored the write; inspect the contribution page (ContributionCreation.aspx?primarykeys=%d) before retrying", contributionID, after.Link, contributionID)
+		return fmt.Errorf("the portal answered the upload but did not republish contribution %d: the published file is still %s, so the write was dropped; inspect the contribution page (ContributionCreation.aspx?primarykeys=%d) before retrying", contributionID, after.Object, contributionID)
 	}
 
 	return nil

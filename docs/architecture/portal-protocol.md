@@ -240,11 +240,26 @@ Two further facts from the same investigation:
   contribution's state. A second attempt at a file the portal already holds
   therefore re-stages rather than building on the first attempt's leftovers.
 
-  Note what that means for the success check below: it only sees a payload that is *absent*, so a
-  dropped *replacement* upload on a contribution that already carries a file still
-  reports success. The ground truth that settled all of this is the contribution
-  page's upload history table (`<date> GMT | Contribution <b>Uploaded</b> |
-  <user>`), which gains a row only when an upload really attaches.
+  **What the success check must use, and what it must not** (bd etsi-hro, bd
+  etsi-0ql): the published OBJECT's own identity — a HEAD on the file link for its
+  `Last-Modified`, `ETag` and size — compared before and after the write, with the
+  link's absence/presence answering a first upload. Nothing on the page can stand
+  in for it. A history row is **not** payload evidence: the portal appends its
+  "Contribution Uploaded" event for a submit it refuses as well as one it takes
+  (observed live 2026-10-16, which is how a dropped write reported success again),
+  and a same-name replacement legitimately keeps the file link identical. A payload
+  that cannot be read back is an unverifiable write, so the tool fails and says so
+  rather than guessing.
+- **The portal's publish machinery writes, then refuses the POINTER update.**
+  Observed live 2026-10-16 (bd etsi-0ql): an attempt on a contribution that already
+  had a payload minted a NEW name and wrote a real docbox object for it — 79,482
+  bytes, i.e. the 54,810-byte source plus the portal-generated cover page
+  (`ContributionCoverPage`) — while the contribution went on linking the 74-byte
+  file it already had. So the refusal is not about the minted name (a different
+  name did not unblock it) and not about the staging or the registration: it is the
+  contribution's pointer that does not move. Both objects stayed on docbox; a
+  contribution can therefore hold orphaned published objects under names it never
+  links to.
 - **An upload POST can succeed at the HTTP level and still not attach the file.**
   Observed live 2026-10-14 (bd etsi-bp6): `tdoc upload` to a `Reserved`
   contribution (type 9, no payload) posted the multipart form to
@@ -253,10 +268,10 @@ Two further facts from the same investigation:
   file link afterwards and the document stayed `Reserved` / `payload: none`.
   The same body is served whether the file attaches or not, so neither the
   status code nor the response page is a usable success signal. The
-  authoritative signal is the **file link (`#Tabs_TabGeneral_hlinkFile`) on the
-  contribution page** — it exists exactly when the portal linked a payload,
-  which is the same parse `ResolveDocboxURL` and the download manifest's
-  `docbox_url` already use. Since this was recorded, `UploadFile` re-reads that
+  authoritative signal is the **published object's identity behind the file link
+  (`#Tabs_TabGeneral_hlinkFile`)** — a HEAD for `Last-Modified`/`ETag`/size,
+  compared before and after, and the link's absence before answering a first
+  upload (bd etsi-hro). Since this was recorded, `UploadFile` re-reads that
   page after the POST and fails loudly when the link is missing ("carries no
   file — the upload was dropped"), and both `PostForm` and `PostFormMultipart`
   reject a non-200 response instead of parsing an error page as a form.

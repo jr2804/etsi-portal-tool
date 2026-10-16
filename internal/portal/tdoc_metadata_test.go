@@ -67,7 +67,7 @@ func TestUploadFilePathUsesBaseName(t *testing.T) {
 		http.Error(w, "no gate expected", http.StatusInternalServerError)
 	})
 	chain := newUploadChainStub(t, map[string]string{"hidContributionId": "0"})
-	page := &contributionPage{link: "https://docbox.etsi.org/report.pdf"}
+	page := &contributionPage{link: "https://docbox.etsi.org/docbox/report.pdf"}
 	installContributionPage(mux, t, chain, page)
 	chain.install(mux)
 	client := newTestPortalClient(t, mux)

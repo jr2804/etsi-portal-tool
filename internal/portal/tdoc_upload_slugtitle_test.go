@@ -28,9 +28,19 @@ func TestUploadFileWithTitleSetsUploadsRestores(t *testing.T) {
 			`<input type="hidden" name="hidTitle" value="` + title + `"/>` +
 			`<input type="hidden" name="hidFkMeeting" value="84544"/>` +
 			`<input type="hidden" name="hidddlCommitte" value="275"/>` +
-			`</form><a id="Tabs_TabGeneral_hlinkFile" href="https://docbox.etsi.org/report.pdf">f</a>` + row +
+			`</form><a id="Tabs_TabGeneral_hlinkFile" href="https://docbox.etsi.org/docbox/report.pdf">f</a>` + row +
 			`</body></html>`
 	}
+	// The published object's identity, which moves when the portal republishes.
+	mux.HandleFunc("/docbox/", func(w http.ResponseWriter, r *http.Request) {
+		etag, size := `"1"`, "54810"
+		if uploaded {
+			etag, size = `"2"`, "79482"
+		}
+		w.Header().Set("Last-Modified", "Fri, 16 Oct 2026 08:32:14 GMT")
+		w.Header().Set("ETag", etag)
+		w.Header().Set("Content-Length", size)
+	})
 	mux.HandleFunc("/ngppapp/ContributionCreation.aspx", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost {
 			if err := r.ParseForm(); err != nil {

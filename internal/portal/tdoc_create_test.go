@@ -267,7 +267,7 @@ func TestUploadFileURLBindsContributionAndCommitteeTBID(t *testing.T) {
 	})
 	chain := newUploadChainStub(t, map[string]string{"hidContributionId": "0"})
 	// ERM committee (260), not STQ (275); the portal records the write.
-	page := &contributionPage{link: "https://docbox.etsi.org/report.pdf", committee: "260", meeting: "82821"}
+	page := &contributionPage{link: "https://docbox.etsi.org/docbox/report.pdf", committee: "260", meeting: "82821"}
 	installContributionPage(mux, t, chain, page)
 	chain.install(mux)
 	client := newTestPortalClient(t, mux)

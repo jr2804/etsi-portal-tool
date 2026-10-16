@@ -1,11 +1,12 @@
 package portal
 
 // Post-upload verification: the portal answers an upload it refuses with HTTP
-// 200 and its own "An error occured during upload" page, so the transport says
-// nothing. These tests pin the outcomes of the check - a first payload, a
-// replacement the portal recorded, a replacement it dropped (bd etsi-bp6, bd
-// etsi-hro) - plus the failure paths of the staging chain itself (bd etsi-5xy):
-// a rejected stage must leave the contribution alone, and a rejected
+// 200 and its own "An error occured during upload" page, and it appends an
+// "Uploaded" history event whether or not it republishes - so neither the status
+// code nor the page's history can tell success from a drop (bd etsi-bp6, bd
+// etsi-0ql). The signal is the published object's own identity. These tests pin
+// the outcomes of that check, plus the failure paths of the staging chain (bd
+// etsi-5xy): a rejected stage must leave the contribution alone, and a rejected
 // registration must not be followed by a submit.
 
 import (
@@ -16,17 +17,33 @@ import (
 )
 
 // contributionPage is the stub's view of a contribution: the payload link it
-// publishes (empty = no payload), how many upload events its history holds, and
-// the committee/meeting fields the TBID read needs.
+// publishes (empty = no payload), the identity of the object that link points
+// at, how many upload events its history holds, and the committee/meeting fields
+// the TBID read needs.
 type contributionPage struct {
-	link       string
-	uploadRows int
-	committee  string // hidddlCommitte, default 275 (STQ)
-	meeting    string // hidFkMeeting, default 84544
-	extra      string // any further hidden inputs a test needs
+	link               string
+	uploadRows         int
+	objectLastModified string
+	objectETag         string
+	objectSize         int64
+	committee          string // hidddlCommitte, default 275 (STQ)
+	meeting            string // hidFkMeeting, default 84544
+	extra              string // any further hidden inputs a test needs
+	// dropWrite models the portal refusing the write: its history grows (the
+	// portal appends an event anyway, bd etsi-0ql) but the published object stays
+	// exactly as it was.
+	dropWrite bool
 }
 
-// html renders the page.
+// republished models the portal rewriting the published object: a new
+// Last-Modified and ETag, which is what a real republish looks like.
+func (p *contributionPage) republished() {
+	p.objectLastModified = "Fri, 16 Oct 2026 10:00:00 GMT"
+	p.objectETag = `"2"`
+	p.objectSize = 79482
+}
+
+// html renders the contribution page.
 func (p *contributionPage) html() string {
 	link := ""
 	if p.link != "" {
@@ -51,9 +68,10 @@ func (p *contributionPage) html() string {
 }
 
 // installContributionPage serves the contribution page for the tbid/identity read
-// and for the verification read, and records an upload event when the chain's
-// submit arrives - the portal's own record of a write it took. It returns the
-// number of page reads, so a test can pin how many an upload makes.
+// and for the verification read, plus the published link's own HEAD. It appends
+// an upload event when the chain's submit arrives, exactly as the portal does for
+// a submit it refuses as well as one it takes - which is why a test that models a
+// drop must leave the object identity alone. It returns the number of page reads.
 func installContributionPage(mux *http.ServeMux, t *testing.T, chain *uploadChainStub, page *contributionPage) *int {
 	t.Helper()
 	reads := 0
@@ -63,6 +81,9 @@ func installContributionPage(mux *http.ServeMux, t *testing.T, chain *uploadChai
 			previous()
 		}
 		page.uploadRows++
+		if !page.dropWrite {
+			page.republished()
+		}
 	}
 	mux.HandleFunc("/ngppapp/ContributionCreation.aspx", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
@@ -71,6 +92,19 @@ func installContributionPage(mux *http.ServeMux, t *testing.T, chain *uploadChai
 		reads++
 		w.Header().Set("Content-Type", "text/html")
 		fmt.Fprint(w, page.html())
+	})
+	// docbox: the published object's identity (and a body for the download path).
+	// One prefix pattern serves every link a test publishes, including a new name.
+	// An unset identity still answers with a real one: a published object always
+	// has one, and a test that wants it unreadable moves the link out of /docbox/.
+	mux.HandleFunc("/docbox/", func(w http.ResponseWriter, r *http.Request) {
+		lastModified, etag, size := page.objectLastModified, page.objectETag, page.objectSize
+		if lastModified == "" && etag == "" && size == 0 {
+			lastModified, etag, size = "Fri, 16 Oct 2026 08:32:14 GMT", `"1"`, 54810
+		}
+		w.Header().Set("Last-Modified", lastModified)
+		w.Header().Set("ETag", etag)
+		w.Header().Set("Content-Length", fmt.Sprint(size))
 	})
 	return &reads
 }
@@ -85,40 +119,50 @@ func newUploadVerifyMux(t *testing.T, chain *uploadChainStub, page *contribution
 	return mux, reads
 }
 
-// TestUploadFileSucceedsForFirstPayload: no payload before, one after - the
-// portal recorded the upload.
+// TestUploadFileSucceedsForFirstPayload: no payload before, one after - the link
+// itself answers, because there was nothing there to compare an object with.
 func TestUploadFileSucceedsForFirstPayload(t *testing.T) {
-	var chain *uploadChainStub
-	page := &contributionPage{link: "https://docbox.etsi.org/report.pdf", extra: `<input type="hidden" name="hidContributionId" value="0"/>`}
-	mux := http.NewServeMux()
-	chain = newUploadChainStub(t, map[string]string{"hidContributionId": "0", "hidAction": "0"})
-	reads := installContributionPage(mux, t, chain, page)
-	// The portal both appends the history row and publishes the file.
+	chain := newUploadChainStub(t, map[string]string{"hidContributionId": "0", "hidAction": "0"})
+	page := &contributionPage{}
+	mux, reads := newUploadVerifyMux(t, chain, page)
 	previous := chain.onSubmit
 	chain.onSubmit = func() {
-		previous()
-		page.link = "https://docbox.etsi.org/report.docx"
+		if previous != nil {
+			previous()
+		}
+		page.link = "https://docbox.etsi.org/docbox/report.docx"
+		page.republished()
 	}
-	chain.install(mux)
 	client := newTestPortalClient(t, mux)
 
-	if err := client.TDocs().UploadFile(339450, "report.docx", strings.NewReader("x")); err != nil {
+	if err := client.TDocs().UploadFile(345607, "report.docx", strings.NewReader("x")); err != nil {
 		t.Fatalf("UploadFile: %v", err)
 	}
-	chain.assertChain(t, "339450")
+	chain.assertChain(t, "345607")
+	// One read for the tbid/identity, one for the verification.
 	if *reads != 2 {
 		t.Errorf("contribution page GETs = %d, want 2", *reads)
 	}
-	if got := chain.submitForm.Get("hidContributionId"); got != "0" {
-		t.Errorf("submit hidContributionId = %q, want the page's own value (the query string binds the contribution)", got)
-	}
 }
 
-// TestUploadFileSucceedsForRecordedReplacement: the payload already exists, and
-// the portal appends an upload event - the replacement landed.
-func TestUploadFileSucceedsForRecordedReplacement(t *testing.T) {
+// TestUploadFileSucceedsForRepublishedObject: the payload already exists under the
+// same name, and the portal rewrote the object - the replacement landed.
+func TestUploadFileSucceedsForRepublishedObject(t *testing.T) {
 	chain := newUploadChainStub(t, map[string]string{"hidContributionId": "0", "hidAction": "0"})
-	page := &contributionPage{link: "https://docbox.etsi.org/report.docx", uploadRows: 2}
+	page := &contributionPage{
+		link:               "https://docbox.etsi.org/docbox/report.docx",
+		uploadRows:         2,
+		objectLastModified: "Fri, 16 Oct 2026 08:32:14 GMT",
+		objectETag:         `"1"`,
+		objectSize:         54810,
+	}
+	previous := chain.onSubmit
+	chain.onSubmit = func() {
+		if previous != nil {
+			previous()
+		}
+		page.republished()
+	}
 	mux, _ := newUploadVerifyMux(t, chain, page)
 	client := newTestPortalClient(t, mux)
 
@@ -127,23 +171,29 @@ func TestUploadFileSucceedsForRecordedReplacement(t *testing.T) {
 	}
 }
 
-// TestUploadFileFailsLoudlyWhenReplacementDropped: the payload exists and the
-// portal changed nothing - the write was ignored, and calling that success is the
-// bug this check exists for. The portal's own refusal page answers 200, so
-// nothing else in the exchange can tell.
-func TestUploadFileFailsLoudlyWhenReplacementDropped(t *testing.T) {
+// TestUploadFileFailsLoudlyWhenObjectNotRepublished is the case bd etsi-0ql
+// found: the portal appended an "Uploaded" history event while leaving the
+// published object exactly as it was. A history row is not payload evidence, so
+// this must fail loudly instead of reporting success.
+func TestUploadFileFailsLoudlyWhenObjectNotRepublished(t *testing.T) {
 	chain := newUploadChainStub(t, map[string]string{"hidContributionId": "0", "hidAction": "0"})
-	page := &contributionPage{link: "https://docbox.etsi.org/report.pdf", uploadRows: 2}
+	page := &contributionPage{
+		link:               "https://docbox.etsi.org/docbox/report.docx",
+		uploadRows:         2,
+		objectLastModified: "Fri, 16 Oct 2026 08:32:14 GMT",
+		objectETag:         `"1"`,
+		objectSize:         54810,
+	}
+	// The portal appends the history event anyway, but never republishes.
+	page.dropWrite = true
 	mux, reads := newUploadVerifyMux(t, chain, page)
-	// Undo the history row the helper would append: this portal drops the write.
-	chain.onSubmit = nil
 	client := newTestPortalClient(t, mux)
 
 	err := client.TDocs().UploadFile(345607, "report.docx", strings.NewReader("x"))
 	if err == nil {
-		t.Fatal("expected the dropped replacement to fail loudly, got nil")
+		t.Fatal("expected the unrepublished write to fail loudly, got nil")
 	}
-	for _, want := range []string{"unchanged", "ignored the write", "345607"} {
+	for _, want := range []string{"did not republish", "345607", "54810 bytes"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q missing %q", err, want)
 		}
@@ -153,13 +203,37 @@ func TestUploadFileFailsLoudlyWhenReplacementDropped(t *testing.T) {
 	}
 }
 
-// A contribution that still carries no file at all keeps the older, more
-// specific message.
+// TestUploadFileSucceedsWhenThePublishedNameChanges: a different minted name is a
+// different published object, whatever its identity fields say.
+func TestUploadFileSucceedsWhenThePublishedNameChanges(t *testing.T) {
+	chain := newUploadChainStub(t, map[string]string{"hidContributionId": "0", "hidAction": "0"})
+	page := &contributionPage{
+		link:       "https://docbox.etsi.org/docbox/report.docx",
+		uploadRows: 1,
+		objectETag: `"1"`,
+		objectSize: 54810,
+	}
+	previous := chain.onSubmit
+	chain.onSubmit = func() {
+		if previous != nil {
+			previous()
+		}
+		page.link = "https://docbox.etsi.org/docbox/report-v2.docx"
+	}
+	mux, _ := newUploadVerifyMux(t, chain, page)
+	client := newTestPortalClient(t, mux)
+
+	if err := client.TDocs().UploadFile(345607, "report.docx", strings.NewReader("x")); err != nil {
+		t.Fatalf("UploadFile: %v", err)
+	}
+}
+
+// A contribution that still carries no file at all keeps the older, more specific
+// message.
 func TestUploadFileFailsLoudlyWhenFileLinkMissing(t *testing.T) {
 	chain := newUploadChainStub(t, map[string]string{"hidContributionId": "0", "hidAction": "0"})
 	page := &contributionPage{}
 	mux, _ := newUploadVerifyMux(t, chain, page)
-	chain.onSubmit = nil
 	client := newTestPortalClient(t, mux)
 
 	err := client.TDocs().UploadFile(345607, "report.docx", strings.NewReader("x"))
@@ -170,6 +244,20 @@ func TestUploadFileFailsLoudlyWhenFileLinkMissing(t *testing.T) {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q missing %q", err, want)
 		}
+	}
+}
+
+// An object identity that cannot be read is not an unchanged payload: the write
+// is unverifiable, which must be said rather than guessed.
+func TestUploadFileFailsWhenTheObjectCannotBeRead(t *testing.T) {
+	chain := newUploadChainStub(t, map[string]string{"hidContributionId": "0", "hidAction": "0"})
+	page := &contributionPage{link: "https://docbox.etsi.org/gone/report.docx", objectETag: `"1"`}
+	mux, _ := newUploadVerifyMux(t, chain, page)
+	client := newTestPortalClient(t, mux)
+
+	err := client.TDocs().UploadFile(345607, "report.docx", strings.NewReader("x"))
+	if err == nil || !strings.Contains(err.Error(), "reading the published payload") {
+		t.Fatalf("err = %v, want the unverifiable payload to be reported", err)
 	}
 }
 
@@ -201,7 +289,7 @@ func TestUploadFileVerificationErrorSurfaces(t *testing.T) {
 func TestUploadFileSubmitRejected(t *testing.T) {
 	chain := newUploadChainStub(t, map[string]string{"hidContributionId": "0", "hidAction": "0"})
 	chain.submitStatus = http.StatusInternalServerError
-	page := &contributionPage{link: "https://docbox.etsi.org/report.docx", uploadRows: 1}
+	page := &contributionPage{link: "https://docbox.etsi.org/docbox/report.docx", objectETag: `"1"`, uploadRows: 1}
 	mux, _ := newUploadVerifyMux(t, chain, page)
 	client := newTestPortalClient(t, mux)
 
@@ -218,7 +306,7 @@ func TestUploadFileSubmitRejected(t *testing.T) {
 func TestUploadFileStageRejectedLeavesTheContributionAlone(t *testing.T) {
 	chain := newUploadChainStub(t, map[string]string{"hidContributionId": "0", "hidAction": "0"})
 	chain.stageStatus = http.StatusInternalServerError
-	page := &contributionPage{link: "https://docbox.etsi.org/report.docx", uploadRows: 1}
+	page := &contributionPage{link: "https://docbox.etsi.org/docbox/report.docx", objectETag: `"1"`, uploadRows: 1}
 	mux, _ := newUploadVerifyMux(t, chain, page)
 	client := newTestPortalClient(t, mux)
 
@@ -241,7 +329,7 @@ func TestUploadFileStageRejectedLeavesTheContributionAlone(t *testing.T) {
 func TestUploadFileRegistrationRejectedAfterStaging(t *testing.T) {
 	chain := newUploadChainStub(t, map[string]string{"hidContributionId": "0", "hidAction": "0"})
 	chain.registerStatus = http.StatusInternalServerError
-	page := &contributionPage{link: "https://docbox.etsi.org/report.docx", uploadRows: 1}
+	page := &contributionPage{link: "https://docbox.etsi.org/docbox/report.docx", objectETag: `"1"`, uploadRows: 1}
 	mux, _ := newUploadVerifyMux(t, chain, page)
 	client := newTestPortalClient(t, mux)
 

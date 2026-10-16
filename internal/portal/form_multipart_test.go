@@ -114,7 +114,7 @@ func TestUploadFilePostsTheUploadTrigger(t *testing.T) {
 		"hidContributionId": "0", "hidAction": "0", "hidFileName": "",
 	})
 	// The portal records the write: its page gains an upload event.
-	page := &contributionPage{link: "https://docbox.etsi.org/report.pdf"}
+	page := &contributionPage{link: "https://docbox.etsi.org/docbox/report.pdf"}
 	installContributionPage(mux, t, chain, page)
 	chain.install(mux)
 	client := newTestPortalClient(t, mux)
