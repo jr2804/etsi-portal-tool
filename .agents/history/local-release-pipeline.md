@@ -30,7 +30,7 @@ matching SHA-256 against the published checksums.
 
 **Rationale.** The uploads endpoint cannot carry the artifacts; the generic registry already carried them for `v0.1.0`.
 
-**Git ref.** —
+**Git ref.** 5bec688
 
 ## 2026-10-04 — Release pipeline hardening
 

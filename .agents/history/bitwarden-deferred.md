@@ -20,4 +20,4 @@ remains the working source.
 verified by scanning the installed `secretspec` 0.21.1 binary and the cachix/secretspec v0.21.1 release
 assets.
 
-**Git ref.** —
+**Git ref.** 125b7d9
