@@ -39,8 +39,27 @@ Usage
     BU_CDP_WS=... .venv/Scripts/python.exe scripts/trace_upload.py \
         --id 345607 --file "<path to .docx>" [--profile jan] [--dry-run]
 
---dry-run stops after step 3 (no write to the portal); --stage-only stops after
-step 5, which is where the portal's contract lives and writes nothing either.
+STAGING IS NOT A READ, AND THE PAGE PUBLISHES ON ITS OWN. Attaching a file runs
+the control's upload, then the page's own success callback, then the postback that
+registers - and therefore publishes - what was staged:
+
+    function OnClientFileUploaded(sender, args) {      // RadAsyncUpload's callback
+        document.getElementById('hidFileName').value = args.get_fileInfo().FileName;
+        updateFileName();                              // -> clicks btnReloadFileName
+    }
+    function updateFileName() {
+        var btn = document.getElementById('btnReloadFileName');
+        if (btn) btn.click();
+    }
+
+That click is the btnReloadFileName postback, the registration, the PUBLISH step
+(bd etsi-5xy). So --stage-only disarms the chain before it attaches anything (the
+trigger element is removed, __doPostBack is replaced by one that only records the
+attempt, and the upload page's postbacks are blocked at the network layer),
+refuses to attach a file when that fails, and checks afterwards that no postback
+reached the page. --dry-run attaches nothing at all and is the mode for
+inspection: it loads the page, disarms the chain and proves the disarm by
+attempting the page's own trigger and showing that no request left the browser.
 """
 from __future__ import annotations
 
@@ -72,14 +91,43 @@ UPLOAD_URL = (
     + "/ngppapp/ContributionUpload.aspx?reloadAfter=true&selected={id}&primarykeys={id}&TBID={tbid}"
 )
 
-# The upload's own exchanges (Traffic): the page itself (including the RadAjax
-# postback that registers the staged file), RadAsyncUpload's staging handler and
-# its progress handler. Plain WebResource.axd css/js/image traffic is skipped.
+# The upload's own exchanges (Traffic): the page itself (the RadAjax postback that
+# registers the staged file), RadAsyncUpload's staging handler and its progress
+# handler. Plain WebResource.axd css/js/image traffic is skipped.
+UPLOAD_PATH = "ContributionUpload.aspx"
 CAPTURE_URL_SUBSTRINGS = (
-    "ContributionUpload.aspx",
+    UPLOAD_PATH,
     "type=rau",
     "RadUploadProgressHandler",
 )
+
+# The page's own publish chain, quoted from its rendered HTML. Attaching a file
+# runs the control's upload, then its success callback, then updateFileName():
+#
+#     function OnClientFileUploaded(sender, args) {
+#         document.getElementById('hidFileName').value = args.get_fileInfo().FileName;
+#         updateFileName();
+#     }
+#     function updateFileName() {
+#         var btn = document.getElementById('btnReloadFileName');
+#         if (btn) btn.click();
+#     }
+#
+# and that click is the btnReloadFileName postback - the registration, which is the
+# PUBLISH step (bd etsi-5xy). Staging alone therefore writes unless this chain is
+# disarmed first.
+DISARM_JS = """(() => {
+  const btn = document.getElementById('btnReloadFileName');
+  if (btn) btn.remove();
+  window.__jevtracePostbacks = [];
+  window.__doPostBack = function (target) {
+    window.__jevtracePostbacks.push(String(target));
+  };
+  return {
+    trigger_removed: !document.getElementById('btnReloadFileName'),
+    postback_replaced: String(window.__doPostBack).includes('__jevtracePostbacks'),
+  };
+})()"""
 
 
 # `mise run browser` publishes the CDP WebSocket URL here; taking it from the
@@ -320,11 +368,16 @@ def main() -> int:
         default="upload",
         help="which page to drive: the UI's upload window (default) or the contribution page",
     )
-    ap.add_argument("--dry-run", action="store_true", help="stop before any write")
+    ap.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="attach nothing: load the page, disarm the publish chain and prove the disarm",
+    )
     ap.add_argument(
         "--stage-only",
         action="store_true",
-        help="stop after RadAsyncUpload's staging exchange (no portal write)",
+        help="stage the bytes and stop; disarms the page's own publish postback first "
+        "and refuses to attach when that fails",
     )
     ap.add_argument("--wait", type=float, default=6.0, help="seconds to wait after submit")
     ap.add_argument(
@@ -366,7 +419,26 @@ def main() -> int:
 
         before = snapshot(browser, out_dir, "01-before")
         if args.dry_run:
-            log("dry run: stopping before any write")
+            # Nothing is staged in this mode, so nothing can be published even if a
+            # guard fails: disarm the chain, then prove it by running the page's own
+            # registration trigger and showing that no request left the browser.
+            guard = disarm_publish_chain(browser)
+            log(f"guard: {guard or 'NOT ARMED'}")
+            attempted = evaluate(
+                browser,
+                "(() => {"
+                " if (typeof updateFileName === 'function') { updateFileName(); }"
+                " __doPostBack('btnReloadFileName', '');"
+                " return window.__jevtracePostbacks; })()",
+            )
+            time.sleep(1.0)
+            traffic.drain(browser)
+            leaked = page_postbacks(traffic)
+            log(f"page trigger attempt: {attempted!r}; postbacks that left the browser: {len(leaked)}")
+            if not guard or leaked:
+                log("the publish chain could not be disarmed - do not treat a staging run as safe")
+                return 3
+            log("guard verified: the page's publish trigger is inert")
             return 0
 
         file_path = Path(args.file).resolve()
@@ -390,6 +462,16 @@ def main() -> int:
             return 2
         log(f"file input: {node_info}")
 
+        if args.stage_only:
+            # The page publishes on upload success (see DISARM_JS), so the file is
+            # only attached once that chain is inert: no disarm, no attach.
+            guard = disarm_publish_chain(browser)
+            if not guard:
+                log("stage-only: the page's publish chain could not be disarmed - refusing to attach")
+                snapshot(browser, out_dir, "02-guard-failed")
+                return 3
+            log(f"stage-only: publish chain disarmed {guard}")
+
         doc = browser.call("DOM.getDocument", depth=-1)
         root = doc["root"]["nodeId"]
         node_id = browser.call(
@@ -410,7 +492,18 @@ def main() -> int:
         # The staging reply is only readable while its request is alive.
         traffic.fetch_bodies(browser)
         if args.stage_only:
-            log("stage only: stopping before the submit (the upload was not written)")
+            # The guard's second half: the page stages and then registers by itself
+            # (see DISARM_JS). Nothing was attached without the disarm above, so any
+            # postback that still reached the page is a defect worth failing on.
+            leaked = page_postbacks(traffic)
+            if leaked:
+                log(
+                    "STAGE-ONLY GUARD FAILED: "
+                    f"{len(leaked)} postback(s) reached the upload page ({leaked[0]['url'][:120]}) - "
+                    "the portal may have published what was staged"
+                )
+                return 4
+            log("stage only: staged, disarmed, and stopped - no postback reached the upload page")
             return 0
 
         # The page's own trigger: <input type="submit" name="hidUploadDoc" value="">
@@ -503,6 +596,39 @@ def main() -> int:
         except Exception as exc:  # noqa: BLE001 - never hide the real failure
             log(f"capture failed: {exc}")
         browser.close()
+
+
+def disarm_publish_chain(browser: Browser) -> dict:
+    """Make the page's own publish chain inert. An empty dict means it did not work.
+
+    A caller that is about to attach a file must refuse to attach when this returns
+    empty, because the page publishes on upload success (see DISARM_JS).
+    """
+    network_block = False
+    try:
+        # Belt as well as braces: a JavaScript guard is only as good as the page's
+        # script, so the upload page's own postbacks are blocked at the network
+        # layer too. setBlockedURLs is deprecated but is the command that drops a
+        # request outright; where a browser refuses it, the JS guard is what stands
+        # and the run says so.
+        browser.call("Network.setBlockedURLs", urls=[f"*{UPLOAD_PATH}*"])
+        network_block = True
+    except Exception as exc:  # noqa: BLE001 - report it, never hide it
+        log(f"network block unavailable ({exc}); relying on the page-side guard")
+    state = evaluate(browser, DISARM_JS) or {}
+    state["network_block"] = network_block
+    if state.get("trigger_removed") and state.get("postback_replaced"):
+        return state
+    return {}
+
+
+def page_postbacks(traffic: Traffic) -> list[dict]:
+    """The requests that reached the upload page itself: its own postbacks."""
+    return [
+        entry
+        for entry in traffic.entries.values()
+        if entry["method"] == "POST" and UPLOAD_PATH in entry["url"]
+    ]
 
 
 def resolve_cdp_target() -> str:

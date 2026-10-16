@@ -88,10 +88,17 @@ a script in this directory answers it and the finding is written into
   handler's reply and the postbacks that carry the staged file are what describe
   the protocol, and they are readable only while their requests are alive, so the
   bodies are taken at each point where they still exist.
-- **`--stage-only` writes nothing to the portal.** It stops after the staging
-  exchange — the rau request, the progress polls and the control's own registration
-  postback — which is where the contract lives. Use it for any capture work;
-  `--dry-run` stops even earlier, before the file is attached.
+- **Staging is not a read: the page registers (and thereby PUBLISHES) on its own.**
+  Attaching a file runs the control's upload and then the page's own success
+  callback, `OnClientFileUploaded` → `updateFileName()` → a click on
+  `btnReloadFileName`, which is the registration postback — the publish step
+  (bd etsi-5xy, bd etsi-0ql). `--stage-only` therefore disarms that chain before it
+  attaches anything (removes the trigger element, replaces `__doPostBack` with one
+  that only records the attempt, blocks the upload page's postbacks at the network
+  layer), **refuses to attach when the disarm fails**, and checks afterwards that no
+  postback reached the page — it fails the run if one did. `--dry-run` attaches
+  nothing at all, disarms the chain and proves the disarm by running the page's own
+  trigger and showing that no request left the browser: use it for inspection work.
 - **The upload page closes its own window when the postback is done.** It is a
   RadWindow in the portal's UI, and a tab opened over CDP really does close, so a
   snapshot of that tab afterwards hangs on a dead session: the tracer detects the
