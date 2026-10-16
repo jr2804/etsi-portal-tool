@@ -53,15 +53,15 @@ nowhere, or a snippet that does not resolve fails the build instead of shipping.
 (`mise run docs-gen-reference` rebuilds the CLI and drives `tools/list` over
 stdio). The **generator emits pre-lint Markdown by contract**: the repo linter's
 MD005 de-indents the two-space cobra sub-listings that the binary prints, which
-is what the committed pages contain. The invariant is therefore the pair:
+is what the committed pages contain. The task formats those two pages itself once
+it has written them — and nothing else — so one command is the whole invariant:
 
 ```bash
-mise run docs-gen-reference && mise run format-md   # → git diff docs/reference/ is empty
+mise run docs-gen-reference   # → git diff docs/reference/ is empty
 ```
 
-`mise run release` runs exactly that pair before the release commit, so the
-reference always describes the released binary and the header carries that
-version.
+`mise run release` runs that before the release commit, so the reference always
+describes the released binary and the header carries that version.
 
 ### Conventions
 

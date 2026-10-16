@@ -35,8 +35,8 @@ double-clicks from the filesystem), and a `README.txt` explaining the layout.
 ([ADR 0007](../architecture/decisions/0007-generic-package-registry-distribution.md)).
 
 The release commit also regenerates the documentation reference from the bumped
-binary (`mise run docs-gen-reference` plus the linter on those two files), so the
-site always describes the released CLI rather than whatever was in the tree.
+binary (`mise run docs-gen-reference`, which formats the two pages it wrote), so
+the site always describes the released CLI rather than whatever was in the tree.
 
 ### Installing a release
 

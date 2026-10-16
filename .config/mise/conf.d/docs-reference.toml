@@ -6,7 +6,7 @@
 # version and the generating commit in the page header to make drift visible.
 
 [tasks.docs-gen-reference]
-description = "Rebuild the binary and regenerate docs/reference/cli.md + docs/reference/mcp-tools.md from it"
+description = "Rebuild the binary, regenerate docs/reference/cli.md + docs/reference/mcp-tools.md from it, then format them"
 shell = "bash -c"
 run = '''
 set -e
@@ -15,4 +15,10 @@ ext="$(go env GOEXE)"
 go build -o "bin/etsi-portal-tool$ext" ./cmd/etsi-portal-tool
 uv run scripts/gen_cli_reference.py
 uv run scripts/gen_mcp_reference.py
+# The generators emit plain text, so rumdl owns the Markdown shape (indentation,
+# table padding). Format exactly the two generated paths - never the whole tree,
+# which would hand this task a licence to touch unrelated files - so a
+# regeneration is idempotent and the committed pages stay lint-clean without
+# anyone remembering a follow-up step.
+rumdl fmt --config .config/rumdl.toml docs/reference/cli.md docs/reference/mcp-tools.md
 '''
