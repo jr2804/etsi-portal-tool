@@ -14,7 +14,7 @@ Correctness, evidence, safety, minimal changes, consistency, performance — in 
 - NEVER add secrets, API keys, or tokens to files. Use env vars or the vault.
 - NEVER run destructive commands (`rm -rf`, `git reset --hard`, `git push --force`)
   without explicit confirmation.
-- NEVER write to the portal without explicit authorization for that change; never touch an ended meeting's documents.
+- NEVER write to the portal without explicit authorization for that change; adding to an ended meeting's documents is agreed only within 2-3 weeks of it.
 - NEVER delete or move files without explicit instruction.
 - NEVER create temp files in project root. Use dedicated temp dir.
 - NEVER log or print vault passphrases or plaintext passwords.
