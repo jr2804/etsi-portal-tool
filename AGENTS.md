@@ -49,8 +49,10 @@ docs unchanged, but the DOX pass still must happen.
 | `.agents/ONBOARDING.md`  | New session / project structure or tooling changes |
 | `.agents/POLICIES.md`    | Boundaries, priorities, verification needed        |
 | `.agents/FILES.md`       | Locating path constants, config keys, naming       |
+| `.agents/TOOLS.md`       | Choosing a tool, MCP server, skill, or CLI         |
 | `.agents/HISTORY.md`     | Past decisions / rationale relevant to task        |
 | `.agents/history/`       | Detail behind a `HISTORY.md` decision              |
+| `.agents/plans/`         | Starting work that needs a written plan            |
 | `.agents/MAINTENANCE.md` | Updating `.agents/` files themselves               |
 
 ## Hierarchy
@@ -69,10 +71,8 @@ docs unchanged, but the DOX pass still must happen.
 - **Verify every change:** `mise run build && mise run vet && mise run test`
   (`go build ./...`, `go vet ./...`, `go test ./...`) must pass before declaring
   work done.
-- **Branch for substantial work; small changes may land directly on `main`.**
-  Check `git status`/`git branch` first. Use a feature branch (`--no-ff` merge) for
-  anything multi-commit, risky, or worth reviewing as a unit; trivial fixes,
-  docs, and config tweaks may be committed straight to main.
+- **Land linearly from a worktree; never in the shared tree, and no merge
+  commits.** Full protocol: `.agents/POLICIES.md` (Parallel work).
 - **Script before manual edits.** Bulk or repetitive changes must be done via an
   idempotent script, not by hand.
 - **All Go code lives under `internal/`.** Public packages are not yet exported.

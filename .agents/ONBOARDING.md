@@ -112,7 +112,4 @@ and callers transparently fall back to the vault. The tree always compiles.
 
 ## Available tools
 
-- **bd (beads)** — local issue tracker (Dolt-backed). `bd ready`, `bd show <id>`,
-  `bd update <id> --claim`, `bd close <id>`. See root `AGENTS.md` beads section.
-- **mise** — task runner for build/vet/test (`.config/mise/conf.d/go.toml`).
-- **uv** — runs the PEP 723 Python scripts under `scripts/`.
+Inventory of CLIs, MCP servers, skills and project tasks: `.agents/TOOLS.md`.

@@ -24,7 +24,7 @@ Kept compact — agents hallucinate less when they know where definitions live.
 | Architecture decisions      | `docs/architecture/decisions/`             | `NNNN-kebab-title.md` (Nygard), `index.md` table + add-a-record workflow |
 | Vault file                  | `internal/vault/vault.go`                      | `Open(configDir)`, `vault.enc`                                      |
 | Vault on-disk format        | `internal/vault/vault.go`                      | `[salt 32][nonce 12][ciphertext+tag]`, Argon2id params              |
-| Credential sources          | `internal/cli/auth.go` (`resolveCredentials`)  | SecretSpec → vault fallback; `ETSI_PORTAL_TOOL_VAULT_PASSPHRASE` (vault only)   |
+| Credential sources          | `internal/cli/auth.go` (`resolveCredentials`)  | SecretSpec → vault → `auth login --cookies "<header>"` (browser import); `ETSI_PORTAL_TOOL_VAULT_PASSPHRASE` (vault only)   |
 | Session cache               | `internal/session/store.go`                    | `~/.config/etsi-portal-tool/<profile>/session.json`                           |
 | TLS impersonation profiles  | `internal/tlsclient/tlsclient.go`              | SURF (Chrome/Firefox)                                               |
 | Portal REST endpoints       | `internal/portal/client.go`, `meetings.go`     | `Meetings.svc/GetMeetings`, `IsLoggedIn`                            |
