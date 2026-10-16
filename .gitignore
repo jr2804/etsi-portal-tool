@@ -65,9 +65,12 @@ CLAUDE.md
 /.codex
 
 # .agents/ — DOX demand-load files. Tools (Copilot, Cursor, etc.) may add a
-# blanket ignore for this dir; only the five DOX .md files must be tracked.
+# blanket ignore for this dir; only the DOX state files and the durable
+# history/ archive must be tracked.
 /.agents/*
 !/.agents/*.md
+!/.agents/history/
+!/.agents/history/*.md
 
 # Beads / Dolt files (added by bd init)
 .beads/proxieddb/
