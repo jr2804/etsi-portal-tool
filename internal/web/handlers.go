@@ -213,14 +213,14 @@ func (s *Server) handleVaultGet(w http.ResponseWriter, r *http.Request) {
 
 	data := struct {
 		baseData
-		Entries []VaultEntry
+		Entries  []VaultEntry
 		Selected VaultEntry
-		Editing bool
+		Editing  bool
 	}{
 		baseData: s.base(r, "Vault", "vault"),
-		Entries: entries,
+		Entries:  entries,
 		Selected: selected,
-		Editing: selectedService != "",
+		Editing:  selectedService != "",
 	}
 	s.render(w, "vault", data)
 }
@@ -488,12 +488,12 @@ func (s *Server) handleMeetingDetail(w http.ResponseWriter, r *http.Request) {
 
 	data := struct {
 		baseData
-		Meeting    *portal.MeetingListItem
-		Registration *portal.RegistrationInfo
+		Meeting         *portal.MeetingListItem
+		Registration    *portal.RegistrationInfo
 		RegistrationErr string
-		CreateDefaults tdocCreateDefaults
-		TDocs      []portal.ScrapedTDoc
-		TDocsError string
+		CreateDefaults  tdocCreateDefaults
+		TDocs           []portal.ScrapedTDoc
+		TDocsError      string
 	}{
 		baseData:        s.base(r, meeting.Title, "meetings"),
 		Meeting:         meeting,
@@ -606,9 +606,9 @@ func (s *Server) handleTDocManageGet(w http.ResponseWriter, r *http.Request) {
 
 	data := struct {
 		baseData
-		TDoc tdocManageData
+		TDoc      tdocManageData
 		MeetingID int
-		TBID int
+		TBID      int
 	}{
 		baseData: s.base(r, "Manage TDoc", "meetings"),
 		TDoc: tdocManageData{
@@ -627,7 +627,7 @@ func (s *Server) handleTDocManageGet(w http.ResponseWriter, r *http.Request) {
 			For:            form.GetRawField("hidContributionFor"),
 		},
 		MeetingID: parseIntOrZero(r.URL.Query().Get("meeting")),
-		TBID: parseIntOrZero(r.URL.Query().Get("tbid")),
+		TBID:      parseIntOrZero(r.URL.Query().Get("tbid")),
 	}
 	s.render(w, "tdoc_manage", data)
 }

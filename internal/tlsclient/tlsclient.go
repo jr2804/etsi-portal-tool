@@ -86,9 +86,9 @@ func newClient(imp impersonation) (*http.Client, error) {
 	}
 
 	return &http.Client{
-		Transport: &fingerprintTransport{client: inner, userAgent: userAgent},
-		Jar:       jar,
-		Timeout:   90 * time.Second,
+		Transport:     &fingerprintTransport{client: inner, userAgent: userAgent},
+		Jar:           jar,
+		Timeout:       90 * time.Second,
 		CheckRedirect: checkRedirect,
 	}, nil
 }

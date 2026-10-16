@@ -16,7 +16,7 @@ type ScrapedTDoc struct {
 	NumericID string `json:"numeric_id"` // Internal portal ID: 339450 (for downloads)
 	Type      string `json:"type"`       // Agenda, Draft, Report, LSin, LSout, etc.
 	Title     string `json:"title"`
-	Status    string `json:"status"`     // Available, Accepted, Revised, Noted, etc.
+	Status    string `json:"status"` // Available, Accepted, Revised, Noted, etc.
 	For       string `json:"for,omitempty"`
 	Meeting   string `json:"meeting,omitempty"`
 	Source    string `json:"source,omitempty"`

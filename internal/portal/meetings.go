@@ -202,6 +202,7 @@ func (s *MeetingService) GetMeeting(tbid, meetingID int) (*MeetingListItem, erro
 	}
 	return nil, fmt.Errorf("meeting %d not found for TBID %d", meetingID, tbid)
 }
+
 // GetPermissions returns the portal permission tokens held for the current
 // user (Meetings.svc/GetPermissions).
 //
@@ -234,33 +235,33 @@ func (s *MeetingService) GetPermissions() ([]string, error) {
 
 // RegistrationInfo contains the full meeting registration state.
 type RegistrationInfo struct {
-	MeetingID            int    `json:"Id"`
-	Title                string `json:"Title"`
-	ShortTitle           string `json:"ShortTitle"`
-	TB                   string `json:"TB"`
-	TBID                 int    `json:"TBId"`
-	Type                 string `json:"Type"`
-	MeetingPeriod        string `json:"MeetingPeriod"`
-	Location             string `json:"Location"`
-	Country              string `json:"Country"`
-	StartDate            string `json:"StartDate"`
-	EndDate              string `json:"EndDate"`
-	AllowedToRegister    bool   `json:"AllowedToRegister"`
-	AllowedToDeregister  bool   `json:"AllowedToDeregister"`
-	Registered           bool   `json:"Registered"`
-	PresenceStatus       *int   `json:"PresenceStatus"`
-	UserPresenceType     *int   `json:"UserPresenceType"`
-	RecordOwnPresenceAllowed bool `json:"RecordOwnPresenceAllowed"`
-	OnlineMeetingURL     string `json:"OnlineMeetingURL"`
+	MeetingID                int    `json:"Id"`
+	Title                    string `json:"Title"`
+	ShortTitle               string `json:"ShortTitle"`
+	TB                       string `json:"TB"`
+	TBID                     int    `json:"TBId"`
+	Type                     string `json:"Type"`
+	MeetingPeriod            string `json:"MeetingPeriod"`
+	Location                 string `json:"Location"`
+	Country                  string `json:"Country"`
+	StartDate                string `json:"StartDate"`
+	EndDate                  string `json:"EndDate"`
+	AllowedToRegister        bool   `json:"AllowedToRegister"`
+	AllowedToDeregister      bool   `json:"AllowedToDeregister"`
+	Registered               bool   `json:"Registered"`
+	PresenceStatus           *int   `json:"PresenceStatus"`
+	UserPresenceType         *int   `json:"UserPresenceType"`
+	RecordOwnPresenceAllowed bool   `json:"RecordOwnPresenceAllowed"`
+	OnlineMeetingURL         string `json:"OnlineMeetingURL"`
 	PersonalOnlineMeetingURL string `json:"PersonalOnlineMeetingURL,omitempty"`
-	OnlineMeetingProvider string `json:"OnlineMeetingProvider"`
-	RegistrationStartDate string `json:"RegistrationStartDate"`
-	ContributionAllowed  bool   `json:"ContributionAllowed"`
-	DocCount             int    `json:"DocCount"`
-	AttendeesOnline      int    `json:"AttendeesOnline"`
-	Attendeesf2f         int    `json:"Attendeesf2f"`
-	CheckInDate          string `json:"CheckInDate"`
-	Status               string `json:"Status"`
+	OnlineMeetingProvider    string `json:"OnlineMeetingProvider"`
+	RegistrationStartDate    string `json:"RegistrationStartDate"`
+	ContributionAllowed      bool   `json:"ContributionAllowed"`
+	DocCount                 int    `json:"DocCount"`
+	AttendeesOnline          int    `json:"AttendeesOnline"`
+	Attendeesf2f             int    `json:"Attendeesf2f"`
+	CheckInDate              string `json:"CheckInDate"`
+	Status                   string `json:"Status"`
 }
 
 // getRegistrationResponse wraps the GetRegistration endpoint response.
@@ -301,18 +302,18 @@ func (s *MeetingService) RegisterForMeeting(meetingID int) (bool, error) {
 		"registerInput": map[string]interface{}{
 			"MeetingRegisterInputs": []map[string]interface{}{
 				{
-					"MeetingId":                    meetingID,
-					"PresenceStatus":               1,
-					"RepresentingOrganisationId":   person.OrgaID,
-					"MembershipType":               nil,
-					"OrgcCodeSelected":             nil,
-					"Role":                        nil,
-					"PresenceType":                2,
-					"PaymentAccess":               nil,
-					"NbDaysPayment":               nil,
+					"MeetingId":                     meetingID,
+					"PresenceStatus":                1,
+					"RepresentingOrganisationId":    person.OrgaID,
+					"MembershipType":                nil,
+					"OrgcCodeSelected":              nil,
+					"Role":                          nil,
+					"PresenceType":                  2,
+					"PaymentAccess":                 nil,
+					"NbDaysPayment":                 nil,
 					"AccessibilityRequirementsList": []interface{}{},
 					"OtherAccessibilityRequirement": "",
-					"HasAccessibilityNeeds":        false,
+					"HasAccessibilityNeeds":         false,
 				},
 			},
 			"PersonId": person.PersonID,
@@ -326,7 +327,7 @@ func (s *MeetingService) RegisterForMeeting(meetingID int) (bool, error) {
 
 	// Response is an array of registration results.
 	var results []struct {
-		MeetingID int  `json:"MeetingId"`
+		MeetingID  int  `json:"MeetingId"`
 		Registered bool `json:"Registered"`
 	}
 	if err := json.Unmarshal(body, &results); err != nil {

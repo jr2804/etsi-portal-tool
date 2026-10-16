@@ -122,7 +122,6 @@ const cacheManifestSchema = 1
 // reconstruct: official UID ↔ numeric DL-ID ↔ cached file name, plus the sizes
 // (and, for freshly fetched payloads, the SHA-256 of the fetched bytes) that
 // make a download verifiable after the fact.
-//
 type CacheManifest struct {
 	Schema    int             `json:"schema"`
 	Meeting   CacheMeeting    `json:"meeting"`

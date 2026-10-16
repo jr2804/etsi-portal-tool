@@ -342,17 +342,17 @@ func (s *ParticipantService) List(meetingID int, opts *ListParticipantsOptions) 
 			return nil, fmt.Errorf("parsing participants response: %w (body: %s)", err, truncate(string(body), 200))
 		}
 		// Client-side filter: the portal ignores our PresenceType (verified live
-	// 2026-10-15), so apply it here. Cheap: a meeting roster is bounded.
-	if opts.PresenceType != 0 {
-		filtered := pageItems[:0]
-		for _, p := range pageItems {
-			if p.PresenceType == opts.PresenceType {
-				filtered = append(filtered, p)
+		// 2026-10-15), so apply it here. Cheap: a meeting roster is bounded.
+		if opts.PresenceType != 0 {
+			filtered := pageItems[:0]
+			for _, p := range pageItems {
+				if p.PresenceType == opts.PresenceType {
+					filtered = append(filtered, p)
+				}
 			}
+			pageItems = filtered
 		}
-		pageItems = filtered
-	}
-	all = append(all, pageItems...)
+		all = append(all, pageItems...)
 
 		// Partial page → done. (The portal returns fewer than ResultsPerPage
 		// rows when the list is exhausted.)

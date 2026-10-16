@@ -111,9 +111,9 @@ type Vault struct {
 	// passMu guards the resolved passphrase cache. It is separate from mu
 	// because resolution happens both outside (Open) and inside (flushLocked)
 	// the data lock.
-	passMu          sync.Mutex
-	cachedPass      string
-	hasCachedPass   bool
+	passMu        sync.Mutex
+	cachedPass    string
+	hasCachedPass bool
 }
 
 // Option configures the vault.
@@ -307,8 +307,8 @@ func (v *Vault) readLocked(passphrase string) error {
 	// First decode into a generic shape so we can detect the version 1
 	// per-service entries map and reject it with a clear migration path.
 	var probe struct {
-		Version int             `json:"version"`
-		Entries map[string]any  `json:"entries"`
+		Version int            `json:"version"`
+		Entries map[string]any `json:"entries"`
 	}
 	if err := json.Unmarshal(plaintext, &probe); err != nil {
 		return fmt.Errorf("parsing vault data: %w", err)

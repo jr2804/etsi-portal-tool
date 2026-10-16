@@ -19,14 +19,14 @@ import (
 // the portal's rendering (`DTS/STQ-328 (TS )`) while Number carries the ETSI
 // document number separately, empty until the portal assigns one.
 type WorkItem struct {
-	WKIID        string `json:"wki_id,omitempty"`
-	ReportURL    string `json:"report_url,omitempty"`
-	Code         string `json:"code"`
-	Number       string `json:"number,omitempty"`
+	WKIID     string `json:"wki_id,omitempty"`
+	ReportURL string `json:"report_url,omitempty"`
+	Code      string `json:"code"`
+	Number    string `json:"number,omitempty"`
 	// NumberSlot reports that the portal published a parenthesis pair for the
 	// document number, even when it is still empty — the difference between
 	// "not yet assigned" and "no such field", which the CLI renders accordingly.
-	NumberSlot bool   `json:"number_slot,omitempty"`
+	NumberSlot   bool   `json:"number_slot,omitempty"`
 	Title        string `json:"title"`
 	Version      string `json:"version"`
 	Status       string `json:"status"`

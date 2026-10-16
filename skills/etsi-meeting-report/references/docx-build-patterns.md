@@ -247,7 +247,9 @@ the old constant.
 
 ## 9. ETSI table formatting checklist (default, per etsi-drafting)
 
-> **Superseded for schedule and legend tables (2026-10-14):** the user decided that schedule tables carry **no table counter**. Skip the SEQ/bookmark rows of this checklist for them; the rest still applies. See section 10.
+> **Superseded for schedule and legend tables (2026-10-14):** the user decided that schedule
+tables carry **no table counter**. Skip the SEQ/bookmark rows of this checklist for them; the
+rest still applies. See section 10.
 
 Applied to the schedule (`tbl[2]`) and legend (`tbl[3]`) and verified on
 STQ#83. Each item is a concrete officecli call or XML edit.
