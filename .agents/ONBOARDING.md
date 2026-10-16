@@ -34,6 +34,14 @@ uv run python -m py_compile scripts/*.py   # syntax check without a browser
 
 No Makefile. Cross-compile via `GOOS= GOARCH= go build`.
 
+**Go gate trap.** `compile: version "go1.27.2" does not match go tool version "go1.27.1"` means an earlier
+toolchain switch left a `toolchain@v0.0.1-go1.27.1*` dir ahead of mise's pinned Go on PATH. Session fix:
+
+```powershell
+$env:PATH = (($env:PATH -split ';') | Where-Object { $_ -notmatch 'toolchain@v0\.0\.1-go' }) -join ';'
+mise exec -- go version   # must print the Go version go.mod requires
+```
+
 ### Releases
 
 The forge (`forge.etsi.org`) **has no usable CI runner**: every pipeline job
