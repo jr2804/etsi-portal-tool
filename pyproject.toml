@@ -2,8 +2,11 @@
 name = "etsi-portal-tool"
 version = "0.1.0"
 description = "Documentation toolchain for etsi-portal-tool (MkDocs Material, figure generators, doc tooling). The tool itself is Go; this project exists only for the docs site and its scripts."
-requires-python = ">=3.10"
-dependencies = []
+requires-python = ">=3.13"
+dependencies = [
+    "browser-harness>=0.1.13",
+    "jev-ultrafast",
+]
 
 [dependency-groups]
 # Docs site toolchain. Kept as a dependency group so `uv sync` / `uv run
@@ -16,3 +19,6 @@ docs = [
     "mkdocs-material>=9.7.7",
     "mkdocs-minify-plugin>=0.8.0",
 ]
+
+[tool.uv.sources]
+jev-ultrafast = { git = "https://github.com/browser-use/jev-ultrafast.git" }
