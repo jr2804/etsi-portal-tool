@@ -3,7 +3,8 @@
 # docs/reference/cli.md and docs/reference/mcp-tools.md are rendered from the
 # real binary (help output / MCP tools/list) and never hand-edited, so the
 # reference cannot drift from the code. Both generators embed the binary
-# version and the generating commit in the page header to make drift visible.
+# version in the page header, which makes a page built from some other binary
+# visible.
 
 [tasks.docs-gen-reference]
 description = "Rebuild the binary, regenerate docs/reference/cli.md + docs/reference/mcp-tools.md from it, then format them"

@@ -131,13 +131,13 @@ fi
 echo "== tests passed =="
 
 # Regenerate the reference pages from the freshly bumped tree, so the site
-# always describes the released CLI. The generator emits pre-lint Markdown by
-# contract (rumdl's MD005 de-indents the two-space cobra sub-listings, which is
-# what the committed pages contain), so lint exactly those two files here
-# instead of reformatting the whole tree mid-release.
+# always describes the released CLI. `docs-gen-reference` formats the two pages
+# it wrote itself (the generator emits pre-lint Markdown by contract - rumdl's
+# MD005 de-indents the two-space cobra sub-listings) and lints exactly those two
+# files, so the release flow needs one command here and never a whole-tree
+# reformat mid-release.
 echo "== regenerating the generated reference pages =="
 mise run docs-gen-reference
-rumdl fmt --config .config/rumdl.toml docs/reference/cli.md docs/reference/mcp-tools.md
 
 git add internal/version/version.go docs/reference/cli.md docs/reference/mcp-tools.md
 git commit -m "chore(release): $tag"
