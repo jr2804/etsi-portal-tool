@@ -201,6 +201,13 @@ next="$year.$month.$n"
 echo "== dry-run: next version v$next =="
 echo "== changelog preview ($prev_tag..HEAD) =="
 python scripts/release_notes.py "$prev_tag"
+# No version argument on purpose: the binary embeds internal/version.Version,
+# which only the real release bumps, so naming the dry-run artifacts for the
+# NEXT version would make the file name disagree with what the binary reports
+# (verified: `--version` printed the committed version while the zip was named
+# after the version that had been passed in). The dry run is a rehearsal, not
+# the release set - it names the artifacts after the newest tag, and the real
+# `mise run release` renames them from the tag it has just cut.
 bash scripts/release_build.sh
-echo "== dry-run ok (nothing pushed, nothing published) =="
+echo "== dry-run ok (nothing pushed, nothing published) - artifacts are a rehearsal, named after $prev_tag =="
 '''
