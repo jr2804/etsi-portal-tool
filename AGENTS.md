@@ -109,7 +109,7 @@ docs unchanged, but the DOX pass still must happen.
 | `internal/web/AGENTS.md`        | `internal/web/`        | Local web GUI (M4): Chi + html/template + HTMX, PWA for Android/iOS                 |
 | `internal/mcp/AGENTS.md`        | `internal/mcp/`        | MCP stdio server exposing portal ops as typed agent tools (zero-dep JSON-RPC)        |
 | `internal/version/AGENTS.md`    | `internal/version/`    | Release version constant; bumped only by `mise run release`                          |
-| `scripts/AGENTS.md`             | `scripts/`             | Python utility scripts: Camoufox login bridge + ETSI SPA reverse-engineering probes |
+| `scripts/AGENTS.md`             | `scripts/`             | Python utility scripts: Camoufox login bridge, browser tracing (CDP via jev-ultrafast), ETSI SPA probes |
 | `skills/AGENTS.md`              | `skills/`              | Agent skills for the project (frontmatter, pointer principle, related-skills linking); see `skills/etsi-portal-tool/` and `skills/etsi-meeting-report/` |
 
 ## User Preferences
