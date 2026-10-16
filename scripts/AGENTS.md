@@ -35,7 +35,19 @@ toolchain — see "Local Contracts".
 | Go side that locates and invokes the bridge script | `internal/cli/auth.go` → `authLoginViaBrowser()` / `resolveScript()` |
 | Release cross-compile step (owns the target platform list) | `release_build.sh` |
 | Release changelog generator (deterministic, conventional-commit → Markdown) | `release_notes.py` |
+| Release note text embedded by `release_build.sh` at build time | `release-readme.txt` (data, not a script) |
+| HAR digester: parses a saved DevTools HAR into the request shape (the work-item chain's provenance; also used for externally supplied HARs) | `parse_har.py` |
+| PWA icon generator (one-shot, Windows) — documented in `internal/web/AGENTS.md` | `gen_pwa_icons.ps1` |
+| Reference generators: CLI and MCP docs from the built binary | `gen_cli_reference.py`, `gen_mcp_reference.py` |
 | Committee-registry generator: parses tb.aspx TB selector → Go literals | `gen_committees.go.js` (node, stdin→stdout) |
+
+**Audit, 2026-10-16.** Every file in this directory is referenced by a mise
+task, the Go bridge (`internal/cli/auth.go`), a generator contract (a Go
+comment documenting how the embedded data was produced), a DOX page, or the
+release build. The only file nothing referenced was the pre-mise
+`release.sh`, which `release_build.sh` + `mise run release` replaced — it was
+removed. Re-run that check before deleting anything here: `git grep -l
+--fixed-strings <name>` plus a grep of the mise task definitions.
 
 ## Browser tracing (`trace_upload.py`)
 
