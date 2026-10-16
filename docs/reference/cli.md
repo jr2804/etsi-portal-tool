@@ -1062,6 +1062,13 @@ when the portal refuses (its own message is "there is already a revision ... for
 this contribution"), when nothing changed, or when the new revision unexpectedly
 carries a payload.
 
+The portal's ended-meeting boundary applies to this write (.agents/POLICIES.md →
+Boundaries): adding to an ended meeting's documents is agreed only within 2-3 weeks
+of the meeting, and otherwise needs explicit authorization for that change. So this
+command WARNS — it never blocks, and the exit code is unaffected — saying which side
+of that window the target is on, and saying so plainly when the meeting's age cannot
+be determined.
+
 Usage: `etsi-portal-tool tdoc revise [contribution-id] [flags]`
 
 Examples:

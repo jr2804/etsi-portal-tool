@@ -653,7 +653,7 @@ func Tools(d Deps) []Tool {
 		},
 		{
 			Name:        "etsi_tdoc_revise",
-			Description: "Create a child revision (r1, r2, ...) of an existing TDoc/contribution and land on it. Mutating; requires login and write permission for the contribution's meeting. Carries no file bytes: the child starts with NO payload, so upload into it with etsi_tdoc_upload afterwards. Fails loudly when the portal refuses (e.g. a revision is already reserved for the contribution), when nothing changed, or when the child unexpectedly already carries a payload.",
+			Description: "Create a child revision (r1, r2, ...) of an existing TDoc/contribution and land on it. Mutating; requires login and write permission for the contribution's meeting. Carries no file bytes: the child starts with NO payload, so upload into it with etsi_tdoc_upload afterwards. Fails loudly when the portal refuses (e.g. a revision is already reserved for the contribution), when nothing changed, or when the child unexpectedly already carries a payload. When the target's meeting has ENDED the result additionally carries an advisory `warning` (never an error, the call still succeeds) naming the project's ended-meeting rule and which side of its 2-3 week window the target is on.",
 			InputSchema: obj(map[string]any{
 				"contribution_id": prop("integer", true, "Numeric contribution ID to revise."),
 			}),

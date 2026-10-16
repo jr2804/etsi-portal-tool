@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // TDocRevision is where a revision landed: the contribution that was revised and
@@ -16,7 +17,24 @@ type TDocRevision struct {
 	PreviousUID string `json:"previous_uid"`
 	ID          int    `json:"contribution_id"`
 	UID         string `json:"uid"`
+	// Warning is the ended-meeting advisory (`.agents/POLICIES.md` → Boundaries):
+	// empty when the target's meeting is current. It is advice, never a gate, and
+	// it rides with the result so every surface renders the same decision.
+	Warning string `json:"warning,omitempty"`
 }
+
+// RevisionAgeWindowDays is the outward bound of the project's tolerance for adding to
+// an ended meeting's documents — "agreed only within 2-3 weeks of it"
+// (`.agents/POLICIES.md` → Boundaries). The tool compares against the outward bound
+// because that is the word the rule itself uses, and the comparison only chooses which
+// advisory text to print.
+const RevisionAgeWindowDays = 21
+
+// unknownAgeWarning is the advisory when the target meeting's age cannot be
+// established. It quotes the rule instead of guessing, and never replaces the call.
+const unknownAgeWarning = "could not determine how long ago the target meeting ended: the project rule is " +
+	".agents/POLICIES.md → Boundaries — an addition to an ended meeting's documents is agreed " +
+	"within 2-3 weeks of it, and otherwise only with explicit authorization for this change"
 
 // CreateRevision creates the child revision of an existing contribution.
 //
@@ -70,7 +88,67 @@ func (s *TDocService) CreateRevision(contributionID int) (TDocRevision, error) {
 	if err != nil {
 		return TDocRevision{}, fmt.Errorf("submitting the revision form for %d: %w", contributionID, err)
 	}
-	return revisionFrom(contributionID, parentUID, result)
+	rev, err := revisionFrom(contributionID, parentUID, result)
+	if err != nil {
+		return TDocRevision{}, err
+	}
+	rev.Warning = s.revisionAgeWarning(reviseForm, contributionID, time.Now())
+	return rev, nil
+}
+
+// revisionAgeWarning says which side of the project's ended-meeting window the target
+// sits on. The boundary warns rather than blocks (`POLICIES` → Boundaries), so every
+// path here returns a string and none returns an error: "" means the meeting is
+// current, an advisory means it has ended, and an unknown age is said out loud instead
+// of guessed.
+func (s *TDocService) revisionAgeWarning(form *ASPXForm, contributionID int, now time.Time) string {
+	meetingID, err := meetingIDFromForm(form, contributionID)
+	if err != nil {
+		return unknownAgeWarning
+	}
+	tbid, err := tbidFromForm(form, contributionID)
+	if err != nil {
+		return unknownAgeWarning
+	}
+	meeting, err := s.client.Meetings().GetMeeting(tbid, meetingID)
+	if err != nil {
+		return unknownAgeWarning
+	}
+	ended, ok := meetingEnd(meeting)
+	if !ok {
+		return unknownAgeWarning
+	}
+	days := int(now.Sub(ended).Hours() / 24)
+	if days < 1 {
+		// Still running, or its last day is today: nothing worth warning about.
+		return ""
+	}
+	unit := "days"
+	if days == 1 {
+		unit = "day"
+	}
+	if days <= RevisionAgeWindowDays {
+		return fmt.Sprintf("the meeting ended %d %s ago; an agreed revision/addition within 2-3 weeks "+
+			"is acceptable — the project rule is .agents/POLICIES.md → Boundaries", days, unit)
+	}
+	return fmt.Sprintf("the meeting ended %d %s ago: the project rule (.agents/POLICIES.md → Boundaries) "+
+		"is not to touch old documents without explicit authorization for this change", days, unit)
+}
+
+// meetingEnd reads a meeting's last day. The portal leaves EndDate empty for a meeting
+// that has no schedule yet, so the start date is the fallback; a meeting with neither is
+// reported as unknown rather than assumed to be over.
+func meetingEnd(m *MeetingListItem) (time.Time, bool) {
+	for _, raw := range []string{m.EndDate, m.StartDate} {
+		value := strings.TrimSpace(raw)
+		if value == "" {
+			continue
+		}
+		if t, err := time.Parse("2006-01-02 15:04:05", value); err == nil {
+			return t, true
+		}
+	}
+	return time.Time{}, false
 }
 
 // revisionViewURL is the URL the portal's own Revise() builds from the current

@@ -352,6 +352,16 @@ child and leaves you on it.
   (`internal/portal/tdoc_revision.go`) also fails when the child unexpectedly
   already carries a payload.
 
+**The ended-meeting boundary.** A revision is a write, and the portal lists it as
+recent activity on the document, so the project does not treat "technically
+possible" as permission (`.agents/POLICIES.md` → Boundaries): adding to an ended
+meeting's documents is agreed only within **2-3 weeks** of it, and otherwise needs
+explicit authorization for that change. `CreateRevision` therefore checks the target
+meeting's age — the revise form carries `hidFkMeeting`, and `Meetings.svc/GetMeetings`
+answers with the dates — and returns an advisory in `TDocRevision.Warning` saying
+which side of the window the target is on, or that the age could not be determined.
+It warns and never blocks: the exit code is unaffected.
+
 ### TDoc Form Fields (verified live 2026-10-13, STQ#83)
 
 `/ngppapp/ContributionCreation.aspx` is dropdown-driven. The portal stores

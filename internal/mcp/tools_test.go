@@ -904,6 +904,12 @@ func TestTDocReviseLandsOnTheChildRevision(t *testing.T) {
 	if !sawSaveTrigger {
 		t.Error("the save must post hidSaveButton, the page's own save trigger")
 	}
+	// The ended-meeting advisory rides in the result: the MCP surface has no stderr, so
+	// this is the only place an agent can see it. The stub's meeting list is empty, so the
+	// age is unknown here — which must still be said rather than guessed.
+	if !strings.Contains(out, `"warning":"could not determine`) {
+		t.Errorf("output %q should carry the ended-meeting advisory", out)
+	}
 	if d.ensureCalls != 1 || d.newClientCalls != 1 {
 		t.Errorf("EnsureSession=%d NewClient=%d, want 1 and 1", d.ensureCalls, d.newClientCalls)
 	}

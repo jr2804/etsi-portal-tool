@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The three pages of a revision: the edit view the client fetches first (for the
@@ -27,6 +28,8 @@ const (
 		`<input type="hidden" name="__VIEWSTATE" value="VS-REVISE"/>` +
 		`<input type="hidden" name="hidUID" value="STQ(26)083013"/>` +
 		`<input type="hidden" name="hidContributionId" value="345607"/>` +
+		`<input type="hidden" name="hidFkMeeting" value="82821"/>` +
+		`<input type="hidden" name="hidddlCommitte" value="275"/>` +
 		`</form></body></html>`
 	reviseCreatedFormHTML = `<html><head><title>View Details of : STQ(26)083013r1</title></head><body>` +
 		`<form action="ContributionCreation.aspx" method="post">` +
@@ -163,4 +166,81 @@ func keysOf(v url.Values) []string {
 		names = append(names, name)
 	}
 	return names
+}
+
+// meetingListJSON is the Meetings.svc answer the age check reads: one meeting with the
+// dates a test wants it to have.
+func meetingListJSON(meetingID int, start, end string) string {
+	return fmt.Sprintf(`[{"Id":%d,"TBId":275,"Title":"Stub meeting","StartDate":%q,"EndDate":%q}]`,
+		meetingID, start, end)
+}
+
+// The owner's boundary is a WINDOW, not a wall: adding to an ended meeting's documents
+// is agreed within 2-3 weeks of it. The command has to say which side of that window the
+// target is on — and must never fail because of it, since the rule advises rather than
+// forbids.
+func TestCreateRevisionWarnsAboutTheEndedMeetingWindow(t *testing.T) {
+	const layout = "2006-01-02 15:04:05"
+	now := time.Now()
+	for _, tc := range []struct {
+		name      string
+		end       time.Time
+		wantIn    string
+		wantEmpty bool
+	}{
+		{"inside the window", now.AddDate(0, 0, -5), "within 2-3 weeks is acceptable", false},
+		{"outside the window", now.AddDate(0, 0, -60), "not to touch old documents without explicit authorization", false},
+		{"ended today", now, "", true},
+		{"still running", now.AddDate(0, 0, 7), "", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			handler, _, _ := stubRevisionFlow(t, reviseCreatedFormHTML)
+			mux := http.NewServeMux()
+			mux.HandleFunc("/ngppapp/ContributionCreation.aspx", handler)
+			mux.HandleFunc("/webservices/Rest/Meetings.svc/GetMeetings", func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				fmt.Fprint(w, meetingListJSON(82821, tc.end.AddDate(0, 0, -2).Format(layout), tc.end.Format(layout)))
+			})
+			client := newTestPortalClient(t, mux)
+
+			rev, err := client.TDocs().CreateRevision(345607)
+			if err != nil {
+				t.Fatalf("the advisory must never fail the revision: %v", err)
+			}
+			if tc.wantEmpty {
+				if rev.Warning != "" {
+					t.Errorf("warning = %q, want none for a meeting that has not ended", rev.Warning)
+				}
+				return
+			}
+			if !strings.Contains(rev.Warning, tc.wantIn) {
+				t.Errorf("warning = %q, want it to contain %q", rev.Warning, tc.wantIn)
+			}
+			if !strings.Contains(rev.Warning, "POLICIES.md") {
+				t.Errorf("warning %q must name the rule it enforces", rev.Warning)
+			}
+		})
+	}
+}
+
+// An age that cannot be established is said out loud — never guessed, never an error.
+func TestCreateRevisionWarnsWhenTheMeetingAgeIsUnknown(t *testing.T) {
+	handler, _, _ := stubRevisionFlow(t, reviseCreatedFormHTML)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/ngppapp/ContributionCreation.aspx", handler)
+	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetMeetings", func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "the meeting list is unavailable", http.StatusInternalServerError)
+	})
+	client := newTestPortalClient(t, mux)
+
+	rev, err := client.TDocs().CreateRevision(345607)
+	if err != nil {
+		t.Fatalf("a failed age lookup must not fail the revision: %v", err)
+	}
+	if !strings.Contains(rev.Warning, "could not determine") {
+		t.Errorf("warning = %q, want it to say the age could not be determined", rev.Warning)
+	}
+	if !strings.Contains(rev.Warning, "POLICIES.md") {
+		t.Errorf("warning %q must quote the rule", rev.Warning)
+	}
 }
