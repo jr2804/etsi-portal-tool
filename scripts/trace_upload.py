@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from datetime import datetime, timezone
@@ -59,75 +60,9 @@ UPLOAD_URL = (
 )
 
 
-def log(msg: str) -> None:
-    print(msg, file=sys.stderr, flush=True)
-
-
-def load_cookies(profile: str) -> list[dict]:
-    path = CONFIG_ROOT / profile / "session.json"
-    if not path.exists():
-        raise SystemExit(f"no session for profile {profile!r} at {path}")
-    cookies = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(cookies, list):
-        raise SystemExit(f"unexpected session shape in {path}")
-    return cookies
-
-
-def inject_cookies(browser: Browser, cookies: list[dict]) -> int:
-    """CDP Network.setCookie per cookie. The jar must cover portal.etsi.org."""
-    set_count = 0
-    for c in cookies:
-        params = {
-            "name": c["name"],
-            "value": c["value"],
-            "domain": c.get("domain") or ".etsi.org",
-            "path": c.get("path") or "/",
-            # httpOnly + secure are what the portal sets; CDP needs them to
-            # send the cookie on the authenticated requests.
-            "httpOnly": True,
-            "secure": True,
-        }
-        try:
-            browser.call("Network.setCookie", **params)
-            set_count += 1
-        except Exception as exc:  # noqa: BLE001 - report and keep going
-            log(f"  cookie {c['name']} rejected: {exc}")
-    return set_count
-
-
-def snapshot(browser: Browser, out_dir: Path, tag: str) -> dict:
-    """Record the page: URL, title, visible text, file-link state, HTML."""
-    state = {
-        "tag": tag,
-        "url": browser.evaluate("location.href"),
-        "title": browser.evaluate("document.title"),
-        "text": browser.evaluate("document.body.innerText"),
-        "error_labels": browser.evaluate(
-            "(Array.from(document.querySelectorAll('[id*=lblError],[id*=lblMessage],[id*=lblInfo]'))"
-            ".map(e => e.innerText).filter(t => t && t.trim()))"
-        ),
-        "file_link": browser.evaluate(
-            "(document.querySelector('#Tabs_TabGeneral_hlinkFile')||{}).href || null"
-        ),
-        "file_inputs": browser.evaluate(
-            "(Array.from(document.querySelectorAll('input[type=file]'))"
-            ".map(i => ({id: i.id, name: i.name, visible: !!(i.offsetWidth||i.offsetHeight)})))"
-        ),
-        "hidden_basics": browser.evaluate(
-            "(Object.fromEntries(Array.from(document.querySelectorAll('input[type=hidden]'))"
-            ".filter(i => /hid(ContributionId|Action|FileName|UploadDoc|LongName|StatusValue|UID)$/.test(i.id))"
-            ".map(i => [i.id, i.value])))"
-        ),
-    }
-    (out_dir / f"{tag}.html").write_text(
-        browser.evaluate("document.documentElement.outerHTML") or "", encoding="utf-8"
-    )
-    (out_dir / f"{tag}.json").write_text(
-        json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
-    log(f"  [{tag}] title={state['title']!r} file_link={state['file_link']!r} "
-        f"errors={state['error_labels']!r} file_inputs={state['file_inputs']!r}")
-    return state
+# `mise run browser` publishes the CDP WebSocket URL here; taking it from the
+# file means an agent only has to start the browser, not wire an env var.
+WS_FILE = Path(os.environ.get("TEMP") or "/tmp") / "etsi-portal-tool-browser" / "ws.txt"
 
 
 def main() -> int:
@@ -155,10 +90,10 @@ def main() -> int:
     if not args.dry_run and not args.file:
         raise SystemExit("--file is required unless --dry-run")
 
-    if args.page == "upload":
-        target_url = UPLOAD_URL.format(id=args.id, tbid=args.tbid)
-    else:
-        target_url = CONTRIBUTION_URL.format(id=args.id)
+    target_url = UPLOAD_URL.format(id=args.id, tbid=args.tbid) if args.page == "upload" else CONTRIBUTION_URL.format(id=args.id)
+    # Fail early with a clear message when no browser is up, before any output
+    # directory is created.
+    resolve_cdp_target()
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
     out_dir = REPO / "tmp" / "trace-upload" / f"{stamp}-{args.id}"
@@ -265,6 +200,94 @@ def main() -> int:
         return 0
     finally:
         browser.close()
+
+
+def resolve_cdp_target() -> str:
+    """Make sure browser_harness can find the browser before it is used."""
+    ws = (os.environ.get("BU_CDP_WS") or "").strip()
+    if ws:
+        return ws
+    if WS_FILE.exists():
+        ws = WS_FILE.read_text(encoding="utf-8").strip()
+        if ws:
+            os.environ["BU_CDP_WS"] = ws
+            log(f"using the debug browser from {WS_FILE}")
+            return ws
+    raise SystemExit(
+        "no debug browser: run `mise run browser` first (or set BU_CDP_WS to a "
+        "CDP WebSocket URL)"
+    )
+
+
+def load_cookies(profile: str) -> list[dict]:
+    path = CONFIG_ROOT / profile / "session.json"
+    if not path.exists():
+        raise SystemExit(f"no session for profile {profile!r} at {path}")
+    cookies = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(cookies, list):
+        raise SystemExit(f"unexpected session shape in {path}")
+    return cookies
+
+
+def inject_cookies(browser: Browser, cookies: list[dict]) -> int:
+    """CDP Network.setCookie per cookie. The jar must cover portal.etsi.org."""
+    set_count = 0
+    for c in cookies:
+        params = {
+            "name": c["name"],
+            "value": c["value"],
+            "domain": c.get("domain") or ".etsi.org",
+            "path": c.get("path") or "/",
+            # httpOnly + secure are what the portal sets; CDP needs them to
+            # send the cookie on the authenticated requests.
+            "httpOnly": True,
+            "secure": True,
+        }
+        try:
+            browser.call("Network.setCookie", **params)
+            set_count += 1
+        except Exception as exc:  # noqa: BLE001 - report and keep going
+            log(f"  cookie {c['name']} rejected: {exc}")
+    return set_count
+
+
+def snapshot(browser: Browser, out_dir: Path, tag: str) -> dict:
+    """Record the page: URL, title, visible text, file-link state, HTML."""
+    state = {
+        "tag": tag,
+        "url": browser.evaluate("location.href"),
+        "title": browser.evaluate("document.title"),
+        "text": browser.evaluate("document.body.innerText"),
+        "error_labels": browser.evaluate(
+            "(Array.from(document.querySelectorAll('[id*=lblError],[id*=lblMessage],[id*=lblInfo]'))"
+            ".map(e => e.innerText).filter(t => t && t.trim()))"
+        ),
+        "file_link": browser.evaluate(
+            "(document.querySelector('#Tabs_TabGeneral_hlinkFile')||{}).href || null"
+        ),
+        "file_inputs": browser.evaluate(
+            "(Array.from(document.querySelectorAll('input[type=file]'))"
+            ".map(i => ({id: i.id, name: i.name, visible: !!(i.offsetWidth||i.offsetHeight)})))"
+        ),
+        "hidden_basics": browser.evaluate(
+            "(Object.fromEntries(Array.from(document.querySelectorAll('input[type=hidden]'))"
+            ".filter(i => /hid(ContributionId|Action|FileName|UploadDoc|LongName|StatusValue|UID)$/.test(i.id))"
+            ".map(i => [i.id, i.value])))"
+        ),
+    }
+    (out_dir / f"{tag}.html").write_text(
+        browser.evaluate("document.documentElement.outerHTML") or "", encoding="utf-8"
+    )
+    (out_dir / f"{tag}.json").write_text(
+        json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    log(f"  [{tag}] title={state['title']!r} file_link={state['file_link']!r} "
+        f"errors={state['error_labels']!r} file_inputs={state['file_inputs']!r}")
+    return state
+
+
+def log(msg: str) -> None:
+    print(msg, file=sys.stderr, flush=True)
 
 
 if __name__ == "__main__":
