@@ -38,6 +38,8 @@ glab = "latest"
 "npm:@colbymchenry/codegraph" = "latest"
 "github:1broseidon/ketch" = "latest"
 "pypi:beads-mcp" = "latest"
+"npm:@jkudish/jev-mcp" = "latest"
+"npm:@jkudish/jev-browser" = "latest"
 
 [settings.npm]
 package_manager = "bun"
