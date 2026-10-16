@@ -18,14 +18,21 @@ import (
 
 // uploadFormHTMLWith renders an upload page like the portal's: the form posts
 // back to ContributionUpload.aspx?TBID=... with multipart encoding (the real
-// page carries that action, which is why the tool uses form.Action).
+// page carries that action, which is why the tool uses form.Action), and the
+// page renders the RadAsyncUpload control's own configuration - the two fields
+// the staging request is built from (bd etsi-5xy).
 func uploadFormHTMLWith(fields map[string]string) string {
 	var b strings.Builder
 	b.WriteString(`<html><body><form name="form1" method="post" action="./ContributionUpload.aspx?TBID=275" id="form1" enctype="multipart/form-data">`)
 	for k, v := range fields {
 		fmt.Fprintf(&b, `<input type="hidden" name="%s" value="%s"/>`, k, v)
 	}
-	b.WriteString(`</form></body></html>`)
+	b.WriteString(`</form><script type="text/javascript">`)
+	b.WriteString(`Sys.WebForms.PageRequestManager._initialize('SearchFormScriptManager1', 'form1', ['tdivReloadFileNamePanel','','tRadAjaxManager1SU','']);`)
+	b.WriteString(`$create(Telerik.Web.UI.RadAsyncUpload, {"_accessKey":"","_chunkSize":2097152,`)
+	fmt.Fprintf(&b, `"_handlerUrl":"/ngppapp/Telerik.Web.UI.WebResource.axd?type=rau","_pageGUID":"11111111-2222-3333-4444-555555555555",`+
+		`"_serializedConfiguration":"%s","_serializedConfigurationType":"%s"});`, stubSerializedConfig, stubSerializedConfigType)
+	b.WriteString(`</script></body></html>`)
 	return b.String()
 }
 
@@ -96,40 +103,27 @@ func TestPostFormMultipartOverridesRawFieldsWithCallerValues(t *testing.T) {
 	}
 }
 
-// TestUploadFilePostsTheUploadTrigger pins the submit button the page needs:
-// WebForms runs hidUploadDoc's handler only when the button is posted.
+// TestUploadFilePostsTheUploadTrigger pins the submit the upload page needs:
+// WebForms runs hidUploadDoc's handler only when that button is posted, and the
+// submit carries the staged file's identity rather than the bytes - the page's
+// own hidden values go as they are, because the contribution is bound by the
+// query string (bd etsi-5xy).
 func TestUploadFilePostsTheUploadTrigger(t *testing.T) {
-	var uploadValues map[string][]string
 	mux := http.NewServeMux()
-	mux.HandleFunc("/ngppapp/ContributionCreation.aspx", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/html")
-		fmt.Fprint(w, formHTMLWith(map[string]string{"hidFkMeeting": "82821", "hidddlCommitte": "275"})+
-			`<a id="Tabs_TabGeneral_hlinkFile" href="https://docbox.etsi.org/report.pdf">f</a>`)
+	chain := newUploadChainStub(t, map[string]string{
+		"hidContributionId": "0", "hidAction": "0", "hidFileName": "",
 	})
-	mux.HandleFunc("/ngppapp/ContributionUpload.aspx", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/html")
-		if r.Method == http.MethodGet {
-			fmt.Fprint(w, uploadFormHTMLWith(map[string]string{
-				"hidContributionId": "0", "hidAction": "0", "hidFileName": "",
-			}))
-			return
-		}
-		if err := r.ParseMultipartForm(1 << 20); err != nil {
-			t.Errorf("ParseMultipartForm: %v", err)
-			return
-		}
-		uploadValues = r.MultipartForm.Value
-		fmt.Fprint(w, `<html><body><form action="./ContributionUpload.aspx?TBID=275" method="post" enctype="multipart/form-data"></form></body></html>`)
-	})
+	// The portal records the write: its page gains an upload event.
+	page := &contributionPage{link: "https://docbox.etsi.org/report.pdf"}
+	installContributionPage(mux, t, chain, page)
+	chain.install(mux)
 	client := newTestPortalClient(t, mux)
 
 	if err := client.TDocs().UploadFile(339450, "report.docx", strings.NewReader("x")); err != nil {
 		t.Fatalf("UploadFile: %v", err)
 	}
-	if _, ok := uploadValues["hidUploadDoc"]; !ok {
-		t.Error("upload POST omits hidUploadDoc - the page's submit button that triggers the handler")
-	}
-	if got := uploadValues["hidContributionId"]; len(got) != 1 || got[0] != "339450" {
-		t.Errorf("hidContributionId = %q, want exactly [\"339450\"]", got)
+	chain.assertChain(t, "339450")
+	if got := chain.submitForm.Get("hidContributionId"); got != "0" {
+		t.Errorf("submit hidContributionId = %q, want the page's own value (the query string binds the contribution)", got)
 	}
 }

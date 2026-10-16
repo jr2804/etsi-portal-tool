@@ -41,6 +41,11 @@ type stubPortal struct {
 	handlers map[string]http.HandlerFunc
 }
 
+// stubPortalUploaded flips when the upload chain submits, so the contribution
+// page records the write the way the portal does - the upload check needs an
+// observable change to accept (bd etsi-hro).
+var stubPortalUploaded bool
+
 func (sp *stubPortal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h, ok := sp.handlers[r.URL.Path]
 	if !ok {
@@ -65,6 +70,25 @@ type stubDeps struct {
 
 const meetingsSvc = "/webservices/Rest/Meetings.svc"
 
+// uploadPageHTML is the upload page as the portal serves it, carrying the
+// RadAsyncUpload control's own configuration: the staging request is built from
+// it, and a page without it is not an upload page (bd etsi-5xy).
+func uploadPageHTML() string {
+	return `<html><body><form name="form1" method="post" action="./ContributionUpload.aspx?TBID=275" id="form1" enctype="multipart/form-data">` +
+		`<input type="hidden" name="hidContributionId" value="0"/>` +
+		`<input type="hidden" name="hidFileName" value=""/>` +
+		`</form><script type="text/javascript">` +
+		`Sys.WebForms.PageRequestManager._initialize('SearchFormScriptManager1', 'form1', ['tdivReloadFileNamePanel','','tRadAjaxManager1SU','']);` +
+		`$create(Telerik.Web.UI.RadAsyncUpload, {"_handlerUrl":"/ngppapp/Telerik.Web.UI.WebResource.axd?type=rau",` +
+		`"_serializedConfiguration":"stub-config","_serializedConfigurationType":"stub-config-type"});` +
+		`</script></body></html>`
+}
+
+// rauStageReply is what the staging handler answers with: the staged file's
+// identity plus the token the postback carries back.
+const rauStageReply = `{"fileInfo":{"FileName":"report.docx","ContentType":"application/octet-stream",` +
+	`"ContentLength":5,"DateJson":"2026-10-16T00:00:00.000Z","Index":0}, "metaData":"mcp-stub-token"}`
+
 // newStubDeps builds Deps whose portal client is redirected to a stub server.
 // The stub serves canned success responses for every endpoint the tools use.
 // The contribution portlet branches by query: searchText requests (UID
@@ -73,6 +97,7 @@ const meetingsSvc = "/webservices/Rest/Meetings.svc"
 // their error-path coverage. Individual tests may override d.portal.handlers
 // entries before invoking tools.
 func newStubDeps(t *testing.T) *stubDeps {
+	stubPortalUploaded = false
 	t.Helper()
 	t.Setenv(config.EnvHome, t.TempDir())
 
@@ -115,8 +140,29 @@ func newStubDeps(t *testing.T) *stubDeps {
 			fmt.Fprint(w, `["CREATE_MEETING"]`)
 		},
 		"/ngppapp/ContributionUpload.aspx": func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "text/html")
-			fmt.Fprint(w, `<html><body><form action="ContributionUpload.aspx" method="post"></form></body></html>`)
+			switch {
+			case r.Method == http.MethodGet:
+				w.Header().Set("Content-Type", "text/html")
+				fmt.Fprint(w, uploadPageHTML())
+			case strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data"):
+				// The submit: the staged file's identity, never the bytes. The
+				// portal records the write on the contribution page.
+				stubPortalUploaded = true
+				w.Header().Set("Content-Type", "text/html")
+				fmt.Fprint(w, uploadPageHTML())
+			default:
+				// The control's own registration postback (RadAjax pipe response).
+				w.Header().Set("Content-Type", "text/plain")
+				fmt.Fprint(w, "1|#||4|0|hiddenField|__VIEWSTATE|refreshed-vs|0|hiddenField|__EVENTVALIDATION|refreshed-ev|")
+			}
+		},
+		"/ngppapp/Telerik.Web.UI.WebResource.axd": func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			fmt.Fprint(w, rauStageReply)
+		},
+		"/ngppapp/Telerik.RadUploadProgressHandler.ashx": func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/plain")
+			fmt.Fprint(w, "var rawProgressData = {InProgress:false,ProgressCounters:false};")
 		},
 		meetingsSvc + "/GetRoles": func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
@@ -208,8 +254,13 @@ func newStubDeps(t *testing.T) *stubDeps {
 			// GET serves both consumers: the docbox viewer link
 			// (etsi_documents_url/download) and the ASPX edit-view form
 			// (tdoc create/edit/show; hidFkMeeting drives the permission gate).
+			uploadRow := ""
+			if stubPortalUploaded {
+				uploadRow = `<table><tr><td>2026-10-16 09:00 GMT</td><td>Contribution <b>Uploaded</b></td></tr></table>`
+			}
 			fmt.Fprint(w, `<html><body>`+
 				`<a id="Tabs_TabGeneral_hlinkFile" href="https://docbox.etsi.org/docbox/tdoc-339450.pdf">file</a>`+
+				uploadRow+
 				`<form action="ContributionCreation.aspx" method="post">`+
 				`<input type="hidden" name="hidFkMeeting" value="1"/>`+
 				`<input type="hidden" name="hidddlCommitte" value="275"/>`+
@@ -813,10 +864,9 @@ func TestTDocCreateIdentityErrorPropagates(t *testing.T) {
 	}
 }
 
-// TestTDocUploadSendsFileAsMultipart: upload streams the local file as the
-// RadAsyncUpload control's own file part (RadUploadContributionfile0, not the
-// control id) with the path's base name, and fetches the upload page with the
-// contribution bound in the query string.
+// TestTDocUploadSendsFileAsMultipart: the MCP upload runs the same staged chain
+// as the CLI - the bytes go to RadAsyncUpload's handler under its own parts, and
+// the submit carries the staged file's identity with no file part at all.
 func TestTDocUploadSendsFileAsMultipart(t *testing.T) {
 	d := newStubDeps(t)
 	dir := t.TempDir()
@@ -828,23 +878,43 @@ func TestTDocUploadSendsFileAsMultipart(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var gotFilename, gotContribID, gotSelected, gotPrimaryKeys string
+	var gotFilename, gotSelected, gotPrimaryKeys, gotClientState string
+	var stagedBytes int
+	var submitHasFile bool
+	d.portal.handlers["/ngppapp/Telerik.Web.UI.WebResource.axd"] = func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if err := r.ParseMultipartForm(1 << 20); err != nil {
+			t.Errorf("ParseMultipartForm: %v", err)
+		} else {
+			gotFilename = r.FormValue("fileName")
+			if fh, ok := r.MultipartForm.File["file"]; ok && len(fh) > 0 {
+				stagedBytes = int(fh[0].Size)
+			}
+		}
+		fmt.Fprint(w, rauStageReply)
+	}
 	d.portal.handlers["/ngppapp/ContributionUpload.aspx"] = func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/html")
-		if r.Method == http.MethodPost {
+		switch {
+		case r.Method == http.MethodGet:
+			gotSelected = r.URL.Query().Get("selected")
+			gotPrimaryKeys = r.URL.Query().Get("primarykeys")
+			w.Header().Set("Content-Type", "text/html")
+			fmt.Fprint(w, uploadPageHTML())
+		case strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data"):
 			if err := r.ParseMultipartForm(1 << 20); err != nil {
 				t.Errorf("ParseMultipartForm: %v", err)
 			} else {
-				gotContribID = r.PostForm.Get("hidContributionId")
-				if fh, ok := r.MultipartForm.File["RadUploadContributionfile0"]; ok && len(fh) > 0 {
-					gotFilename = fh[0].Filename
-				}
+				gotClientState = r.PostForm.Get("RadUploadContribution_ClientState")
+				submitHasFile = len(r.MultipartForm.File) > 0
 			}
-		} else {
-			gotSelected = r.URL.Query().Get("selected")
-			gotPrimaryKeys = r.URL.Query().Get("primarykeys")
+			// The portal records the write on the contribution page.
+			stubPortalUploaded = true
+			w.Header().Set("Content-Type", "text/html")
+			fmt.Fprint(w, uploadPageHTML())
+		default:
+			w.Header().Set("Content-Type", "text/plain")
+			fmt.Fprint(w, "1|#||4|0|hiddenField|__VIEWSTATE|refreshed-vs|0|hiddenField|__EVENTVALIDATION|refreshed-ev|")
 		}
-		fmt.Fprint(w, `<html><body><form action="ContributionUpload.aspx" method="post"></form></body></html>`)
 	}
 
 	tool := toolByName(t, d.registry(), "etsi_tdoc_upload")
@@ -855,17 +925,23 @@ func TestTDocUploadSendsFileAsMultipart(t *testing.T) {
 	if !strings.Contains(out, `"uploaded":true`) || !strings.Contains(out, `"filename":"report.docx"`) {
 		t.Errorf("output = %q, want uploaded:true and filename report.docx", out)
 	}
-	if gotFilename != "report.docx" {
-		t.Errorf("multipart filename = %q, want report.docx", gotFilename)
-	}
-	if gotContribID != "339450" {
-		t.Errorf("multipart hidContributionId = %q, want 339450", gotContribID)
-	}
 	// The upload page binds its contribution from the query string; without
 	// selected/primarykeys the server renders its "No contribution Id found"
 	// page with no upload control and the file can never attach.
 	if gotSelected != "339450" || gotPrimaryKeys != "339450" {
 		t.Errorf("upload page query selected=%q primarykeys=%q, want both 339450", gotSelected, gotPrimaryKeys)
+	}
+	if gotFilename != "report.docx" {
+		t.Errorf("staging fileName = %q, want report.docx", gotFilename)
+	}
+	if stagedBytes != len("hello") {
+		t.Errorf("staged bytes = %d, want %d", stagedBytes, len("hello"))
+	}
+	if !strings.Contains(gotClientState, "mcp-stub-token") {
+		t.Errorf("submit client state = %q, want the staging token in it", gotClientState)
+	}
+	if submitHasFile {
+		t.Error("the submit carries a file part; the bytes belong to the staging request alone")
 	}
 	if d.ensureCalls != 1 {
 		t.Errorf("EnsureSession calls = %d, want 1", d.ensureCalls)

@@ -254,10 +254,9 @@ func TestCreateTDocMeetingLookupFailureEmptyLabel(t *testing.T) {
 }
 
 func TestUploadFileURLBindsContributionAndCommitteeTBID(t *testing.T) {
-	// The upload URL must carry the contribution in the query string
-	// (selected/primarykeys — what actually binds it) with the TBID read from
+	// The upload page must carry the contribution in its query string
+	// (selected/primarykeys - what actually binds it) with the TBID read from
 	// the contribution's ContributionCreation form, NOT a hardcoded 275.
-	var gotUploadTBID, gotSelected, gotPrimaryKeys string
 	mux := http.NewServeMux()
 	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetPermissions", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -266,30 +265,18 @@ func TestUploadFileURLBindsContributionAndCommitteeTBID(t *testing.T) {
 		t.Errorf("unexpected GetPermissions call: TDoc mutations must not gate on it")
 		http.Error(w, "no gate expected", http.StatusInternalServerError)
 	})
-	mux.HandleFunc("/ngppapp/ContributionCreation.aspx", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/html")
-		// ERM committee (260), not STQ (275).
-		fmt.Fprint(w, formHTMLWith(map[string]string{"hidFkMeeting": "82821", "hidddlCommitte": "260"})+
-			`<a id="Tabs_TabGeneral_hlinkFile" href="https://docbox.etsi.org/report.pdf">f</a>`)
-	})
-	mux.HandleFunc("/ngppapp/ContributionUpload.aspx", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/html")
-		if r.Method == http.MethodGet {
-			gotUploadTBID = r.URL.Query().Get("TBID")
-			gotSelected = r.URL.Query().Get("selected")
-			gotPrimaryKeys = r.URL.Query().Get("primarykeys")
-		}
-		fmt.Fprint(w, `<html><body><form action="ContributionUpload.aspx" method="post"></form></body></html>`)
-	})
+	chain := newUploadChainStub(t, map[string]string{"hidContributionId": "0"})
+	// ERM committee (260), not STQ (275); the portal records the write.
+	page := &contributionPage{link: "https://docbox.etsi.org/report.pdf", committee: "260", meeting: "82821"}
+	installContributionPage(mux, t, chain, page)
+	chain.install(mux)
 	client := newTestPortalClient(t, mux)
 
 	if err := client.TDocs().UploadFile(339460, "report.docx", strings.NewReader("x")); err != nil {
 		t.Fatalf("UploadFile: %v", err)
 	}
-	if gotUploadTBID != "260" {
-		t.Errorf("upload GET TBID = %q, want 260 (derived from contribution form)", gotUploadTBID)
-	}
-	if gotSelected != "339460" || gotPrimaryKeys != "339460" {
-		t.Errorf("upload GET selected=%q primarykeys=%q, want both 339460 (the query string binds the contribution)", gotSelected, gotPrimaryKeys)
+	chain.assertChain(t, "339460")
+	if got := chain.pageQueries[0].Get("TBID"); got != "260" {
+		t.Errorf("upload page TBID = %q, want 260 (derived from contribution form)", got)
 	}
 }

@@ -16,15 +16,20 @@ import (
 func TestUploadFileWithTitleSetsUploadsRestores(t *testing.T) {
 	var order []string
 	edits := []map[string]string{}
-	var uploadFilename, uploadSelected, uploadPrimaryKeys string
+	var uploaded bool
 
 	mux := http.NewServeMux()
 	formFor := func(title string) string {
+		row := ""
+		if uploaded {
+			row = `<table><tr><td>2026-10-16 09:00 GMT</td><td>Contribution <b>Uploaded</b></td></tr></table>`
+		}
 		return `<html><body><form action="ContributionCreation.aspx" method="post">` +
 			`<input type="hidden" name="hidTitle" value="` + title + `"/>` +
 			`<input type="hidden" name="hidFkMeeting" value="84544"/>` +
 			`<input type="hidden" name="hidddlCommitte" value="275"/>` +
-			`</form><a id="Tabs_TabGeneral_hlinkFile" href="https://docbox.etsi.org/report.pdf">f</a></body></html>`
+			`</form><a id="Tabs_TabGeneral_hlinkFile" href="https://docbox.etsi.org/report.pdf">f</a>` + row +
+			`</body></html>`
 	}
 	mux.HandleFunc("/ngppapp/ContributionCreation.aspx", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost {
@@ -50,21 +55,12 @@ func TestUploadFileWithTitleSetsUploadsRestores(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprint(w, `[]`)
 	})
-	mux.HandleFunc("/ngppapp/ContributionUpload.aspx", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodPost {
-			if err := r.ParseMultipartForm(1 << 20); err != nil {
-				t.Errorf("ParseMultipartForm: %v", err)
-			} else if fh, ok := r.MultipartForm.File["RadUploadContributionfile0"]; ok && len(fh) > 0 {
-				uploadFilename = fh[0].Filename
-			}
-			order = append(order, "upload")
-			fmt.Fprint(w, `<html><body><form action="ContributionUpload.aspx" method="post"></form></body></html>`)
-			return
-		}
-		uploadSelected = r.URL.Query().Get("selected")
-		uploadPrimaryKeys = r.URL.Query().Get("primarykeys")
-		fmt.Fprint(w, `<html><body><form action="ContributionUpload.aspx" method="post" enctype="multipart/form-data"></form></body></html>`)
-	})
+	chain := newUploadChainStub(t, map[string]string{"hidContributionId": "0"})
+	chain.onSubmit = func() {
+		order = append(order, "upload")
+		uploaded = true
+	}
+	chain.install(mux)
 
 	client := newTestPortalClient(t, mux)
 
@@ -91,14 +87,7 @@ func TestUploadFileWithTitleSetsUploadsRestores(t *testing.T) {
 	if edits[1]["hidTitle"] != "Considerations on a possible ETSI Plugtests event for Bluetooth LE Audio" {
 		t.Errorf("restored title = %q, want the original", edits[1]["hidTitle"])
 	}
-	// The bytes must ride in the RadAsyncUpload control's own file part, and the
-	// page must be fetched with the contribution bound in its query string.
-	if uploadFilename != "report.docx" {
-		t.Errorf("multipart file part filename = %q, want report.docx", uploadFilename)
-	}
-	if uploadSelected != "345607" || uploadPrimaryKeys != "345607" {
-		t.Errorf("upload page query selected=%q primarykeys=%q, want both 345607", uploadSelected, uploadPrimaryKeys)
-	}
+	chain.assertChain(t, "345607")
 }
 
 // An empty-after-sanitising slug title is refused before anything is sent.

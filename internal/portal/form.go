@@ -494,6 +494,14 @@ func (s *FormService) PostFormMultipart(form *ASPXForm, extraFields map[string]s
 
 	w.Close()
 
+	// Development aid, like the urlencoded path's: the exact multipart body a
+	// rejected postback carried is the only way to see which field the server
+	// read as wrong (a submit is answered with the page's own error alert, not a
+	// status code).
+	if dumpPath := os.Getenv("ETSI_DEBUG_POST_BODY"); dumpPath != "" {
+		_ = os.WriteFile(dumpPath, buf.Bytes(), 0o600)
+	}
+
 	req, err := http.NewRequest(http.MethodPost, action, &buf)
 	if err != nil {
 		return nil, fmt.Errorf("creating multipart POST request: %w", err)
@@ -522,6 +530,77 @@ func (s *FormService) PostFormMultipart(form *ASPXForm, extraFields map[string]s
 	}
 
 	return parseForm(respBody, action)
+}
+
+// MultipartPart is one part of a caller-built multipart body. The order is the
+// caller's, because Telerik's upload handler expects its own parts by name in
+// the body it is handed (bd etsi-5xy: it answers 500 "Index was outside the
+// bounds of the array" when the serialized-configuration part is missing).
+type MultipartPart struct {
+	Name  string
+	Value []byte
+	// FileName marks the part as a file part; Go then writes
+	// `filename="..."` and Content-Type: application/octet-stream, which is
+	// what the control's own upload request carries.
+	FileName string
+}
+
+// PostMultipartParts POSTs a caller-built multipart/form-data body to any URL
+// and returns the raw response. Unlike PostFormMultipart it carries no ASP.NET
+// state and no page fields: the upload handler is not a WebForms page.
+func (s *FormService) PostMultipartParts(pageURL string, parts []MultipartPart) ([]byte, error) {
+	var buf bytes.Buffer
+	w := multipart.NewWriter(&buf)
+	for _, part := range parts {
+		if part.FileName != "" {
+			fw, err := w.CreateFormFile(part.Name, part.FileName)
+			if err != nil {
+				return nil, fmt.Errorf("creating file part %q: %w", part.Name, err)
+			}
+			if _, err := fw.Write(part.Value); err != nil {
+				return nil, fmt.Errorf("writing file part %q: %w", part.Name, err)
+			}
+			continue
+		}
+		if err := w.WriteField(part.Name, string(part.Value)); err != nil {
+			return nil, fmt.Errorf("writing part %q: %w", part.Name, err)
+		}
+	}
+	if err := w.Close(); err != nil {
+		return nil, fmt.Errorf("closing the multipart body: %w", err)
+	}
+
+	req, err := http.NewRequest(http.MethodPost, pageURL, &buf)
+	if err != nil {
+		return nil, fmt.Errorf("creating multipart POST request: %w", err)
+	}
+	s.client.SetUserAgent(req)
+	req.Header.Set("Content-Type", w.FormDataContentType())
+	req.Header.Set("Accept", "application/json, text/javascript, */*; q=0.01")
+
+	resp, err := s.client.auth.HTTP.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("POST %s: %w", pageURL, err)
+	}
+	defer resp.Body.Close()
+
+	respBody, err := io.ReadAll(io.LimitReader(resp.Body, 10<<20))
+	if err != nil {
+		return nil, fmt.Errorf("reading response: %w", err)
+	}
+	dumpPostResponse(pageURL, respBody)
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("POST %s: HTTP %d (response: %s)", pageURL, resp.StatusCode, truncate(string(respBody), 200))
+	}
+	return respBody, nil
+}
+
+// PostFormMultipartFields submits the multipart postback the upload page itself
+// makes once its file is staged: the same body a browser sends, without any
+// file part - the bytes went through the staging handler instead, so the
+// postback carries only the staged file's identity (bd etsi-5xy).
+func (s *FormService) PostFormMultipartFields(form *ASPXForm, extraFields map[string]string) (*ASPXForm, error) {
+	return s.PostFormMultipart(form, extraFields, "", "", nil)
 }
 
 // GetRawField retrieves a raw hidden field value from the form.

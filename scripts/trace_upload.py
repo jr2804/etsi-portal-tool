@@ -106,7 +106,7 @@ class Traffic:
     #: `file` is deliberately absent - its value is the document itself.
     KEEP_VALUE = re.compile(
         r"^(hid|RadUpload|__EVENTTARGET|__EVENTARGUMENT|"
-        r"rauPostData|metadata|fileName|contentType|lastModifiedDate)$"
+        r"SearchFormScriptManager1|rauPostData|metadata|fileName|contentType|lastModifiedDate)$"
     )
     VALUE_MAX = 2100
     BODY_MAX = 4000

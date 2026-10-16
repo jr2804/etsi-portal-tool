@@ -48,9 +48,9 @@ func TestGetTDocMetadataCuratedSubset(t *testing.T) {
 
 // TestUploadFilePathUsesBaseName: the stored filename is the path's base name
 // (both separators), the upload page is fetched with the contribution bound in
-// the query string, and the multipart POST carries it under the RadAsyncUpload
-// control's own file part plus the contribution ID. The file is opened before
-// any portal traffic, so a missing file makes no HTTP calls.
+// the query string, and the bytes themselves go to the control's staging handler
+// with that base name - the submit carries no file part (bd etsi-5xy). The file
+// is opened before any portal traffic, so a missing file makes no HTTP calls.
 func TestUploadFilePathUsesBaseName(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "sub", "report.docx")
@@ -58,8 +58,6 @@ func TestUploadFilePathUsesBaseName(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	posts := 0
-	var gotFilename, gotContribID, gotUploadTBID, gotSelected, gotPrimaryKeys string
 	mux := http.NewServeMux()
 	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetPermissions", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -68,30 +66,10 @@ func TestUploadFilePathUsesBaseName(t *testing.T) {
 		t.Errorf("unexpected GetPermissions call: TDoc mutations must not gate on it")
 		http.Error(w, "no gate expected", http.StatusInternalServerError)
 	})
-	mux.HandleFunc("/ngppapp/ContributionCreation.aspx", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/html")
-		fmt.Fprint(w, formHTMLWith(map[string]string{"hidFkMeeting": "82821", "hidddlCommitte": "275"})+
-			`<a id="Tabs_TabGeneral_hlinkFile" href="https://docbox.etsi.org/report.pdf">f</a>`)
-	})
-	mux.HandleFunc("/ngppapp/ContributionUpload.aspx", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/html")
-		if r.Method == http.MethodPost {
-			posts++
-			if err := r.ParseMultipartForm(1 << 20); err != nil {
-				t.Errorf("ParseMultipartForm: %v", err)
-			} else {
-				gotContribID = r.PostForm.Get("hidContributionId")
-				if fh, ok := r.MultipartForm.File["RadUploadContributionfile0"]; ok && len(fh) > 0 {
-					gotFilename = fh[0].Filename
-				}
-			}
-		} else {
-			gotUploadTBID = r.URL.Query().Get("TBID")
-			gotSelected = r.URL.Query().Get("selected")
-			gotPrimaryKeys = r.URL.Query().Get("primarykeys")
-		}
-		fmt.Fprint(w, `<html><body><form action="ContributionUpload.aspx" method="post"></form></body></html>`)
-	})
+	chain := newUploadChainStub(t, map[string]string{"hidContributionId": "0"})
+	page := &contributionPage{link: "https://docbox.etsi.org/report.pdf"}
+	installContributionPage(mux, t, chain, page)
+	chain.install(mux)
 	client := newTestPortalClient(t, mux)
 
 	filename, err := client.TDocs().UploadFilePath(339450, path)
@@ -101,21 +79,19 @@ func TestUploadFilePathUsesBaseName(t *testing.T) {
 	if filename != "report.docx" {
 		t.Errorf("filename = %q, want report.docx", filename)
 	}
-	if posts != 1 {
-		t.Fatalf("upload POSTs = %d, want 1", posts)
+	chain.assertChain(t, "339450")
+	if got := chain.pageQueries[0].Get("TBID"); got != "275" {
+		t.Errorf("upload page TBID = %q, want 275 (derived from contribution form)", got)
 	}
-	if gotFilename != "report.docx" {
-		t.Errorf("multipart filename = %q, want report.docx", gotFilename)
+	for _, part := range chain.stageParts {
+		if part.Name == "file" {
+			if part.Size != len("hello") {
+				t.Errorf("staged bytes = %d, want %d (the file's own content)", part.Size, len("hello"))
+			}
+			return
+		}
 	}
-	if gotContribID != "339450" {
-		t.Errorf("multipart hidContributionId = %q, want 339450", gotContribID)
-	}
-	if gotUploadTBID != "275" {
-		t.Errorf("upload GET TBID = %q, want 275 (derived from contribution form)", gotUploadTBID)
-	}
-	if gotSelected != "339450" || gotPrimaryKeys != "339450" {
-		t.Errorf("upload GET selected=%q primarykeys=%q, want both 339450 (the query string binds the contribution)", gotSelected, gotPrimaryKeys)
-	}
+	t.Error("no file part was staged")
 }
 
 func TestUploadFilePathMissingFileNoTraffic(t *testing.T) {

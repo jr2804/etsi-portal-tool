@@ -2,7 +2,6 @@
 package portal
 
 import (
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -581,105 +580,141 @@ func (s *TDocService) GetTDocMetadata(contributionID int) (map[string]string, er
 }
 
 // UploadFile uploads a file to an existing TDoc/contribution.
-// Uses the existing form engine's UploadFile method.
 //
-// The upload page binds its contribution from the QUERY STRING, exactly as the
-// portal's own UI opens it: openRadWinUpload() on ContributionCreation.aspx
-// builds ContributionUpload.aspx?reloadAfter=true&selected=<id>&primarykeys=<id>.
-// Fetching the page with TBID alone binds nothing — it answers with its "No
-// contribution Id found. Please select a contribution before uploading a file."
-// page and renders no RadAsyncUpload control at all, so a file posted to it can
-// never attach (verified live 2026-10-16; TBID still rides along because the
-// page is rendered per committee, and the render is identical whether TBID
-// matches the contribution's committee, names another one, or is absent).
+// Two things about this page are invisible from the served HTML, and both were
+// verified live (2026-10-16, bd etsi-5xy; written up in
+// docs/architecture/portal-protocol.md):
 //
-// The file part name is the RadAsyncUpload file input's own name, <control
-// id>file<index> — RadUploadContributionfile0 — not the control id that
-// $find("RadUploadContribution") looks up. Posting the control id registers no
-// file at all (verified live 2026-10-16 against the rendered DOM).
+//   - The contribution is bound by the QUERY STRING, exactly as the portal's own
+//     openRadWinUpload() opens the page. Fetched with TBID alone the server
+//     answers its "No contribution Id found. Please select a contribution before
+//     uploading a file." page and renders no upload control at all.
+//   - The bytes never travel in the form. RadAsyncUpload stages them through its
+//     own handler first, and the postback carries only the staged file's
+//     identity - a file posted in the form multipart is accepted and attached to
+//     nothing.
 //
-// The portal can accept the multipart POST and still not attach the file
-// (observed live on a Reserved contribution, bd etsi-bp6: the upload page
-// answered 200 with an ordinary form and the file never appeared). So the
-// POST alone is not success — after it, the contribution page is re-read and
-// the file link checked (the same parse the download manifest uses; the link
-// exists exactly when the portal linked a payload). A missing link fails
-// loudly instead of reporting a success that did not happen.
+// The chain is: fetch the bound page, stage the bytes, register the staged file
+// with the page (the control's own callback, which mints the published name),
+// submit the staged file's identity. The portal can accept every step and still
+// not attach anything, so the contribution page is re-read afterwards and its
+// file link required (bd etsi-bp6).
 func (s *TDocService) UploadFile(contributionID int, filename string, fileContent io.Reader) error {
-	// The contribution form carries the committee TBID, which the upload page
-	// needs (it is rendered per committee).
-	form, err := s.fetchCreationForm(contributionID)
+	// The contribution page carries the committee TBID the upload page is rendered
+	// with, and its own record of the payload: a write the portal drops leaves that
+	// record untouched, which is the signal the success check needs (bd etsi-hro).
+	creationURL := ContributionViewerURL(strconv.Itoa(contributionID))
+	creationHTML, err := s.client.doGetHTML(creationURL)
 	if err != nil {
 		return fmt.Errorf("fetching contribution %d: %w", contributionID, err)
+	}
+	form, err := parseForm(creationHTML, creationURL)
+	if err != nil {
+		return fmt.Errorf("parsing contribution %d: %w", contributionID, err)
+	}
+	before, err := uploadIdentityFromHTML(creationHTML)
+	if err != nil {
+		return err
 	}
 	tbid, err := tbidFromForm(form, contributionID)
 	if err != nil {
 		return err
 	}
 
-	// Fetch the upload form with the contribution bound in the query string
-	// (see the method comment): selected/primarykeys bind it, TBID keeps the
-	// per-committee context the page has always been fetched with.
-	uploadURL := fmt.Sprintf(
-		"https://portal.etsi.org/ngppapp/ContributionUpload.aspx?reloadAfter=true&selected=%d&primarykeys=%d&TBID=%d",
-		contributionID, contributionID, tbid)
-	uploadForm, err := s.client.Forms().FetchForm(uploadURL)
-	if err != nil {
-		return fmt.Errorf("fetching upload form: %w", err)
-	}
-
-	// Build extra fields
-	extraFields := map[string]string{
-		"hidContributionId": fmt.Sprintf("%d", contributionID),
-		"hidAction":         "UPLOAD",
-		"hidFileName":       filename,
-		// The upload page's own trigger is an <input type="submit"
-		// name="hidUploadDoc" value="">; WebForms runs a button's handler only
-		// when the button itself is posted, the same rule as the save trigger
-		// hidSaveButton (verified live for saves). The button's value is empty,
-		// so an empty string is the value to post.
-		"hidUploadDoc":                  "",
-		"hidIsForced":                   "0",
-		"hidIsLate":                     "0",
-		"hidToggleValue":                "0",
-		"hisIsFlagClicked":              "0",
-		"hidImageValue":                 "0",
-		"hidNotifyOnUpload":             "0",
-		"hidCurrentUserId":              "0",
-		"hidOldMainContact":             "0",
-		"hidTbId":                       "0",
-		"hidContributionUID":            "0",
-		"hidMainContactCc":              "0",
-		"hidMainContacttxtPersonalNote": "0",
-		"hidMainContactNotification":    "0",
-		"hidMainContactEdit":            "0",
-		"hidLateContribId":              "0",
-		"hidLateContribMeetingId":       "0",
-	}
-
-	// Read the file content
+	// Read the file content before any portal traffic, so a missing or
+	// unreadable file cannot leave a half-finished upload behind.
 	fileData, err := io.ReadAll(fileContent)
 	if err != nil {
 		return fmt.Errorf("reading file content: %w", err)
 	}
 
-	// Post the bytes as the RadAsyncUpload control's own file part (see the
-	// method comment); the control id is not a field name and registers nothing.
-	const uploadFileField = "RadUploadContributionfile0"
-	_, err = s.client.Forms().PostFormMultipart(uploadForm, extraFields, uploadFileField, filename, fileData)
+	uploadURL := radUploadPageURL(contributionID, tbid)
+	pageHTML, err := s.client.doGetHTML(uploadURL)
 	if err != nil {
+		return fmt.Errorf("fetching upload page: %w", err)
+	}
+	stageCfg, err := parseRadAsyncConfig(string(pageHTML))
+	if err != nil {
+		return fmt.Errorf("reading the upload control's configuration from %s: %w", uploadURL, err)
+	}
+	uploadForm, err := parseForm(pageHTML, uploadURL)
+	if err != nil {
+		return fmt.Errorf("parsing the upload form: %w", err)
+	}
+	// 1. Stage the bytes with the control's own handler. The postback cannot
+	// carry them: it only names what the handler accepted.
+	staged, err := s.stageUpload(stageCfg, filename, fileData, time.Now())
+	if err != nil {
+		return err
+	}
+	clientState, err := staged.clientState()
+	if err != nil {
+		return err
+	}
+
+	// 2. Register the staged file with the page: the control's own callback,
+	// which mints the published file name and extension, and whose reply carries
+	// the refreshed viewstate the submit then uses. The upload id the control
+	// generates client-side names the progress poll, the registration and the
+	// submit alike.
+	_, scriptValue, ok := scriptManagerField(string(pageHTML), "btnReloadFileName")
+	if !ok {
+		return fmt.Errorf("the upload page carries no ScriptManager client configuration (_initialize)")
+	}
+	radUrid := newRadUrid()
+	actionURL := uploadForm.Action
+	if actionURL == "" {
+		actionURL = uploadURL
+	}
+	pageURL, err := withRadUrid(actionURL, radUrid)
+	if err != nil {
+		return err
+	}
+	uploadForm.Action = pageURL
+	// The control's JS polls the progress handler between staging and the submit;
+	// without that poll the server refuses the submit (see pollUploadProgress).
+	if err := s.pollUploadProgress(stageCfg, radUrid); err != nil {
+		return err
+	}
+	if err := s.registerStagedUpload(uploadForm, pageURL, scriptValue); err != nil {
+		return err
+	}
+
+	// 3. Submit the staged file's identity: the page's own trigger, the entry the
+	// control just registered, and no file part at all. The page's own hidden
+	// values are posted as they are - the contribution comes from the query
+	// string, and the browser posts zeros for hidContributionId/hidAction. The two
+	// event fields go out EMPTY and present, as the browser sends them: the
+	// server's upload handler reads them, and a submit without them is answered
+	// with the page's own "An Error occured during upload !" (verified live).
+	if _, err := s.client.Forms().PostFormMultipartFields(uploadForm, map[string]string{
+		"RadUploadContribution_ClientState": clientState,
+		"hidFileName":                       filename,
+		"hidUploadDoc":                      "",
+		"__EVENTTARGET":                     "",
+		"__EVENTARGUMENT":                   "",
+	}); err != nil {
 		return fmt.Errorf("uploading file: %w", err)
 	}
 
-	// Verify the file actually landed: re-read the contribution page and
-	// require its file link. ErrNoPayload means the portal dropped the
-	// upload; any other failure means we could not verify (report it, never
-	// claim success on the transport alone).
-	if _, verr := s.client.Documents().ResolveDocboxURL(strconv.Itoa(contributionID)); verr != nil {
-		if errors.Is(verr, ErrNoPayload) {
-			return fmt.Errorf("the portal accepted the upload POST but contribution %d carries no file - the upload was dropped; inspect the contribution page (ContributionCreation.aspx?primarykeys=%d) before retrying", contributionID, contributionID)
-		}
-		return fmt.Errorf("uploaded, but verifying the contribution page failed: %w", verr)
+	// Verify the write landed: re-read the contribution page and require both its
+	// file link (bd etsi-bp6) and a change the portal recorded (bd etsi-hro). The
+	// portal answers an upload it refuses with HTTP 200 and its own "An error
+	// occured during upload" page, so a payload that already exists - the
+	// replacement case - is exactly where a status code lies.
+	afterHTML, err := s.client.doGetHTML(creationURL)
+	if err != nil {
+		return fmt.Errorf("uploaded, but verifying the contribution page failed: %w", err)
+	}
+	after, err := uploadIdentityFromHTML(afterHTML)
+	if err != nil {
+		return fmt.Errorf("uploaded, but verifying the contribution page failed: %w", err)
+	}
+	if after.Link == "" {
+		return fmt.Errorf("the portal accepted the upload POST but contribution %d carries no file - the upload was dropped; inspect the contribution page (ContributionCreation.aspx?primarykeys=%d) before retrying", contributionID, contributionID)
+	}
+	if !before.advanced(after) {
+		return fmt.Errorf("the portal answered the upload but contribution %d is unchanged: the published file is still %q and its upload history gained no entry, so the portal ignored the write; inspect the contribution page (ContributionCreation.aspx?primarykeys=%d) before retrying", contributionID, after.Link, contributionID)
 	}
 
 	return nil
