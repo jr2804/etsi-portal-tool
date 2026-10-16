@@ -360,7 +360,9 @@ explicit authorization for that change. `CreateRevision` therefore checks the ta
 meeting's age — the revise form carries `hidFkMeeting`, and `Meetings.svc/GetMeetings`
 answers with the dates — and returns an advisory in `TDocRevision.Warning` saying
 which side of the window the target is on, or that the age could not be determined.
-It warns and never blocks: the exit code is unaffected.
+It warns and never blocks: the exit code is unaffected. The comparison uses the
+window's outward bound, **21 days**, because that is the word the rule itself uses —
+and it only decides which of the advisories is printed.
 
 ### TDoc Form Fields (verified live 2026-10-13, STQ#83)
 
