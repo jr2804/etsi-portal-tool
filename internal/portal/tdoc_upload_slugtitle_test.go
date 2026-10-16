@@ -3,7 +3,6 @@ package portal
 import (
 	"fmt"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,7 +16,7 @@ import (
 func TestUploadFileWithTitleSetsUploadsRestores(t *testing.T) {
 	var order []string
 	edits := []map[string]string{}
-	var uploadGot *http.Request
+	var uploadFilename, uploadSelected, uploadPrimaryKeys string
 
 	mux := http.NewServeMux()
 	formFor := func(title string) string {
@@ -53,11 +52,17 @@ func TestUploadFileWithTitleSetsUploadsRestores(t *testing.T) {
 	})
 	mux.HandleFunc("/ngppapp/ContributionUpload.aspx", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost {
-			uploadGot = r.Clone(r.Context())
+			if err := r.ParseMultipartForm(1 << 20); err != nil {
+				t.Errorf("ParseMultipartForm: %v", err)
+			} else if fh, ok := r.MultipartForm.File["RadUploadContributionfile0"]; ok && len(fh) > 0 {
+				uploadFilename = fh[0].Filename
+			}
 			order = append(order, "upload")
 			fmt.Fprint(w, `<html><body><form action="ContributionUpload.aspx" method="post"></form></body></html>`)
 			return
 		}
+		uploadSelected = r.URL.Query().Get("selected")
+		uploadPrimaryKeys = r.URL.Query().Get("primarykeys")
 		fmt.Fprint(w, `<html><body><form action="ContributionUpload.aspx" method="post" enctype="multipart/form-data"></form></body></html>`)
 	})
 
@@ -86,10 +91,14 @@ func TestUploadFileWithTitleSetsUploadsRestores(t *testing.T) {
 	if edits[1]["hidTitle"] != "Considerations on a possible ETSI Plugtests event for Bluetooth LE Audio" {
 		t.Errorf("restored title = %q, want the original", edits[1]["hidTitle"])
 	}
-	if uploadGot == nil {
-		t.Fatal("no upload request captured")
+	// The bytes must ride in the RadAsyncUpload control's own file part, and the
+	// page must be fetched with the contribution bound in its query string.
+	if uploadFilename != "report.docx" {
+		t.Errorf("multipart file part filename = %q, want report.docx", uploadFilename)
 	}
-	_ = url.Values{} // keep the import if assertions above change
+	if uploadSelected != "345607" || uploadPrimaryKeys != "345607" {
+		t.Errorf("upload page query selected=%q primarykeys=%q, want both 345607", uploadSelected, uploadPrimaryKeys)
+	}
 }
 
 // An empty-after-sanitising slug title is refused before anything is sent.

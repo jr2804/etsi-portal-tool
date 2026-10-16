@@ -47,9 +47,10 @@ func TestGetTDocMetadataCuratedSubset(t *testing.T) {
 }
 
 // TestUploadFilePathUsesBaseName: the stored filename is the path's base name
-// (both separators), and the multipart POST carries it plus the contribution
-// ID. The file is opened before any portal traffic, so a missing file makes
-// no HTTP calls.
+// (both separators), the upload page is fetched with the contribution bound in
+// the query string, and the multipart POST carries it under the RadAsyncUpload
+// control's own file part plus the contribution ID. The file is opened before
+// any portal traffic, so a missing file makes no HTTP calls.
 func TestUploadFilePathUsesBaseName(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "sub", "report.docx")
@@ -58,7 +59,7 @@ func TestUploadFilePathUsesBaseName(t *testing.T) {
 	}
 
 	posts := 0
-	var gotFilename, gotContribID, gotUploadTBID string
+	var gotFilename, gotContribID, gotUploadTBID, gotSelected, gotPrimaryKeys string
 	mux := http.NewServeMux()
 	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetPermissions", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -80,12 +81,14 @@ func TestUploadFilePathUsesBaseName(t *testing.T) {
 				t.Errorf("ParseMultipartForm: %v", err)
 			} else {
 				gotContribID = r.PostForm.Get("hidContributionId")
-				if fh, ok := r.MultipartForm.File["RadUploadContribution"]; ok && len(fh) > 0 {
+				if fh, ok := r.MultipartForm.File["RadUploadContributionfile0"]; ok && len(fh) > 0 {
 					gotFilename = fh[0].Filename
 				}
 			}
 		} else {
 			gotUploadTBID = r.URL.Query().Get("TBID")
+			gotSelected = r.URL.Query().Get("selected")
+			gotPrimaryKeys = r.URL.Query().Get("primarykeys")
 		}
 		fmt.Fprint(w, `<html><body><form action="ContributionUpload.aspx" method="post"></form></body></html>`)
 	})
@@ -109,6 +112,9 @@ func TestUploadFilePathUsesBaseName(t *testing.T) {
 	}
 	if gotUploadTBID != "275" {
 		t.Errorf("upload GET TBID = %q, want 275 (derived from contribution form)", gotUploadTBID)
+	}
+	if gotSelected != "339450" || gotPrimaryKeys != "339450" {
+		t.Errorf("upload GET selected=%q primarykeys=%q, want both 339450 (the query string binds the contribution)", gotSelected, gotPrimaryKeys)
 	}
 }
 

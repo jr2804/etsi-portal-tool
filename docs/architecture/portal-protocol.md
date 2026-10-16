@@ -122,6 +122,38 @@ Two further facts from the same investigation:
   `hidFileName`, which its JavaScript fills from the chosen file) on the create or
   edit form is accepted and then ignored — so a file-less record correctly shows as
   `STQ(26)083013_`, and the lever for a different published name is the title.
+- **The upload page binds its contribution from the QUERY STRING.** The page's
+  own UI opens it as
+  `ContributionUpload.aspx?reloadAfter=true&selected=<id>&primarykeys=<id>`
+  (`openRadWinUpload()` on `ContributionCreation.aspx`, read from the live
+  page). Fetching it with `TBID` alone — what `UploadFile` did until
+  2026-10-16 — binds nothing: the server answers with its **"No contribution Id
+  found. Please select a contribution before uploading a file."** page and
+  renders no RadAsyncUpload control at all, so a file posted to it can never
+  attach. With `selected`/`primarykeys` the control renders and the POST echoes
+  the contribution back (`hidContributionId=345607` live). `TBID` is inert: the
+  render is identical whether it matches the contribution's committee, names
+  another one, or is absent — the tool still sends it, because the page has
+  always been fetched per committee and it costs nothing. The POST target is the
+  page's own `<form action>`, which echoes that query string verbatim.
+- **A file posted straight into the multipart form is ignored; RadAsyncUpload
+  stages it through its own handler first.** Verified live 2026-10-16 with the
+  page correctly bound: `tdoc upload 345607 <file>` posted the bytes as
+  `RadUploadContributionfile0` and the server answered 200 with the contribution
+  bound and our `hidFileName` echoed back — yet `hidLongName` stayed empty,
+  `RadUploadContribution_ClientState` stayed empty, the contribution page's
+  upload history gained no row, and the docbox object kept its
+  `Last-Modified`/ETag. The portal's own UI does more: driven through a browser
+  its postback URL gains **`RadUrid=<guid>`**, the id of the file staged through
+  the control's `_handlerUrl` (`/ngppapp/Telerik.Web.UI.WebResource.axd?type=rau`),
+  and `RadUploadContribution_ClientState` is what the postback then consumes.
+  **So the async staging step is required and is not implemented yet** — until
+  it is, every `tdoc upload` is a no-op. Note what that means for the success
+  check below: it can only see a payload that is *absent*, so a dropped
+  *replacement* upload on a contribution that already carries a file still
+  reports success. The ground truth that settled this is the contribution page's
+  upload history table (`<date> GMT | Contribution <b>Uploaded</b> | <user>`),
+  which gains a row only when an upload really attaches.
 - **An upload POST can succeed at the HTTP level and still not attach the file.**
   Observed live 2026-10-14 (bd etsi-bp6): `tdoc upload` to a `Reserved`
   contribution (type 9, no payload) posted the multipart form to
@@ -147,8 +179,12 @@ Two further facts from the same investigation:
   overrides. The upload POST also carries the page's own trigger,
   `<input type="submit" name="hidUploadDoc" value="">`, on the same rule as
   `hidSaveButton` — WebForms runs a button's handler only when the button
-  itself is posted. The file part's name is `RadUploadContribution`, taken from
-  the control the page looks up itself (`$find("RadUploadContribution")`).
+  itself is posted. The file part's name is the RadAsyncUpload file input's own
+  name, `<control id>file<index>` — `RadUploadContributionfile0` — **not** the
+  control id `$find("RadUploadContribution")` looks up: posting the control id
+  registers no file at all (verified live against the rendered DOM, 2026-10-16;
+  the page renders its file inputs from script, so they appear in the DOM and
+  not in the served HTML).
   To see the server's own message on such a rejection, set
   **`ETSI_DEBUG_POST_RESPONSE=<dir>`**: every POST response body is then written
   to that directory (one numbered file per POST, so a multi-POST flow keeps the

@@ -66,7 +66,7 @@ func TestPostFormMultipartOverridesRawFieldsWithCallerValues(t *testing.T) {
 		"hidAction":         "UPLOAD",
 		"hidFileName":       "report.docx",
 		"hidUploadDoc":      "",
-	}, "RadUploadContribution", "report.docx", []byte("x"))
+	}, "RadUploadContributionfile0", "report.docx", []byte("x"))
 	if err != nil {
 		t.Fatalf("PostFormMultipart: %v", err)
 	}

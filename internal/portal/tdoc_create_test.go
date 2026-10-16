@@ -253,10 +253,11 @@ func TestCreateTDocMeetingLookupFailureEmptyLabel(t *testing.T) {
 	}
 }
 
-func TestUploadFileTBIDFromContributionForm(t *testing.T) {
-	// The upload URL must carry the TBID read from the contribution's
-	// ContributionCreation form, NOT a hardcoded 275.
-	var gotUploadTBID string
+func TestUploadFileURLBindsContributionAndCommitteeTBID(t *testing.T) {
+	// The upload URL must carry the contribution in the query string
+	// (selected/primarykeys — what actually binds it) with the TBID read from
+	// the contribution's ContributionCreation form, NOT a hardcoded 275.
+	var gotUploadTBID, gotSelected, gotPrimaryKeys string
 	mux := http.NewServeMux()
 	mux.HandleFunc("/webservices/Rest/Meetings.svc/GetPermissions", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -275,6 +276,8 @@ func TestUploadFileTBIDFromContributionForm(t *testing.T) {
 		w.Header().Set("Content-Type", "text/html")
 		if r.Method == http.MethodGet {
 			gotUploadTBID = r.URL.Query().Get("TBID")
+			gotSelected = r.URL.Query().Get("selected")
+			gotPrimaryKeys = r.URL.Query().Get("primarykeys")
 		}
 		fmt.Fprint(w, `<html><body><form action="ContributionUpload.aspx" method="post"></form></body></html>`)
 	})
@@ -285,5 +288,8 @@ func TestUploadFileTBIDFromContributionForm(t *testing.T) {
 	}
 	if gotUploadTBID != "260" {
 		t.Errorf("upload GET TBID = %q, want 260 (derived from contribution form)", gotUploadTBID)
+	}
+	if gotSelected != "339460" || gotPrimaryKeys != "339460" {
+		t.Errorf("upload GET selected=%q primarykeys=%q, want both 339460 (the query string binds the contribution)", gotSelected, gotPrimaryKeys)
 	}
 }
