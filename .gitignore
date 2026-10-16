@@ -87,3 +87,4 @@ tmp/
 # agent runtime caches
 .pi/
 .codegraph/
+uv.lock
