@@ -50,6 +50,7 @@ docs unchanged, but the DOX pass still must happen.
 | `.agents/POLICIES.md`    | Boundaries, priorities, verification needed        |
 | `.agents/FILES.md`       | Locating path constants, config keys, naming       |
 | `.agents/HISTORY.md`     | Past decisions / rationale relevant to task        |
+| `.agents/history/`       | Detail behind a `HISTORY.md` decision              |
 | `.agents/MAINTENANCE.md` | Updating `.agents/` files themselves               |
 
 ## Hierarchy
