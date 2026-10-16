@@ -30,7 +30,9 @@ toolchain — see "Local Contracts".
 | Responsibility | Owned by |
 |----------------|----------|
 | Login bridge: drive Camoufox, POST to `LoginEOL.ashx`, verify via `IsLoggedIn`, print Cookie header to stdout | `camoufox_login.py` |
-| Browser trace: drive the portal UI through CDP (jev-ultrafast → `browser_harness`), inject the cached session, record pages/verdict under `tmp/trace-upload/` | `trace_upload.py` |
+| Browser trace (upload, specific): drive the contribution/upload flow through CDP (jev-ultrafast → `browser_harness`), inject the cached session, record pages/verdict under `tmp/trace-upload/` | `trace_upload.py` |
+| Browser trace (generic): drive any page with an ordered `--click`/`--fill`/`--wait` list, record every request/response under `tmp/trace-flow/` | `trace_flow.py` |
+| Form-field diff: compare two contributions' hidden fields through `tdoc show --json` | `diff_form_fields.py` |
 | Debug-browser lifecycle for tracing: start/stop/status a CDP-enabled Chrome/Edge and publish its WebSocket URL | `browser_debug.ps1` (via `mise run browser` / `browser-stop` / `browser-status`) |
 | Go side that locates and invokes the bridge script | `internal/cli/auth.go` → `authLoginViaBrowser()` / `resolveScript()` |
 | Release cross-compile step (owns the target platform list) | `release_build.sh` |
@@ -49,7 +51,7 @@ release build. The only file nothing referenced was the pre-mise
 removed. Re-run that check before deleting anything here: `git grep -l
 --fixed-strings <name>` plus a grep of the mise task definitions.
 
-## Browser tracing (`trace_upload.py`)
+## Browser tracing (`trace_upload.py`, `trace_flow.py`)
 
 Browser-driven tracing lives here, in Python - never inside the Go binary.
 The Go tool stays a clean client; when a wire question needs a real browser,
@@ -101,6 +103,38 @@ a script in this directory answers it and the finding is written into
   read from the contribution's upload history, which gains a row only on a real
   attach (bd etsi-hro).
 
+### Generic flow recorder (`trace_flow.py`)
+
+`trace_upload.py` is hardcoded to the upload pages. `trace_flow.py` records any
+page: `--url` alone navigates and observes, and `--click` / `--fill` / `--wait`
+steps run in the order they are given. It records *every* request and response
+after navigation (no URL allow-list), threads request→response by requestId, and
+writes `flow.json`, `summary.md`, `final.html` and `final.json` under
+`tmp/trace-flow/<timestamp>/`. `summary.md` puts the `.aspx`/`.svc`/`.ashx`
+POSTs first with their field names, because that is the part a human reads.
+
+- **The default run cannot write to the portal.** With no steps it only
+  navigates, so its flow is a GET flow by construction. A `--click` or `--fill`
+  step can make an ASP.NET page POST, so it is refused without `--allow-writes`,
+  and the refusal prints the URL and method the step would have hit (from the
+  form the control belongs to; a JS-driven control has no statically knowable
+  target and says so). Only a plain `<a href>` — no `javascript:`, no
+  `__doPostBack`, no onclick/onchange — counts as read-only; everything else is
+  treated as a write. A refusal still writes the capture, and exits 2.
+- **No document or file bytes are captured.** A multipart body is summarised per
+  part (name, filename, content type, size) and a field value is kept only for
+  the names the summary needs (`hid*`, `txt*`, `ddl*`, `chk*`, `rdo*`, `__EVENT*`),
+  bounded at 2100 chars; `__VIEWSTATE` is only sized. Response bodies are kept
+  for text-ish types only, bounded at 20000 chars with the full length noted.
+- **Settle on the network, never on a guessed sleep.**
+  `wait_for_network_idle()` from `browser_harness.helpers` cannot be used here:
+  it drains the same one-shot event buffer the capture reads from, so calling it
+  would discard the traffic being recorded. The script polls `drain_events()`
+  itself until nothing is in flight and no event has arrived for 500 ms;
+  `--settle` caps that wait.
+- **Reach for this before writing another tracer.** A one-off script is only
+  justified when the step list cannot express the interaction.
+
 ## Local Contracts
 
 - **Python is allowed here, and each script is standalone.** No shared
@@ -146,6 +180,9 @@ a script in this directory answers it and the finding is written into
 
 - **New standalone script:** add a PEP 723 header (`requires-python` +
   `dependencies`), keep stdout machine-clean if it will be consumed by Go.
+- **Reach for `trace_flow.py` before writing a new tracer:** `--url` plus
+  `--click`/`--fill`/`--wait` answers most wire questions, and its capture
+  already threads requests to responses.
 - **Switching camoufox package:** to move from the alpha fork to the official
   stable build, change `cloverlabs-camoufox` → `camoufox` in every PEP 723
   header. Imports stay `from camoufox...` unchanged.

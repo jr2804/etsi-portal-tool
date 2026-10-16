@@ -58,7 +58,7 @@ current (see `.agents/MAINTENANCE.md`).
 | `mise run release` / `release-check` / `build-release` / `publish-release` | CalVer release path, needs `ETSI_FORGE_TOKEN` |
 | `mise run browser` / `browser-status` / `browser-stop` | CDP debug browser for portal work |
 | `mise run add-skills` / `add-mcp-servers` | re-sync skills and MCP registrations from the CSV data |
-| `uv run scripts/*.py` | repo scripts: HAR parsing, trace upload, reference generators |
+| `uv run scripts/*.py` | repo scripts — inventory and rules: `scripts/AGENTS.md` (HAR parsing, upload trace, generic flow recorder `trace_flow.py`, reference generators) |
 
 Tool pins and dev features are declared in `.config/mise/config.toml` and
 `.config/mise/data/*.csv`; path facts live in `.agents/FILES.md`.
