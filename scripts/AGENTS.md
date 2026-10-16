@@ -24,12 +24,43 @@ package. They run via `uv` with PEP 723 inline dependencies (no project-level
 | Responsibility | Owned by |
 |----------------|----------|
 | Login bridge: drive Camoufox, POST to `LoginEOL.ashx`, verify via `IsLoggedIn`, print Cookie header to stdout | `camoufox_login.py` |
+| Browser trace: drive the portal UI through CDP (jev-ultrafast → `browser_harness`), inject the cached session, record pages/verdict under `tmp/trace-upload/` | `trace_upload.py` |
 | RE probe: capture `GetMeetings` request + response via route interception (non-headless, interactive) | `capture_meetings_payload.py` |
 | RE probe: capture exact `GetMeetings` request body + headers via route interception (headless) | `intercept_meetings.py` |
 | Go side that locates and invokes the bridge script | `internal/cli/auth.go` → `authLoginViaBrowser()` / `resolveScript()` |
 | Release cross-compile step (owns the target platform list) | `release_build.sh` |
 | Release changelog generator (deterministic, conventional-commit → Markdown) | `release_notes.py` |
 | Committee-registry generator: parses tb.aspx TB selector → Go literals | `gen_committees.go.js` (node, stdin→stdout) |
+
+## Browser tracing (`trace_upload.py`)
+
+Browser-driven tracing lives here, in Python - never inside the Go binary.
+The Go tool stays a clean client; when a wire question needs a real browser,
+a script in this directory answers it and the finding is written into
+`docs/architecture/portal-protocol.md` or the Go code.
+
+- **Runtime:** the repo-root `.venv` (git-ignored) has `jev-ultrafast`
+  installed; run with `.venv/Scripts/python.exe scripts/trace_upload.py`. The
+  PEP 723 header also names the git source so `uv run` can rebuild it.
+- **The daemon needs a browser exposing CDP.** `browser_harness` does not
+  launch one on Windows here; start Edge/Chrome with a debugging port and
+  point `BU_CDP_WS` at it:
+
+  ```powershell
+  Start-Process msedge.exe -ArgumentList '--headless=new','--remote-debugging-port=9333',"--user-data-dir=$env:TEMP\jev-cdp-profile",'about:blank'
+  $v = Invoke-RestMethod http://127.0.0.1:9333/json/version
+  $env:BU_CDP_WS = $v.webSocketDebuggerUrl
+  ```
+
+  (The port's HTTP endpoint yields the WebSocket URL even where the browser
+  prints nothing on stdout - reading the port back is the reliable way.)
+- **Sessions:** the cached profile session
+  (`~/.config/etsi-portal-tool/<profile>/session.json`) is injected as
+  cookies, so no login happens and the IP rate limit is untouched. Recorded
+  pages land under `tmp/` (git-ignored) - they carry personal data.
+- **Verdicts must be read off the page that owns the evidence.** The upload
+  page never shows the attached file; the contribution page's file link does.
+  Checking the wrong page produced a false negative once (bd etsi-bp6).
 
 ## Local Contracts
 
