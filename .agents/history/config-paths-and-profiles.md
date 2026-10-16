@@ -15,7 +15,7 @@ name) — they now come from flag/env/`config.json`, with no default.
 **Rationale.** The old path was a non-standard dotfile and the personal defaults leaked one individual's identity into a tool
 for all committees.
 
-**Git ref.** —
+**Git ref.** 255386c
 
 ## 2026-09-18 — State partitioned per profile
 
@@ -30,4 +30,4 @@ name defaults to the **OS login name** (`DefaultProfileName()`), overridable by 
 per source IP). A per-machine login name means each user on a shared workstation gets isolated state by
 default.
 
-**Git ref.** —
+**Git ref.** 8cc27c0, c75767c
