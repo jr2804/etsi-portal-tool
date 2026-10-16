@@ -5,8 +5,13 @@
 bun = "latest"
 
 # enetx/* dropped (bogdanfinn/tls-client swap unblocked 1.27); keep pin exact
-# until a release genuinely needs newer, then bump deliberately
-go = "latest"
+# until a release genuinely needs newer, then bump deliberately.
+# EXACT, not "latest": with "latest" mise resolved whatever it had installed
+# (1.26.4 and 1.27.2 both present), and a go older than go.mod's `go 1.27.1`
+# silently switched to the cached toolchain@go1.27.1 while GOROOT still named
+# mise's 1.27.2 - `mise run build/vet/test` then died with
+# "compile: version \"go1.27.2\" does not match go tool version \"go1.27.1\"".
+go = "1.27.2"
 
 # publish_forge.py (release asset upload) runs locally, not only on GH runners
 python = "latest"
@@ -43,3 +48,9 @@ uvx = true
 [env]
 # for glab CLI:
 GITLAB_HOST="forge.etsi.org"
+
+# Never let Go download and switch to a toolchain of its own choosing: the pin
+# above is the toolchain, and a silent switch is what produced the GOROOT/tool
+# version mismatch described next to it. A go that is too old now fails with a
+# clear "go.mod requires go >= 1.27.1" instead of a confusing mismatch.
+GOTOOLCHAIN="local"
