@@ -356,6 +356,7 @@ var knownTools = []string{
 	"etsi_committees",
 	"etsi_meetings_list",
 	"etsi_meeting_get",
+	"etsi_meeting_find",
 	"etsi_tdoc_list",
 	"etsi_tdoc_get",
 	"etsi_auth_status",
@@ -455,6 +456,7 @@ func TestPublicToolsDoNotEnsureSession(t *testing.T) {
 		{"etsi_committees", `{}`, false},
 		{"etsi_meetings_list", `{"tc":"STQ"}`, false},
 		{"etsi_meeting_get", `{"tc":"STQ","meeting_id":82821}`, true}, // GetMeetings stub returns [] → not found
+		{"etsi_meeting_find", `{"tc":"STQ","query":"STQ#82"}`, true}, // stub list is empty → no match (and it must need no session to say so)
 		{"etsi_tdoc_list", `{"meeting_id":1}`, false},
 		{"etsi_tdoc_get", `{"uid":"S4-260123"}`, true},      // stub row is STQ(26)082029 → UID mismatch
 		{"etsi_workitem_show", `{"wki_id":"78260"}`, false}, // report page is public: no session needed
@@ -850,6 +852,28 @@ func TestTDocCreateSendsResolvedIdentity(t *testing.T) {
 				t.Errorf("submitted hidddlMainContact = %q, want %q", gotContact, tc.wantContact)
 			}
 		})
+	}
+}
+
+// TestMeetingFindReturnsMatches: the tool hands the portal's matches through as JSON, so
+// an agent sees every candidate rather than one guessed answer. (That the tool needs no
+// session is asserted in TestPublicToolsDoNotEnsureSession.)
+func TestMeetingFindReturnsMatches(t *testing.T) {
+	d := newStubDeps(t)
+	d.portal.handlers[meetingsSvc+"/GetMeetings"] = func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `[{"Id":82821,"TBId":275,"TB":"STQ","Title":"STQ#82-Plenary","MeetingPeriod":"ENDED"},`+
+			`{"Id":82986,"TBId":634,"TB":"STQ MOBILE","Title":"STQMOBILE#82","MeetingPeriod":"ENDED"}]`)
+	}
+	out, err := toolByName(t, d.registry(), "etsi_meeting_find").Handler(
+		json.RawMessage(`{"tc":"STQ","query":"STQ#82","recursive":true}`))
+	if err != nil {
+		t.Fatalf("handler: %v", err)
+	}
+	for _, want := range []string{`"Id":82821`, `"Id":82986`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output %q lacks %s (both matches must survive)", out, want)
+		}
 	}
 }
 

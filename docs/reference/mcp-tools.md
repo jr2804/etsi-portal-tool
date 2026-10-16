@@ -7,7 +7,7 @@ title: MCP tools reference
 
 ## MCP tools reference
 
-Generated from `etsi-portal-tool` **2026.10.32** — **22 tools**. Regenerate with `mise run
+Generated from `etsi-portal-tool` **2026.10.32** — **23 tools**. Regenerate with `mise run
 docs-gen-reference`; do not edit by hand. The server speaks JSON-RPC 2.0 over stdio; start it with
 `etsi-portal-tool -p <profile> mcp`.
 
@@ -49,6 +49,22 @@ Get details for a single meeting by ID. tc scopes the query (TBID or short code)
 | -------- | ---- | -------- | ----------- |
 | `meeting_id` | `integer` | yes | Numeric meeting ID. |
 | `tc` | `string` | yes | Committee spec (TBID or short code). |
+
+### `etsi_meeting_find`
+
+read-only, no login required.
+
+Find meetings by title, short title, number or id across the WHOLE history (public endpoint, no login): the lookup for when a meeting is named rather
+than numbered, or is a past one, since etsi_meetings_list hides past meetings unless all is set. Returns EVERY match rather than one record - a query
+like "STQ#82" matches both STQ#82-Plenary and a sub-committee's STQMOBILE#82, so a single answer would be silently wrong for one of them. Matching is
+case-insensitive over title, short title, committee and id; an id or a number fragment works too. Errors when nothing matches, naming the scope
+searched.
+
+| Argument | Type | Required | Description |
+| -------- | ---- | -------- | ----------- |
+| `query` | `string` | yes | Title, short title, number or id to look for (e.g. "STQ#82", "82821", "plenary"). |
+| `recursive` | `boolean` | no | Include each committee's sub-committees (server-side expansion). |
+| `tc` | `string` | yes | Committee spec: TBID, short code, or comma-separated list (e.g. "STQ" or "275,276"). |
 
 ### `etsi_tdoc_list`
 

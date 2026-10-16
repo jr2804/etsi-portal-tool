@@ -162,6 +162,38 @@ func Tools(d Deps) []Tool {
 			}),
 		},
 		{
+			Name:        "etsi_meeting_find",
+			Description: "Find meetings by title, short title, number or id across the WHOLE history (public endpoint, no login): the lookup for when a meeting is named rather than numbered, or is a past one, since etsi_meetings_list hides past meetings unless all is set. Returns EVERY match rather than one record - a query like \"STQ#82\" matches both STQ#82-Plenary and a sub-committee's STQMOBILE#82, so a single answer would be silently wrong for one of them. Matching is case-insensitive over title, short title, committee and id; an id or a number fragment works too. Errors when nothing matches, naming the scope searched.",
+			InputSchema: obj(map[string]any{
+				"tc":        strReq("Committee spec: TBID, short code, or comma-separated list (e.g. \"STQ\" or \"275,276\")."),
+				"query":     strReq("Title, short title, number or id to look for (e.g. \"STQ#82\", \"82821\", \"plenary\")."),
+				"recursive": prop("boolean", false, "Include each committee's sub-committees (server-side expansion)."),
+			}),
+			Handler: withClient(false, func(raw json.RawMessage, pc *portal.Client) (string, error) {
+				var a struct {
+					TC        string `json:"tc"`
+					Query     string `json:"query"`
+					Recursive bool   `json:"recursive"`
+				}
+				if err := parseArgs(raw, &a); err != nil {
+					return "", err
+				}
+				tbids, err := portal.ResolveTCs(a.TC)
+				if err != nil {
+					return "", err
+				}
+				matches, err := pc.Meetings().FindMeetings(tbids, a.Query, a.Recursive)
+				if err != nil {
+					return "", err
+				}
+				if len(matches) == 0 {
+					return "", fmt.Errorf("no meeting matches %q for %s — searched the whole history; "+
+						"set recursive to include sub-committees", a.Query, a.TC)
+				}
+				return marshal(matches)
+			}),
+		},
+		{
 			Name:        "etsi_tdoc_list",
 			Description: "List the contributions (TDocs) of ONE meeting (HTML scraping): uid, numeric id, type, title, status, download URL. Scoped by meeting_id through the portal's meeting-scoped contribution page. Public.",
 			InputSchema: obj(map[string]any{

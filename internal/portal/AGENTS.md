@@ -11,7 +11,7 @@ Meetings.svc REST API), technical documents, and work items (via HTML scraping).
 | Responsibility | Owned by |
 |----------------|----------|
 | Portal client lifecycle (session management, login helpers) | `portal.Client` |
-| Meeting list/detail via Meetings.svc/GetMeetings | `portal.MeetingService` |
+| Meeting list/detail/find (whole-history lookup) via Meetings.svc/GetMeetings | `portal.MeetingService` |
 | Meeting permissions/status via Meetings.svc/GetPermissions | `portal.MeetingService` |
 | TDoc create/edit/upload/revise + curated metadata show (mutations the portal gates at submit time) | `portal.TDocService` |
 | Committee list (live from TB selector) + offline registry | `portal.committee.go` |

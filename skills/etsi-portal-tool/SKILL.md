@@ -24,7 +24,7 @@ meeting registration, and TDoc write operations (create, edit, upload).
 | ------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
 | Auth          | `auth login`, `auth status`, `auth logout`, `auth refresh`, `diagnose`, `vault`                                   | No (creates session)                |
 | Committees    | `tc list`, `tc get`                                                                                               | No                                  |
-| Meetings      | `meetings list`, `meetings get`                                                                                   | No                                  |
+| Meetings      | `meetings list`, `meetings get`, `meetings find`                                                                   | No                                  |
 | Documents     | `documents list`, `documents get`, `documents url`, `documents download`                                          | No (list, get); Yes (download, url) |
 | Bulk download | `download meeting`, `download extract`, `download list`, `download open`                                          | Yes                                 |
 | Registration  | `register status`, `register signup`, `register cancel`, `register person`, `register roles`, `register whoami`, `register permissions` | Yes                     |
@@ -41,7 +41,7 @@ CLI when operating as an AI agent — typed tool schemas, no pterm parsing.
 The authoritative tool list is always `tools/list` on a live server.
 
 Public tools (no login required): `etsi_committees`, `etsi_meetings_list`,
-`etsi_meeting_get`, `etsi_tdoc_list`, `etsi_tdoc_get`.
+`etsi_meeting_get`, `etsi_meeting_find`, `etsi_tdoc_list`, `etsi_tdoc_get`.
 
 Authenticated, read-only (require login, do not modify the portal):
 `etsi_documents_url`, `etsi_documents_download` (writes the file to
@@ -161,6 +161,10 @@ etsi-portal-tool meetings list --tc STQ -s 2026-01-01 -e 2026-12-31
 
 # 5. Get meeting details
 etsi-portal-tool meetings get 82821 --tc STQ
+
+# 5a. Named rather than numbered, or from a past meeting? Find it by name — the
+#     search covers the whole history and prints every match:
+etsi-portal-tool meetings find "STQ#82" --tc STQ -r
 
 # 6. List documents for a meeting
 etsi-portal-tool documents list -m 82821 -t stq

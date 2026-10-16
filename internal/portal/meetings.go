@@ -3,7 +3,10 @@ package portal
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
+	"strings"
 	"time"
+	"unicode"
 )
 
 // MeetingsAPI path for the REST service.
@@ -201,6 +204,102 @@ func (s *MeetingService) GetMeeting(tbid, meetingID int) (*MeetingListItem, erro
 		}
 	}
 	return nil, fmt.Errorf("meeting %d not found for TBID %d", meetingID, tbid)
+}
+
+// FindMeetings searches a committee's meetings by title, short title or id across the
+// WHOLE history.
+//
+// `meetings list` hides past meetings behind a window flag (`--all`), so answering
+// "which meeting is this?" needs knowledge the caller should not have to hold: a UID from
+// a meeting last year resolves to nothing unless the caller happens to know that flag
+// exists. This searches everything, which is why the default matters more than the
+// matching does.
+//
+// It returns EVERY match rather than one record, and that plurality is the point: a query
+// like "STQ#82" legitimately matches both STQ#82-Plenary and STQMOBILE#82 (the second
+// only when includeChildTbs is set), so collapsing the answer to a single meeting would
+// be silently wrong for one of them.
+func (s *MeetingService) FindMeetings(tbids []int, query string, includeChildTbs bool) ([]MeetingListItem, error) {
+	term := strings.TrimSpace(query)
+	if term == "" {
+		return nil, fmt.Errorf("no search term: give a meeting title, number or id")
+	}
+	meetings, err := s.ListMeetings(tbids, ListMeetingsOptions{
+		IncludeChildTbs: includeChildTbs,
+		// Deliberate: no date window at all is what makes this the single entry point.
+		IncludePast: true,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("listing meetings to search: %w", err)
+	}
+	matches := make([]MeetingListItem, 0, 4)
+	for _, m := range meetings {
+		if matchesMeeting(m, term) {
+			matches = append(matches, m)
+		}
+	}
+	return matches, nil
+}
+
+// matchesMeeting decides whether one meeting answers to a search term.
+//
+// Stated plainly, because a clever rule here would be a trap. A numeric term matches the
+// id first and then falls through to the part rule, so "82821" finds that meeting while
+// "82" still finds STQ#82. Otherwise every alphanumeric part of the term must appear
+// (case-insensitively) in the title, short title or committee — which is how "STQ#82"
+// reaches STQMOBILE#82, where the parts are not adjacent — with a punctuation-stripped
+// pass as a fallback so "stq82" is not a dead end. A loose rule is safe here precisely
+// because the caller receives every match instead of one guessed answer.
+//
+// The id is deliberately NOT part of the token haystack: ids are four and five digits, so
+// nearly every id contains any two-digit fragment, and "STQ#82" matched ten meetings on
+// the first live run that way. Ids are matched exactly, above.
+func matchesMeeting(m MeetingListItem, term string) bool {
+	lowered := strings.ToLower(strings.TrimSpace(term))
+	if lowered == "" {
+		return false
+	}
+	if strings.Trim(lowered, "0123456789") == "" && strconv.Itoa(m.ID) == lowered {
+		return true
+	}
+	parts := alphanumericRuns(lowered)
+	if len(parts) == 0 {
+		return false
+	}
+	haystack := strings.ToLower(m.Title + " " + m.ShortTitle + " " + m.TB)
+	if containsAll(haystack, parts) {
+		return true
+	}
+	return strings.Contains(normalizeAlphanumeric(haystack), strings.Join(parts, ""))
+}
+
+// alphanumericRuns splits a lowered term into its letter/digit parts, so "stq#82" becomes
+// ["stq", "82"].
+func alphanumericRuns(term string) []string {
+	return strings.FieldsFunc(term, func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
+	})
+}
+
+// containsAll reports whether every part appears in the haystack.
+func containsAll(haystack string, parts []string) bool {
+	for _, part := range parts {
+		if !strings.Contains(haystack, part) {
+			return false
+		}
+	}
+	return true
+}
+
+// normalizeAlphanumeric drops every non-letter/digit rune, for the punctuation-tolerant
+// half of the match ("stq82" against "STQ#82-Plenary").
+func normalizeAlphanumeric(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			return r
+		}
+		return -1
+	}, s)
 }
 
 // GetPermissions returns the portal permission tokens held for the current

@@ -22,6 +22,9 @@ comment on and reference while drafting.
 etsi-portal-tool meetings list --tc STQ -r
 # -> 82821   STQ#82 Plenary    2026-10-14..2026-10-16   Bologna
 
+# Or by name, which searches the whole history (see the roster section below):
+etsi-portal-tool meetings find "STQ#82" --tc STQ -r
+
 # List the documents in that meeting
 etsi-portal-tool documents list -m 82821 -t stq
 # -> UID, Type, Status, Title, DL-ID (numeric contribution id)
@@ -122,6 +125,21 @@ Each row carries name, contact, organisation, role and presence state
 (face-to-face vs online, attended vs not), and the listing paginates
 automatically. Unlike `documents list`, this endpoint is authenticated — log in
 first. The MCP equivalent is `etsi_register_list`.
+
+It works for any meeting in the history, not only upcoming ones. When the
+meeting is referred to by name rather than by id — or is one from last year —
+`meetings find` resolves it without any date hint:
+
+```bash
+etsi-portal-tool meetings find "STQ#78" --tc STQ      # -> 48166 (STQ#78, ENDED)
+etsi-portal-tool meetings find "STQ#82" --tc STQ -r   # -> 82821 and 82986
+```
+
+It prints **every** match on purpose: `STQ#82` is ambiguous between the plenary
+(`STQ#82-Plenary`) and the sub-committee's meeting (`STQMOBILE#82`), so a single
+answer would be silently wrong for one of them. Add `--json` to script it, and
+note that no match is an error naming the scope it searched rather than an empty
+table.
 
 ### After the meeting: upload your draft
 

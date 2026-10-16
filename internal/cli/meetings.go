@@ -33,6 +33,7 @@ Subcommands:
 
   list    List meetings for one or more committees
   get     Show meeting details
+  find    Find a meeting by title, number or id across the whole history
 `,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return cmd.Help()
@@ -195,6 +196,69 @@ Examples:
 	},
 }
 
+var meetingsFindCmd = &cobra.Command{
+	Use:   "find [query]",
+	Short: "Find a meeting by title, number or id — across the whole history",
+	Long: `Find meetings by title, short title or id, searching the FULL history.
+
+Unlike 'meetings list', which hides past meetings unless you pass --all, this
+searches everything: resolving a meeting from last year should not require
+knowing that a date window exists.
+
+Every match is printed, never one record: "STQ#82" matches both STQ#82-Plenary
+and STQMOBILE#82 (the latter only with --recursive), and collapsing that to a
+single answer would be silently wrong for one of them.
+
+Matching is case-insensitive; every alphanumeric part of the query must appear in
+the meeting's title, short title, committee or id, with a punctuation-stripped pass
+as a fallback. A number matches an id, a number fragment matches a title, so all of
+these reach STQ#82-Plenary:
+
+  meetings find 82821 --tc STQ
+  meetings find "STQ#82" --tc STQ
+  meetings find stq82 --tc STQ
+
+Examples:
+
+  etsi-portal-tool meetings find "STQ#82" --tc STQ -r
+  etsi-portal-tool meetings find "STQ#78" --tc STQ
+  etsi-portal-tool meetings find plenary --tc STQ --json
+`,
+	Args: cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		tbids, err := portal.ResolveTCs(meetingsTC)
+		if err != nil {
+			return err
+		}
+		return findMeetingsAPI(tbids, args[0], meetingsRecursive)
+	},
+}
+
+func findMeetingsAPI(tbids []int, query string, recursive bool) error {
+	pc, err := newPortalClient()
+	if err != nil {
+		return fmt.Errorf("creating portal client: %w", err)
+	}
+	defer pc.Close()
+
+	// GetMeetings is a public (unauthenticated) endpoint, so a search needs no session.
+	matches, err := pc.Meetings().FindMeetings(tbids, query, recursive)
+	if err != nil {
+		return fmt.Errorf("searching meetings: %w", err)
+	}
+	if len(matches) == 0 {
+		// Deliberately an error, not an empty table: a search that silently finds
+		// nothing looks like a broken command rather than a wrong query.
+		return fmt.Errorf("no meeting matches %q for %s — searched the whole history; "+
+			"--tc takes a TBID or short code, -r adds sub-committees", query, committeeLabel(tbids))
+	}
+	if meetingsJSON {
+		return printJSON(matches)
+	}
+	printMeetings(matches, tbids)
+	return nil
+}
+
 func printMeetingDetail(m *portal.MeetingListItem) {
 	pterm.DefaultSection.Println("Meeting Details")
 
@@ -240,6 +304,11 @@ func init() {
 	meetingsCmd.AddCommand(meetingsGetCmd)
 	meetingsGetCmd.Flags().StringVarP(&meetingsTC, "tc", "t", "", "Technical committee: TBID or short code (required)")
 	meetingsGetCmd.MarkFlagRequired("tc")
+	meetingsFindCmd.Flags().StringVarP(&meetingsTC, "tc", "t", "", "Technical committee: TBID, short code, or comma-separated list (required)")
+	meetingsFindCmd.MarkFlagRequired("tc")
+	meetingsFindCmd.Flags().BoolVarP(&meetingsRecursive, "recursive", "r", false, "Include all sub-committees (e.g. STQ -r → STQ + STQ Mobile)")
+	meetingsFindCmd.Flags().BoolVar(&meetingsJSON, "json", false, "Print the matches as JSON")
+	meetingsCmd.AddCommand(meetingsFindCmd)
 	RootCmd.AddCommand(meetingsCmd)
 }
 

@@ -579,6 +579,7 @@ Subcommands:
 
   list List meetings for one or more committees
   get Show meeting details
+  find Find a meeting by title, number or id across the whole history
 
 Usage: `etsi-portal-tool meetings [flags]`
 
@@ -587,6 +588,44 @@ Aliases: `meetings, meeting, mtg`
 | Flag | Type | Default | Description |
 | ---- | ---- | ------- | ----------- |
 | `-h, --help` | `bool` | — | help for meetings |
+
+### `meetings find`
+
+Find meetings by title, short title or id, searching the FULL history.
+
+Unlike 'meetings list', which hides past meetings unless you pass --all, this
+searches everything: resolving a meeting from last year should not require
+knowing that a date window exists.
+
+Every match is printed, never one record: "STQ#82" matches both STQ#82-Plenary
+and STQMOBILE#82 (the latter only with --recursive), and collapsing that to a
+single answer would be silently wrong for one of them.
+
+Matching is case-insensitive; every alphanumeric part of the query must appear in
+the meeting's title, short title, committee or id, with a punctuation-stripped pass
+as a fallback. A number matches an id, a number fragment matches a title, so all of
+these reach STQ#82-Plenary:
+
+  meetings find 82821 --tc STQ
+  meetings find "STQ#82" --tc STQ
+  meetings find stq82 --tc STQ
+
+Usage: `etsi-portal-tool meetings find [query] [flags]`
+
+Examples:
+
+```text
+etsi-portal-tool meetings find "STQ#82" --tc STQ -r
+etsi-portal-tool meetings find "STQ#78" --tc STQ
+etsi-portal-tool meetings find plenary --tc STQ --json
+```
+
+| Flag | Type | Default | Description |
+| ---- | ---- | ------- | ----------- |
+| `-h, --help` | `bool` | — | help for find |
+| `--json` | `bool` | — | Print the matches as JSON |
+| `-r, --recursive` | `bool` | — | Include all sub-committees (e.g. STQ -r → STQ + STQ Mobile) |
+| `-t, --tc` | `string` | — | Technical committee: TBID, short code, or comma-separated list (required) |
 
 ### `meetings get`
 

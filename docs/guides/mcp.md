@@ -75,6 +75,7 @@ by each tool's `withClient(auth bool)` flag).
 | `etsi_committees` | List the known ETSI technical committees (offline registry; no network) |
 | `etsi_meetings_list` | List meetings for a committee (date range, recursive) |
 | `etsi_meeting_get` | Get a single meeting by ID (fetches the list, filters) |
+| `etsi_meeting_find` | Find meetings by title, short title, number or id across the whole history (every match) |
 | `etsi_tdoc_list` | List TDocs for a meeting (meeting-scoped) |
 | `etsi_tdoc_get` | Get one TDoc's metadata (display UID or numeric ID) |
 | `etsi_workitem_show` | Show one work item's report page (public: no session needed) |
