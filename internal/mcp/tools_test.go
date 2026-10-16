@@ -814,7 +814,9 @@ func TestTDocCreateIdentityErrorPropagates(t *testing.T) {
 }
 
 // TestTDocUploadSendsFileAsMultipart: upload streams the local file as the
-// RadUploadContribution multipart part with the path's base name.
+// RadAsyncUpload control's own file part (RadUploadContributionfile0, not the
+// control id) with the path's base name, and fetches the upload page with the
+// contribution bound in the query string.
 func TestTDocUploadSendsFileAsMultipart(t *testing.T) {
 	d := newStubDeps(t)
 	dir := t.TempDir()
@@ -826,7 +828,7 @@ func TestTDocUploadSendsFileAsMultipart(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var gotFilename, gotContribID string
+	var gotFilename, gotContribID, gotSelected, gotPrimaryKeys string
 	d.portal.handlers["/ngppapp/ContributionUpload.aspx"] = func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
 		if r.Method == http.MethodPost {
@@ -834,10 +836,13 @@ func TestTDocUploadSendsFileAsMultipart(t *testing.T) {
 				t.Errorf("ParseMultipartForm: %v", err)
 			} else {
 				gotContribID = r.PostForm.Get("hidContributionId")
-				if fh, ok := r.MultipartForm.File["RadUploadContribution"]; ok && len(fh) > 0 {
+				if fh, ok := r.MultipartForm.File["RadUploadContributionfile0"]; ok && len(fh) > 0 {
 					gotFilename = fh[0].Filename
 				}
 			}
+		} else {
+			gotSelected = r.URL.Query().Get("selected")
+			gotPrimaryKeys = r.URL.Query().Get("primarykeys")
 		}
 		fmt.Fprint(w, `<html><body><form action="ContributionUpload.aspx" method="post"></form></body></html>`)
 	}
@@ -855,6 +860,12 @@ func TestTDocUploadSendsFileAsMultipart(t *testing.T) {
 	}
 	if gotContribID != "339450" {
 		t.Errorf("multipart hidContributionId = %q, want 339450", gotContribID)
+	}
+	// The upload page binds its contribution from the query string; without
+	// selected/primarykeys the server renders its "No contribution Id found"
+	// page with no upload control and the file can never attach.
+	if gotSelected != "339450" || gotPrimaryKeys != "339450" {
+		t.Errorf("upload page query selected=%q primarykeys=%q, want both 339450", gotSelected, gotPrimaryKeys)
 	}
 	if d.ensureCalls != 1 {
 		t.Errorf("EnsureSession calls = %d, want 1", d.ensureCalls)

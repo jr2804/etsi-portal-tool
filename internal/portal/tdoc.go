@@ -583,6 +583,21 @@ func (s *TDocService) GetTDocMetadata(contributionID int) (map[string]string, er
 // UploadFile uploads a file to an existing TDoc/contribution.
 // Uses the existing form engine's UploadFile method.
 //
+// The upload page binds its contribution from the QUERY STRING, exactly as the
+// portal's own UI opens it: openRadWinUpload() on ContributionCreation.aspx
+// builds ContributionUpload.aspx?reloadAfter=true&selected=<id>&primarykeys=<id>.
+// Fetching the page with TBID alone binds nothing — it answers with its "No
+// contribution Id found. Please select a contribution before uploading a file."
+// page and renders no RadAsyncUpload control at all, so a file posted to it can
+// never attach (verified live 2026-10-16; TBID still rides along because the
+// page is rendered per committee, and the render is identical whether TBID
+// matches the contribution's committee, names another one, or is absent).
+//
+// The file part name is the RadAsyncUpload file input's own name, <control
+// id>file<index> — RadUploadContributionfile0 — not the control id that
+// $find("RadUploadContribution") looks up. Posting the control id registers no
+// file at all (verified live 2026-10-16 against the rendered DOM).
+//
 // The portal can accept the multipart POST and still not attach the file
 // (observed live on a Reserved contribution, bd etsi-bp6: the upload page
 // answered 200 with an ordinary form and the file never appeared). So the
@@ -602,9 +617,12 @@ func (s *TDocService) UploadFile(contributionID int, filename string, fileConten
 		return err
 	}
 
-	// Fetch the upload form scoped to the contribution's committee (the page
-	// is per-committee, so TBID must match the contribution).
-	uploadURL := fmt.Sprintf("https://portal.etsi.org/ngppapp/ContributionUpload.aspx?TBID=%d", tbid)
+	// Fetch the upload form with the contribution bound in the query string
+	// (see the method comment): selected/primarykeys bind it, TBID keeps the
+	// per-committee context the page has always been fetched with.
+	uploadURL := fmt.Sprintf(
+		"https://portal.etsi.org/ngppapp/ContributionUpload.aspx?reloadAfter=true&selected=%d&primarykeys=%d&TBID=%d",
+		contributionID, contributionID, tbid)
 	uploadForm, err := s.client.Forms().FetchForm(uploadURL)
 	if err != nil {
 		return fmt.Errorf("fetching upload form: %w", err)
@@ -645,8 +663,10 @@ func (s *TDocService) UploadFile(contributionID int, filename string, fileConten
 		return fmt.Errorf("reading file content: %w", err)
 	}
 
-	// Use the form engine's PostFormMultipart method
-	_, err = s.client.Forms().PostFormMultipart(uploadForm, extraFields, "RadUploadContribution", filename, fileData)
+	// Post the bytes as the RadAsyncUpload control's own file part (see the
+	// method comment); the control id is not a field name and registers nothing.
+	const uploadFileField = "RadUploadContributionfile0"
+	_, err = s.client.Forms().PostFormMultipart(uploadForm, extraFields, uploadFileField, filename, fileData)
 	if err != nil {
 		return fmt.Errorf("uploading file: %w", err)
 	}
