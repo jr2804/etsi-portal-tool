@@ -930,6 +930,7 @@ Subcommands:
   create Create a new TDoc/contribution
   edit Edit TDoc properties (title, abstract, source, status)
   upload Upload a file to an existing TDoc
+  revise Create a child revision (r1, r2, ...) of an existing TDoc
   show Show TDoc metadata from the portal
   list List TDocs for a meeting
 
@@ -1045,6 +1046,35 @@ etsi-portal-tool tdoc edit 339463 --additional-contact "Jan Sample"
 | `--title` | `string` | — | New title |
 | `--wi` | `string` | — | Alias of --wki |
 | `--wki` | `string` | — | New work item code or id (alias --wi also accepted) |
+
+### `tdoc revise`
+
+Create a child revision of an existing TDoc/contribution.
+
+A revision is the portal's way to republish a contribution: the portal refuses
+(not silently) to re-point a contribution that already carries a payload, and a
+revision is the standard route before a meeting. The child starts with NO payload,
+so upload the file into it afterwards.
+
+This is the same mechanism as an edit — the page's own revise view plus the
+ordinary save — and it carries no file bytes anywhere. The command fails loudly
+when the portal refuses (its own message is "there is already a revision ... for
+this contribution"), when nothing changed, or when the new revision unexpectedly
+carries a payload.
+
+Usage: `etsi-portal-tool tdoc revise [contribution-id] [flags]`
+
+Examples:
+
+```text
+etsi-portal-tool tdoc revise 345607
+etsi-portal-tool tdoc revise 345607 --json
+```
+
+| Flag | Type | Default | Description |
+| ---- | ---- | ------- | ----------- |
+| `-h, --help` | `bool` | — | help for revise |
+| `-j, --json` | `bool` | — | Output JSON |
 
 ### `tdoc show`
 

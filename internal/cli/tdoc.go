@@ -23,6 +23,7 @@ Subcommands:
   create   Create a new TDoc/contribution
   edit     Edit TDoc properties (title, abstract, source, status)
   upload   Upload a file to an existing TDoc
+  revise   Create a child revision (r1, r2, ...) of an existing TDoc
   show     Show TDoc metadata from the portal
   list     List TDocs for a meeting
 `,
@@ -298,6 +299,60 @@ Examples:
 	},
 }
 
+// tdocReviseCmd creates a child revision of an existing TDoc.
+var tdocReviseCmd = &cobra.Command{
+	Use:   "revise [contribution-id]",
+	Short: "Create a child revision (r1, r2, ...) of an existing TDoc",
+	Long: `Create a child revision of an existing TDoc/contribution.
+
+A revision is the portal's way to republish a contribution: the portal refuses
+(not silently) to re-point a contribution that already carries a payload, and a
+revision is the standard route before a meeting. The child starts with NO payload,
+so upload the file into it afterwards.
+
+This is the same mechanism as an edit — the page's own revise view plus the
+ordinary save — and it carries no file bytes anywhere. The command fails loudly
+when the portal refuses (its own message is "there is already a revision ... for
+this contribution"), when nothing changed, or when the new revision unexpectedly
+carries a payload.
+
+Examples:
+
+  etsi-portal-tool tdoc revise 345607
+  etsi-portal-tool tdoc revise 345607 --json
+`,
+	Args: cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		contribID, err := strconv.Atoi(args[0])
+		if err != nil {
+			return fmt.Errorf("contribution ID must be a number, got %q", args[0])
+		}
+
+		pc, err := newPortalClient()
+		if err != nil {
+			return fmt.Errorf("creating portal client: %w", err)
+		}
+		defer pc.Close()
+
+		if err := ensureSession(pc); err != nil {
+			return err
+		}
+
+		rev, err := pc.TDocs().CreateRevision(contribID)
+		if err != nil {
+			return fmt.Errorf("revising TDoc %d: %w", contribID, err)
+		}
+
+		if useJSON, _ := cmd.Flags().GetBool("json"); useJSON {
+			return printJSON(rev)
+		}
+		pterm.Success.Printfln("Created revision %s (contribution %d)", rev.UID, rev.ID)
+		pterm.Info.Printfln("revised %s (%d); the revision has no payload yet — publish into it with: tdoc upload %d <file>",
+			rev.PreviousUID, rev.PreviousID, rev.ID)
+		return nil
+	},
+}
+
 // tdocUploadCmd uploads a file to an existing TDoc.
 var tdocUploadCmd = &cobra.Command{
 	Use:   "upload [contribution-id] [file]",
@@ -490,6 +545,10 @@ func init() {
 	tdocEditCmd.Flags().String("additional-contact", "", "New free text for hidtxtAdditionalContactInfo")
 	tdocEditCmd.Flags().Bool("clear-wki", false, "Remove the work-item binding (mutually exclusive with --wki)")
 	tdocCmd.AddCommand(tdocEditCmd)
+
+	// tdoc revise
+	tdocReviseCmd.Flags().BoolP("json", "j", false, "Output JSON")
+	tdocCmd.AddCommand(tdocReviseCmd)
 
 	// tdoc upload
 	tdocUploadCmd.Flags().String("slug-title", "", "Name the published file from this text (the portal slugs the title at upload time); the document title is restored afterwards")

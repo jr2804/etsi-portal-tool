@@ -325,6 +325,33 @@ Two further facts from the same investigation:
   needs a final `hidSaveButton` save. The 8-step chain in `tdoc_workitems.go`
   covers that ground (see "Writing: binding a work item" below).
 
+### Writing: revisions (`tdoc revise`, verified live 2026-10-16)
+
+The portal will not re-point a contribution that already carries a payload at a
+corrected file. A **revision** is the way through, and the standard republishing
+route — revisions before a meeting are ignored by meeting management, so a
+revision is a publishing step rather than a content change. The mechanism is the
+edit path plus one query parameter: the page's `Revise()` button posts nothing —
+it navigates to the SAME page with `&revise=true&source=<hidSource>` appended
+(`source` is the contribution's own source, escaped as `encodeURIComponent`
+would), and saving there — the ordinary `hidSaveButton` save below — creates the
+child and leaves you on it.
+
+- **Read the new identity off the form, not the address bar.** The URL keeps the
+  parent's `primarykeys`; the response's `hidUID` gains the `rN` suffix and
+  `hidContributionId` becomes the new numeric id. Live: contribution **083013**
+  revised into **083013r1** = 345922, which the upload chain then published into.
+- **The child starts with no payload** (no `hidLongName`), which is the point:
+  upload into it afterwards. It cannot be used to re-point the parent, which is
+  what the portal refuses in the first place.
+- **The portal's own refusal is `DisplayAlertRevising()`**: *"There is already a
+  revision in status \"reserved\" for this contribution…"*. That phrase ships as
+  that function's source on every revise page whether or not it fires, so the
+  decision has to be structural: a save that returns no new id, or the parent's own
+  id, is a failure and must say so — never a silent no-op. `CreateRevision`
+  (`internal/portal/tdoc_revision.go`) also fails when the child unexpectedly
+  already carries a payload.
+
 ### TDoc Form Fields (verified live 2026-10-13, STQ#83)
 
 `/ngppapp/ContributionCreation.aspx` is dropdown-driven. The portal stores
@@ -507,3 +534,4 @@ STQ(26)082031    LSin    Available   LS from 3GPP SA2 on new study item         
 | 2026-06-23 | Worky | **Solved GetMeetings payload** via SPA bundle analysis (`getMeetingsInput` wrapper, `Tbs` array, bare-array response, public/no-auth). `meetings list` now works. |
 | 2026-09-18 | jan   | Added a "Where This Lives in the Code" map and cross-links to the usage guides and the authentication internals. |
 | 2026-10-15 | jan   | The chromedp scraper and the reverse-engineering commands (`debug fetch|render`, `form test|submit`, `contrib`) were removed: browser discovery happens outside the product (an owner DevTools HAR supplied the participants endpoint), so the tool ships no analysis surface. All findings below were re-confirmed as plain HTTP calls. |
+| 2026-10-16 | jan   | **Revisions solved**: the Revise view is the edit view plus `&revise=true&source=<hidSource>`, and the ordinary save creates the child and lands on it (083013 → 083013r1 = 345922). `tdoc revise` / `etsi_tdoc_revise` added; the child starts with no payload, and the portal's `DisplayAlertRevising()` refusal is handled as a failure. |

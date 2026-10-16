@@ -13,7 +13,7 @@ Meetings.svc REST API), technical documents, and work items (via HTML scraping).
 | Portal client lifecycle (session management, login helpers) | `portal.Client` |
 | Meeting list/detail via Meetings.svc/GetMeetings | `portal.MeetingService` |
 | Meeting permissions/status via Meetings.svc/GetPermissions | `portal.MeetingService` |
-| TDoc create/edit/upload + curated metadata show (permission-gated mutations) | `portal.TDocService` |
+| TDoc create/edit/upload/revise + curated metadata show (mutations the portal gates at submit time) | `portal.TDocService` |
 | Committee list (live from TB selector) + offline registry | `portal.committee.go` |
 | TDoc list via HTML scraping (tb.aspx) | `portal.DocumentService` |
 | Meeting contribution list (ContributionSearchForm.aspx) | `portal.DocumentService` |
@@ -142,7 +142,9 @@ Meetings.svc REST API), technical documents, and work items (via HTML scraping).
   that was removed (bd etsi-35i) after the live contract disproved it — an account
   holding only CREATE_MEETING can create and upload TDocs, so the gate would have
   blocked legitimate writes. The portal enforces write rights when the form is
-  submitted; surfaces must not reintroduce a pre-check on these tokens.
+  submitted; surfaces must not reintroduce a pre-check on these tokens
+  (`CreateRevision` is bound by the same rule: the portal answers a refused revise
+  with its own message, and no client-side token check can predict it).
   `GetPermissions` stays exposed for inspection only (CLI `register permissions`,
   MCP `etsi_permissions`). `hidFkMeeting` is still parsed where the TBID/meeting
   context is genuinely needed (`tbidFromForm` for the per-committee upload page).

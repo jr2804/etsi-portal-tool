@@ -652,6 +652,29 @@ func Tools(d Deps) []Tool {
 			}),
 		},
 		{
+			Name:        "etsi_tdoc_revise",
+			Description: "Create a child revision (r1, r2, ...) of an existing TDoc/contribution and land on it. Mutating; requires login and write permission for the contribution's meeting. Carries no file bytes: the child starts with NO payload, so upload into it with etsi_tdoc_upload afterwards. Fails loudly when the portal refuses (e.g. a revision is already reserved for the contribution), when nothing changed, or when the child unexpectedly already carries a payload.",
+			InputSchema: obj(map[string]any{
+				"contribution_id": prop("integer", true, "Numeric contribution ID to revise."),
+			}),
+			Handler: withClient(true, func(raw json.RawMessage, pc *portal.Client) (string, error) {
+				var a struct {
+					ContributionID int `json:"contribution_id"`
+				}
+				if err := parseArgs(raw, &a); err != nil {
+					return "", err
+				}
+				if a.ContributionID == 0 {
+					return "", fmt.Errorf("contribution_id is required")
+				}
+				rev, err := pc.TDocs().CreateRevision(a.ContributionID)
+				if err != nil {
+					return "", err
+				}
+				return marshal(rev)
+			}),
+		},
+		{
 			Name:        "etsi_tdoc_show",
 			Description: "Show an existing TDoc/contribution's metadata (curated subset: contribution ID, UID, title, source, status, meeting, main contact, ...). Requires login.",
 			InputSchema: obj(map[string]any{

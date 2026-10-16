@@ -370,6 +370,7 @@ var knownTools = []string{
 	"etsi_tdoc_create",
 	"etsi_tdoc_edit",
 	"etsi_tdoc_upload",
+	"etsi_tdoc_revise",
 	"etsi_tdoc_show",
 	"etsi_workitems",
 	"etsi_workitem_show",
@@ -849,6 +850,62 @@ func TestTDocCreateSendsResolvedIdentity(t *testing.T) {
 				t.Errorf("submitted hidddlMainContact = %q, want %q", gotContact, tc.wantContact)
 			}
 		})
+	}
+}
+
+// TestTDocReviseLandsOnTheChildRevision: the revise flow is two GETs (the edit
+// view, then the view the page's own Revise() builds) plus the ordinary save, and
+// the tool must report the CHILD. It carries its own handler instead of the shared
+// stub: that one answers a save with the contribution's own id, which is exactly a
+// refused revise, and this tool must never accept that.
+func TestTDocReviseLandsOnTheChildRevision(t *testing.T) {
+	const editForm = `<html><body><form action="ContributionCreation.aspx" method="post">` +
+		`<input type="hidden" name="hidUID" value="STQ(26)083013"/>` +
+		`<input type="hidden" name="hidContributionId" value="345607"/>` +
+		`<input type="hidden" name="hidSource" value="HEAD acoustics GmbH"/>` +
+		`</form></body></html>`
+	const reviseForm = `<html><head><title>Revising : STQ(26)083013</title></head><body>` +
+		`<form action="ContributionCreation.aspx" method="post">` +
+		`<input type="hidden" name="hidUID" value="STQ(26)083013"/>` +
+		`<input type="hidden" name="hidContributionId" value="345607"/>` +
+		`</form></body></html>`
+	const resultForm = `<html><body><form action="ContributionCreation.aspx" method="post">` +
+		`<input type="hidden" name="hidUID" value="STQ(26)083013r1"/>` +
+		`<input type="hidden" name="hidContributionId" value="345922"/>` +
+		`</form></body></html>`
+
+	d := newStubDeps(t)
+	var sawSaveTrigger bool
+	d.portal.handlers["/ngppapp/ContributionCreation.aspx"] = func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		switch {
+		case r.Method == http.MethodPost:
+			if err := r.ParseForm(); err != nil {
+				t.Errorf("ParseForm: %v", err)
+			}
+			sawSaveTrigger = r.PostForm.Has("hidSaveButton")
+			fmt.Fprint(w, resultForm)
+		case r.URL.Query().Get("revise") == "true":
+			fmt.Fprint(w, reviseForm)
+		default:
+			fmt.Fprint(w, editForm)
+		}
+	}
+
+	out, err := toolByName(t, d.registry(), "etsi_tdoc_revise").Handler(json.RawMessage(`{"contribution_id":345607}`))
+	if err != nil {
+		t.Fatalf("handler: %v", err)
+	}
+	for _, want := range []string{`"uid":"STQ(26)083013r1"`, `"contribution_id":345922`, `"previous_uid":"STQ(26)083013"`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output %q lacks %s", out, want)
+		}
+	}
+	if !sawSaveTrigger {
+		t.Error("the save must post hidSaveButton, the page's own save trigger")
+	}
+	if d.ensureCalls != 1 || d.newClientCalls != 1 {
+		t.Errorf("EnsureSession=%d NewClient=%d, want 1 and 1", d.ensureCalls, d.newClientCalls)
 	}
 }
 

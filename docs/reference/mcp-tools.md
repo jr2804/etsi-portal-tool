@@ -7,7 +7,7 @@ title: MCP tools reference
 
 ## MCP tools reference
 
-Generated from `etsi-portal-tool` **2026.10.31** — **21 tools**. Regenerate with `mise run
+Generated from `etsi-portal-tool` **2026.10.31** — **22 tools**. Regenerate with `mise run
 docs-gen-reference`; do not edit by hand. The server speaks JSON-RPC 2.0 over stdio; start it with
 `etsi-portal-tool -p <profile> mcp`.
 
@@ -257,6 +257,19 @@ title at upload time); the document's title is restored afterwards.
 | `contribution_id` | `integer` | yes | Numeric contribution ID. |
 | `file_path` | `string` | yes | Server-side path to the file to upload. |
 | `slug_title` | `string` | no | Names the published file from this text (portal slug rule; title restored afterwards) |
+
+### `etsi_tdoc_revise`
+
+mutating, login required.
+
+Create a child revision (r1, r2, ...) of an existing TDoc/contribution and land on it. Mutating; requires login and write permission for the
+contribution's meeting. Carries no file bytes: the child starts with NO payload, so upload into it with etsi_tdoc_upload afterwards. Fails loudly when
+the portal refuses (e.g. a revision is already reserved for the contribution), when nothing changed, or when the child unexpectedly already carries a
+payload.
+
+| Argument | Type | Required | Description |
+| -------- | ---- | -------- | ----------- |
+| `contribution_id` | `integer` | yes | Numeric contribution ID to revise. |
 
 ### `etsi_tdoc_show`
 
