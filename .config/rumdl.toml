@@ -8,6 +8,13 @@
 # List of rules to disable (uncomment and modify as needed)
 disable = ["MD033"]
 
+# Directories owned by another tool are excluded rather than linted: bd
+# regenerates .beads/README.md, so reformatting it here only creates churn on
+# every run. A .gitignore entry cannot achieve this - ignore rules do not apply
+# to a file git already tracks (which .beads/README.md is), so the exclusion
+# has to live here.
+exclude = [".beads"]
+
 # List of rules to enable exclusively (replaces defaults; only these rules will run)
 # enable = ["MD001", "MD003", "MD004"]
 

@@ -1,0 +1,20 @@
+# Browser debugging for the tracing scripts - see scripts/AGENTS.md.
+#
+# browser-harness (behind jev-ultrafast) does not launch a browser itself on
+# Windows; it attaches to a browser that already exposes CDP. These tasks own
+# that browser, so any agent can start or stop it directly instead of
+# hand-rolling command lines, and `mise run browser` writes the WebSocket URL
+# to <TEMP>/etsi-portal-tool-browser/ws.txt which scripts/trace_upload.py reads
+# when BU_CDP_WS is not set.
+
+[tasks.browser]
+description = "Start a CDP-enabled Chrome/Edge (headless) and print the CDP WebSocket URL"
+run = "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/browser_debug.ps1 start"
+
+[tasks.browser-stop]
+description = "Stop the debug browser instances started by `mise run browser`"
+run = "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/browser_debug.ps1 stop"
+
+[tasks.browser-status]
+description = "Report the debug browser's CDP port, WebSocket URL and process count"
+run = "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/browser_debug.ps1 status"

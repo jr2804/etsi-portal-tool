@@ -2,22 +2,28 @@
 
 ## Purpose
 
-Standalone Python utility scripts for the ETSI portal. Two roles:
+Standalone Python (plus a little bash and PowerShell) utility scripts for the
+ETSI portal. **Python scripts are generally allowed here** — this directory is
+the home for tooling that is not part of the shipped Go binary, including
+browser-driven tracing and crawl/logging scripts. Current roles:
 
 1. **Camoufox login bridge** — driven by the Go CLI's `auth login --browser` mode
    to authenticate against `portal.etsi.org`, bypass per-IP login rate limits,
    and extract all cookies (including `HttpOnly`) for import into the session.
-2. **Reverse-engineering probes** — one-off captures of the SPA's undocumented
-   request formats (e.g. the `GetMeetings` payload) used to inform the Go
-   portal client in `internal/portal/`.
+2. **Browser tracing** — drives the portal UI through CDP to answer wire
+   questions no plain HTTP client can (see the browser-tracing section below).
+3. **Generators and release steps** — the CLI/MCP reference generators
+   (`gen_*_reference.py`), the committee-registry generator
+   (`gen_committees.go.js`) and the release scripts, all invoked by mise tasks.
 
 `release_build.sh` (bash, not Python) is the release cross-compile step and owns
-the list of target platforms; see `scripts/AGENTS.md` ownership table and
+the list of target platforms; see the ownership table below and
 `.agents/ONBOARDING.md` for the release flow.
 
-These Python scripts are **not** part of the Go binary and are **not** a Python
-package. They run via `uv` with PEP 723 inline dependencies (no project-level
-`pyproject.toml`, no `uv init`).
+These scripts are **not** part of the Go binary. Each Python script keeps a
+PEP 723 header so it stays runnable on its own, while the repo-root `.venv`
+(owner-provisioned, git-ignored) is the runtime for the browser-tracing
+toolchain — see "Local Contracts".
 
 ## Ownership
 
@@ -25,8 +31,7 @@ package. They run via `uv` with PEP 723 inline dependencies (no project-level
 |----------------|----------|
 | Login bridge: drive Camoufox, POST to `LoginEOL.ashx`, verify via `IsLoggedIn`, print Cookie header to stdout | `camoufox_login.py` |
 | Browser trace: drive the portal UI through CDP (jev-ultrafast → `browser_harness`), inject the cached session, record pages/verdict under `tmp/trace-upload/` | `trace_upload.py` |
-| RE probe: capture `GetMeetings` request + response via route interception (non-headless, interactive) | `capture_meetings_payload.py` |
-| RE probe: capture exact `GetMeetings` request body + headers via route interception (headless) | `intercept_meetings.py` |
+| Debug-browser lifecycle for tracing: start/stop/status a CDP-enabled Chrome/Edge and publish its WebSocket URL | `browser_debug.ps1` (via `mise run browser` / `browser-stop` / `browser-status`) |
 | Go side that locates and invokes the bridge script | `internal/cli/auth.go` → `authLoginViaBrowser()` / `resolveScript()` |
 | Release cross-compile step (owns the target platform list) | `release_build.sh` |
 | Release changelog generator (deterministic, conventional-commit → Markdown) | `release_notes.py` |
@@ -43,17 +48,20 @@ a script in this directory answers it and the finding is written into
   installed; run with `.venv/Scripts/python.exe scripts/trace_upload.py`. The
   PEP 723 header also names the git source so `uv run` can rebuild it.
 - **The daemon needs a browser exposing CDP.** `browser_harness` does not
-  launch one on Windows here; start Edge/Chrome with a debugging port and
-  point `BU_CDP_WS` at it:
+  launch one on Windows here, so the browser is owned by a mise task:
 
-  ```powershell
-  Start-Process msedge.exe -ArgumentList '--headless=new','--remote-debugging-port=9333',"--user-data-dir=$env:TEMP\jev-cdp-profile",'about:blank'
-  $v = Invoke-RestMethod http://127.0.0.1:9333/json/version
-  $env:BU_CDP_WS = $v.webSocketDebuggerUrl
+  ```bash
+  mise run browser         # start headless Chrome/Edge with --remote-debugging-port
+  mise run browser-status  # port reachable? which CDP WebSocket URL?
+  mise run browser-stop    # stop only the debug instances
   ```
 
-  (The port's HTTP endpoint yields the WebSocket URL even where the browser
-  prints nothing on stdout - reading the port back is the reliable way.)
+  `mise run browser` writes the WebSocket URL to
+  `<TEMP>/etsi-portal-tool-browser/ws.txt`, which `trace_upload.py` reads when
+  `BU_CDP_WS` is not set — so the tracer needs no hand-set environment. The
+  tasks match instances by debug port/profile and never touch a browser window
+  the user opened normally. (The port's HTTP `/json/version` endpoint yields
+  the WebSocket URL even where the browser prints nothing on stdout.)
 - **Sessions:** the cached profile session
   (`~/.config/etsi-portal-tool/<profile>/session.json`) is injected as
   cookies, so no login happens and the IP rate limit is untouched. Recorded
@@ -64,11 +72,15 @@ a script in this directory answers it and the finding is written into
 
 ## Local Contracts
 
-- **No Python project.** Each script declares its dependencies inline via a
-  PEP 723 `# /// script` header (`requires-python` + `dependencies`). Do **not**
-  add a root `pyproject.toml` or run `uv init` — that would duplicate the
-  dependency declaration and collide with the Go module name. Run with
-  `uv run scripts/<name>.py`.
+- **Python is allowed here, and each script is standalone.** No shared
+  imports between scripts: a script declares what it needs in a PEP 723
+  `# /// script` header (`requires-python` + `dependencies`) so
+  `uv run scripts/<name>.py` works on its own. The repo-root `.venv` and
+  `pyproject.toml` (owner-provisioned, `.venv/` is git-ignored) cover the
+  browser-tracing toolchain — `jev-ultrafast` is GitHub-only
+  (`git+https://github.com/browser-use/jev-ultrafast`) and cannot resolve from
+  PyPI, so a script that needs it either uses that venv or names the git source
+  in its PEP 723 header.
 - **Camoufox package reconciliation** (a recurring source of confusion):
   - **Install name** is `cloverlabs-camoufox` — the alpha fork with advanced
     fingerprint spoofing, chosen for evading ETSI rate limits.
@@ -113,12 +125,14 @@ a script in this directory answers it and the finding is written into
 
 ## Verification
 
+- `mise run browser` / `browser-stop` / `browser-status` — the debug browser the
+  tracing scripts attach to (see the browser-tracing section).
 - `uv run scripts/<name>.py` runs (dependencies auto-install on first run).
 - `uv run python -m py_compile scripts/*.py` — syntax check without a browser.
 - `mise run pyreorder-check` — structural sort gate (exits 1 on any unsorted
   file). Replaces the legacy `clean-sort check` / `csort check` workflow;
-  config lives at `pyreorder.toml` at the repo root, with `stepdown` strategy
-  for functions/classes and `alpha` for enums.
+  config lives at `.config/pyreorder.toml` (moved there in `d7d302e`), with
+  `stepdown` strategy for functions/classes and `alpha` for enums.
 - `mise run pyreorder-run` — apply structural sorting in place.
 - Go build is unaffected by edits here: `go build ./...` (the bridge is
   invoked at runtime via `exec`, never compiled in).

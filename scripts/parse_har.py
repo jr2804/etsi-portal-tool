@@ -77,6 +77,40 @@ FIELD_SUBSTRINGS = (
 )
 
 
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("har", type=Path)
+    ap.add_argument("--bodies", type=int, default=0, help="dump first N matching POST bodies verbatim")
+    args = ap.parse_args()
+
+    data = json.loads(args.har.read_text(encoding="utf-8", errors="replace"))
+    entries = data.get("log", {}).get("entries", [])
+    rows, dumped = [], 0
+    for e in entries:
+        rd = request_data(e)
+        if rd is None:
+            continue
+        rows.append(rd)
+        if args.bodies and rd["method"] == "POST" and dumped < args.bodies:
+            txt = rd["post_data"].get("text")
+            if txt:
+                print(f"--- BODY {rd['started']} {rd['url'].split('?')[0].split('/')[-1]}\n{txt[:4000]}\n")
+                dumped += 1
+
+    print(f"{args.har.name}: {len(entries)} entries, {len(rows)} interesting\n")
+    for r in rows:
+        loc = r["url"].split("portal.etsi.org")[-1]
+        loc = loc.split("?")[0]
+        qs = ("?" + r["url"].split("?", 1)[1][:100]) if "?" in r["url"] else ""
+        line = f"{r['started']} {r['type'][:4]:4} {r['status']:3} {r['method']:4} {loc}{qs}"
+        print(line)
+        if r["method"] == "POST":
+            fields = summarise_fields(r["post_data"])
+            if fields:
+                print(f"        -> {fields}")
+    return 0
+
+
 def request_data(entry: dict) -> dict | None:
     req = entry.get("request", {})
     url = req.get("url", "")
@@ -114,40 +148,6 @@ def summarise_fields(post: dict) -> str:
         shown = keep[:18]
         return ", ".join(shown) + f" … (+{len(keep) - 18} more fields)"
     return ", ".join(keep)
-
-
-def main() -> int:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("har", type=Path)
-    ap.add_argument("--bodies", type=int, default=0, help="dump first N matching POST bodies verbatim")
-    args = ap.parse_args()
-
-    data = json.loads(args.har.read_text(encoding="utf-8", errors="replace"))
-    entries = data.get("log", {}).get("entries", [])
-    rows, dumped = [], 0
-    for e in entries:
-        rd = request_data(e)
-        if rd is None:
-            continue
-        rows.append(rd)
-        if args.bodies and rd["method"] == "POST" and dumped < args.bodies:
-            txt = rd["post_data"].get("text")
-            if txt:
-                print(f"--- BODY {rd['started']} {rd['url'].split('?')[0].split('/')[-1]}\n{txt[:4000]}\n")
-                dumped += 1
-
-    print(f"{args.har.name}: {len(entries)} entries, {len(rows)} interesting\n")
-    for r in rows:
-        loc = r["url"].split("portal.etsi.org")[-1]
-        loc = loc.split("?")[0]
-        qs = ("?" + r["url"].split("?", 1)[1][:100]) if "?" in r["url"] else ""
-        line = f"{r['started']} {r['type'][:4]:4} {r['status']:3} {r['method']:4} {loc}{qs}"
-        print(line)
-        if r["method"] == "POST":
-            fields = summarise_fields(r["post_data"])
-            if fields:
-                print(f"        -> {fields}")
-    return 0
 
 
 if __name__ == "__main__":
