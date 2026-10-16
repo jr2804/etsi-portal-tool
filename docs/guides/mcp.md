@@ -61,9 +61,10 @@ export ETSI_PORTAL_TOOL_VAULT_PASSPHRASE='...'
 etsi-portal-tool mcp
 ```
 
-### The 19 tools
+### The tool surface
 
-The authoritative list is always `tools/list` on a live server; the
+The authoritative list is always `tools/list` on a live server, and the
+[generated MCP reference](../reference/mcp-tools.md) carries every schema; the
 table below mirrors the bucket boundaries the binary exposes (driven
 by each tool's `withClient(auth bool)` flag).
 
@@ -76,6 +77,7 @@ by each tool's `withClient(auth bool)` flag).
 | `etsi_meeting_get` | Get a single meeting by ID (fetches the list, filters) |
 | `etsi_tdoc_list` | List TDocs for a meeting (meeting-scoped) |
 | `etsi_tdoc_get` | Get one TDoc's metadata (display UID or numeric ID) |
+| `etsi_workitem_show` | Show one work item's report page (public: no session needed) |
 
 #### Authenticated, read-only
 
@@ -92,6 +94,7 @@ These require a session (cached or fresh) and do not modify the portal.
 | `etsi_auth_status` | Whether the session is authenticated |
 | `etsi_whoami` | Current user's person data |
 | `etsi_registration_status` | Registration status for a meeting |
+| `etsi_register_list` | The meeting's participant roster: name, contact, organisation, role, presence |
 
 #### Mutating
 
@@ -103,6 +106,7 @@ the meeting. There is no client-side pre-check; the portal decides.
 | `etsi_tdoc_create` | Create a new TDoc (identity flags mandatory) |
 | `etsi_tdoc_edit` | Edit an existing TDoc's properties |
 | `etsi_tdoc_upload` | Upload a file to an existing TDoc |
+| `etsi_tdoc_revise` | Create a child revision (rN) of a TDoc — the route to republish a document; returns an advisory when the meeting has ended |
 | `etsi_registration_signup` | Register for a meeting |
 | `etsi_registration_cancel` | Deregister from a meeting |
 

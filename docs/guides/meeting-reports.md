@@ -106,6 +106,23 @@ For the "what is the status of TDoc N as of now" check during drafting,
 the read path. It returns the portal's current view of the
 contribution, which is what the meeting report should reflect.
 
+### The participant roster (who is coming)
+
+The chair's attendance list comes from the registration endpoint, not from the
+document list:
+
+```bash
+etsi-portal-tool register list 82821                    # everyone registered
+etsi-portal-tool register list 82821 --presence f2f      # attending on site only
+etsi-portal-tool register list 82821 --role Delegate     # delegates only
+etsi-portal-tool register list 82821 --json
+```
+
+Each row carries name, contact, organisation, role and presence state
+(face-to-face vs online, attended vs not), and the listing paginates
+automatically. Unlike `documents list`, this endpoint is authenticated — log in
+first. The MCP equivalent is `etsi_register_list`.
+
 ### After the meeting: upload your draft
 
 If your meeting is producing a TDoc (an updated report, a liaison

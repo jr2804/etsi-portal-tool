@@ -58,7 +58,7 @@ registrations — from a terminal, from an agent, or from a local web GUI.
 | Documents | list a meeting's TDocs, resolve a UID, download single files or a whole meeting into a per-user cache |
 | Contributions | create, edit and upload TDocs through the portal's own forms |
 | Registration | check, sign up for, and cancel meeting registrations; read roles and permission tokens |
-| Automation | 19 typed MCP tools over stdio, plus a local web GUI with PWA install |
+| Automation | typed MCP tools over stdio, plus a local web GUI with PWA install — the list lives in the [MCP reference](reference/mcp-tools.md) |
 
 ### Requirements
 

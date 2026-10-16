@@ -49,6 +49,21 @@ build.
 - **Bulk edits are scripted.** Repetitive changes are done by an idempotent
   script, not by hand.
 
+### Repo tooling beyond the gates
+
+Finding out what a portal page really sends happens outside the product, in
+`scripts/` — the binary ships no reverse-engineering commands by design:
+
+| Task | Command |
+| ---- | ------- |
+| CDP debug browser | `mise run browser` / `browser-stop` / `browser-status` |
+| Record a page's traffic | `uv run scripts/trace_flow.py --url <page>` (GET-only unless `--allow-writes`) |
+| Record the upload chain | `uv run scripts/trace_upload.py` |
+| Compare two contributions' form fields | `uv run scripts/diff_form_fields.py <id-a> <id-b>` |
+
+`scripts/AGENTS.md` owns the detail: how a capture is laid out, what the recorder
+refuses to do, and why every script stays standalone.
+
 ### Issue tracking
 
 Local-first with [beads](https://github.com/gastownhall/beads), an embedded

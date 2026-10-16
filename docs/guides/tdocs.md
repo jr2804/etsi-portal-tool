@@ -4,8 +4,8 @@ title: Working with TDocs
 
 ## Working with TDocs
 
-`tdoc create`, `tdoc edit` and `tdoc upload` are thin Go wrappers over
-the portal's ASPX form posts. They fetch the form, override the fields
+`tdoc create`, `tdoc edit`, `tdoc upload` and `tdoc revise` are thin Go wrappers
+over the portal's ASPX form posts. They fetch the form, override the fields
 you pass, and submit. There is no client-side shortcut — the portal
 validates the form server-side, and the tool simply translates the
 result.
@@ -117,6 +117,52 @@ form (`hidddlCommitte`) — the upload form is per-committee, so the
 tool fails closed rather than route to the wrong scope if the field
 is missing or non-numeric.
 
+### Revising a TDoc (republishing a document)
+
+The portal will not re-point a contribution that already carries a payload at a
+corrected file. The way through is a **revision**: a child contribution (`r1`,
+`r2`, …) that starts with no payload, which you then publish into.
+
+```bash
+# 1. Create the child revision — two GETs and one save, no file involved
+etsi-portal-tool tdoc revise 345607
+# -> Created revision STQ(26)083013r1 (contribution 345922)
+
+# 2. Publish the corrected file into the revision
+etsi-portal-tool tdoc upload 345922 /path/to/corrected.docx
+```
+
+The command prints the child's numeric id and `rN` UID, which is what the upload
+needs: the revision is a *different contribution*, not a new version of the same
+id. `tdoc revise <id> --json` returns `previous_contribution_id`, `previous_uid`,
+`contribution_id`, `uid` — plus `warning`, see below.
+
+The MCP equivalent is `etsi_tdoc_revise`.
+
+### The ended-meeting advisory
+
+A revision is a write, and the portal lists it as recent activity on the
+document, so `tdoc revise` warns — **it never blocks, and never changes the exit
+code** — when the target's meeting has already ended. The warning says which side
+of the project's window the target is on:
+
+```text
+# inside the window
+Warning: the meeting ended 5 days ago; an agreed revision/addition within 2-3 weeks
+is acceptable — the project rule is .agents/POLICIES.md → Boundaries
+
+# outside it
+Warning: the meeting ended 59 days ago: the project rule (.agents/POLICIES.md →
+Boundaries) is not to touch old documents without explicit authorization for this change
+```
+
+The rule (`.agents/POLICIES.md` → Boundaries) is that adding to an ended meeting's
+documents is agreed only **within 2-3 weeks** of the meeting, and needs explicit
+authorization for the change beyond that. The tool compares against the outward
+bound, 21 days, and says so plainly when it cannot establish the meeting's age at
+all — it never guesses and never fails the revision. The warning goes to stderr,
+so `--json` output stays machine-readable.
+
 ### Showing a TDoc
 
 ```bash
@@ -171,7 +217,7 @@ The `tdoc` commands are for the ETSI portal's contribution form
 - [Meeting reports](meeting-reports.md) — the meeting-prep workflow
   that uses `tdoc show` to verify the latest contribution state.
 - [MCP integration](mcp.md) — the equivalent `etsi_tdoc_create`,
-  `etsi_tdoc_edit`, `etsi_tdoc_upload` tools.
+  `etsi_tdoc_edit`, `etsi_tdoc_upload` and `etsi_tdoc_revise` tools.
 - [Architecture: Portal protocol](../architecture/portal-protocol.md)
   (background on the form fields and the contribution lifecycle).
 - [Troubleshooting](troubleshooting.md) for identity-resolution

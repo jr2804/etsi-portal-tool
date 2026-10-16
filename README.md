@@ -16,9 +16,9 @@ agent (MCP), or from a local web GUI that installs as a PWA.
 | ---- | ------------ |
 | Meetings | list and inspect meetings of any technical body, with sub-body expansion |
 | Documents | list a meeting's TDocs, resolve a UID, download single files or a whole meeting into a per-user cache |
-| Contributions | create, edit and upload TDocs through the portal's own forms |
+| Contributions | create, edit, upload and revise TDocs through the portal's own forms |
 | Registration | check, join and cancel meeting registrations; read roles and permission tokens |
-| Automation | 19 typed MCP tools over stdio, plus a local web GUI |
+| Automation | typed MCP tools over stdio, plus a local web GUI — the list lives in the [MCP reference](docs/reference/mcp-tools.md) |
 
 ## Requirements
 

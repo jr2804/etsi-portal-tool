@@ -5,7 +5,7 @@ description: >-
   Covers authentication setup (SecretSpec, encrypted vault, browser,
   cookies), committee browsing, meeting management (list, get, register,
   permissions), document operations (list, get, url, download, bulk),
-  TDoc write operations (create, edit, upload, show), work items, and the
+  TDoc write operations (create, edit, upload, revise, show), work items, and the
   local web GUI. Also covers the MCP stdio server mode for AI agents.
   Use when the user asks about running the etsi-portal-tool CLI/MCP,
   needs help with specific commands, or wants to follow a workflow for
@@ -28,7 +28,7 @@ meeting registration, and TDoc write operations (create, edit, upload).
 | Documents     | `documents list`, `documents get`, `documents url`, `documents download`                                          | No (list, get); Yes (download, url) |
 | Bulk download | `download meeting`, `download extract`, `download list`, `download open`                                          | Yes                                 |
 | Registration  | `register status`, `register signup`, `register cancel`, `register person`, `register roles`, `register whoami`, `register permissions` | Yes                     |
-| TDoc ops      | `tdoc create`, `tdoc edit`, `tdoc show`, `tdoc upload`                                                            | Yes (+ write permission)            |
+| TDoc ops      | `tdoc create`, `tdoc edit`, `tdoc show`, `tdoc upload`, `tdoc revise`                                              | Yes (+ write permission)            |
 | Work items    | `workitems list`                                                                                                  | No                                  |
 | Web GUI       | `serve`                                                                                                           | Uses cached session or /login       |
 | Diagnostics   | `diagnose`                                                                                                         | No                                  |
@@ -52,7 +52,7 @@ true, `refresh` forces a re-download), `etsi_tdoc_show`, `etsi_workitems`,
 `etsi_whoami`, `etsi_registration_status`.
 
 Mutating: `etsi_tdoc_create`, `etsi_tdoc_edit`, `etsi_tdoc_upload`,
-`etsi_registration_signup`, `etsi_registration_cancel`. There is no
+`etsi_tdoc_revise`, `etsi_registration_signup`, `etsi_registration_cancel`. There is no
 client-side write-permission pre-check on the TDoc operations: the portal's
 permission endpoint carries account-scoped capability tokens only, so the
 portal itself rejects a write that is not permitted.
@@ -278,7 +278,15 @@ etsi-portal-tool tdoc edit 339463 --clear-wki    # remove the binding
 # 4. Upload a file to an existing TDoc
 etsi-portal-tool tdoc upload 339463 /path/to/document.docx
 
-# 5. Upload with a chosen published file name (title is restored afterwards)
+# 5. Publish a correction: a revision is the route, because the portal will not
+#    re-point a contribution that already carries a payload. The child starts with no
+#    payload. tdoc revise warns — never blocks — when the target's meeting has ended:
+#    the rule is a 2-3 week window (.agents/POLICIES.md → Boundaries) and the warning
+#    says which side you are on.
+etsi-portal-tool tdoc revise 345607          # -> Created revision STQ(26)083013r1 (345922)
+etsi-portal-tool tdoc upload 345922 /path/to/corrected.docx
+
+# 6. Upload with a chosen published file name (title is restored afterwards)
 etsi-portal-tool tdoc upload 339463 /path/to/document.docx \
   --slug-title "Considerations on Plugtests for Bluetooth LE Audio"
 ```
@@ -477,9 +485,12 @@ or digit.
    at the path you provide. The tool uses multipart/form-data via the
    Telerik RadAsyncUpload control.
 
-7. **No live testing on ongoing meetings:** TDoc create/upload operations
-   create real contributions on the portal. Test on past meetings or
-   use `tdoc show` to verify state without side effects.
+7. **No live testing on ongoing meetings:** TDoc create/upload/revise operations
+   create real contributions on the portal. Verify state with `tdoc show`
+   instead, which has no side effects. Do not write to an ended meeting's
+   documents either: that boundary is a 2-3 week window
+   (`.agents/POLICIES.md` → Boundaries), and `tdoc revise` warns when the
+   target sits outside it.
 
 8. **The published file name cannot be changed before upload:** the portal
    mints `<UID>_<slug>.<ext>` from the title at upload time and freezes it.
