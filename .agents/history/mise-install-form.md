@@ -14,4 +14,4 @@ no hardcoded URL. The inline form (`"gitlab:..." = { … }`) is ignored on mise 
 
 **Rationale.** Consumer install path must track releases; verified by installing 2026.10.6 on this machine.
 
-**Git ref.** —
+**Git ref.** — (documented recipe, not a repo commit; the form lives in the consumer's own mise config)
