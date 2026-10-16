@@ -169,30 +169,78 @@ Two further facts from the same investigation:
      page-bound: config + the `_serializedConfigurationType` of the *same* page load
      is accepted, so the whole request is reproducible outside a browser.
 
-  2. **Register the staged file with the page.** The control's own callback: an
-     ASP.NET Ajax partial postback (`X-MicrosoftAjax: Delta=true`,
-     `X-Requested-With: XMLHttpRequest`) to
+  2. **Register the staged file with the page — this is the PUBLISH step.** The
+     control's own callback: an ASP.NET Ajax partial postback
+     (`X-MicrosoftAjax: Delta=true`, `X-Requested-With: XMLHttpRequest`) to
      `ContributionUpload.aspx?…&RadUrid=<client-generated guid>` carrying
      `__ASYNCPOST=true`, `RadAJAXControlID=…`, `__EVENTTARGET=btnReloadFileName`,
-     the page's viewstate/eventvalidation, and
-     `RadUploadContribution_ClientState={'isEnabled':'true','uploadedFiles':[{"fileInfo":{…},"metaData":"<token>"}]}`
-     — the outer keys are **single**-quoted, as Telerik serialises them. The reply
-     is the Ajax pipe string: it re-renders `divReloadFileName` (the "Future
-     filename" link), `hidFileName`, and a **fresh
-     `__VIEWSTATE`/`__EVENTVALIDATION`**.
+     the page's viewstate/eventvalidation, `hidFileName`, the page's own
+     `RadUploadContribution_ClientState`, and one field that no page HTML carries:
+
+     `SearchFormScriptManager1 = "<ScriptManager client id>|<the control that
+     triggered the postback>"` — captured live as
+     `SearchFormScriptManager1|btnReloadFileName`. The page's own
+     `_initialize('SearchFormScriptManager1', 'form1', […])` names the
+     ScriptManager; the client writes the field when it submits. **Omit it and the
+     portal answers the pipe line
+     `1|#||4|46|pageRedirect||%2fngppapp%2fAppErrorPages%2fGeneralError.aspx|`**
+     instead of the response below (verified live 2026-10-16; the same request with
+     the field is accepted, with or without the Ajax headers).
+
+     Its reply is the Ajax pipe string, which re-renders `divReloadFileName` (the
+     "Future filename" link) and `RadAjaxManager1SU` plus a fresh
+     `__VIEWSTATE`/`__EVENTVALIDATION`. The future filename it shows is the name the
+     portal will publish, so this step is also where the published name and
+     extension are minted.
+
+     **It publishes, it does not merely preview.** A registration postback whose
+     staged file held new content wrote the docbox object and changed the
+     contribution's published payload (verified live: a 74-byte staged probe became
+     the contribution's published file at 09:36:16 GMT). The submit alone did not:
+     it recorded the submission (history row and submission date) without renaming
+     or republishing. A client that skips this step therefore cannot choose the
+     published name, and one that sends it owns the publish.
 
   3. **Submit.** The page's own postback (`hidUploadDoc=""`, `__EVENTTARGET`
-     empty) to the same URL with `&RadUrid=<guid>`, carrying step 2's
-     `RadUploadContribution_ClientState`, `hidFileName` and the **refreshed**
-     viewstate — and **no file part at all**, because the bytes are already
-     staged. The page's own `hidContributionId`/`hidAction` are `0` on the wire;
-     the contribution is bound by the query string only.
+     present but empty, as the browser sends it) to the same URL with
+     `&RadUrid=<guid>`, carrying the `RadUploadContribution_ClientState` of step 2's
+     staged file, `hidFileName` and the **refreshed** viewstate — and **no file
+     part at all**, because the bytes are already staged. The page's own
+     `hidContributionId`/`hidAction` are `0` on the wire; the contribution is bound
+     by the query string only.
+
+     It answers **HTTP 200 whether it is accepted or refused**, so its page is the
+     only signal: a refused submit renders the server's own
+     `alert('An Error occured during upload !')` with an empty `lblError`. **The
+     portal refuses content and names it already holds**: re-registering a file
+     whose published object already exists on docbox leaves the published payload
+     untouched and the submit is refused — seen live on 2026-10-16 through both the
+     client and the browser's own click — while a staged file with new content
+     published immediately.
 
   The upload page then closes its own window (it is a RadWindow in the portal's
   UI, and a tab opened over CDP really does close), which is why the tracer reads
-  the result in a fresh tab. **The staging chain is not implemented in the Go
-  client yet** — until it is, every `tdoc upload` is a no-op. Note what that means
-  for the success check below: it only sees a payload that is *absent*, so a
+  the result in a fresh tab. The client's own version of this chain exists in
+  `internal/portal` but is **held back until the success check below can see a
+  refused publish** (bd etsi-hro); until then the tool reports success for a write
+  the portal refused.
+
+  **What a failed attempt leaves behind** (asked for rather than a happy-path
+  assertion): the three steps fail differently, and the tool reports which one
+  stopped instead of a bare failure. A **stage** that is refused leaves nothing:
+  no token exists, nothing is registered or submitted, and the contribution is
+  untouched. A stage that succeeds followed by a refused **registration or
+  submit** is the messy case — the portal keeps the staged blob in its own staging
+  area (`TemporaryFolder` / `TargetFolder`, `D:\AppTrans\download` on the live
+  server, from the serialized viewstate) unreferenced by any contribution, and the
+  contribution keeps whatever payload and name it had. That blob is orphaned rather
+  than attached — and because the identity the submit carries is minted per staging
+  request, an orphan can never be attached by a later run: the next attempt stages
+  again and references only its own token, so nothing accumulates in a
+  contribution's state. A second attempt at a file the portal already holds
+  therefore re-stages rather than building on the first attempt's leftovers.
+
+  Note what that means for the success check below: it only sees a payload that is *absent*, so a
   dropped *replacement* upload on a contribution that already carries a file still
   reports success. The ground truth that settled all of this is the contribution
   page's upload history table (`<date> GMT | Contribution <b>Uploaded</b> |
