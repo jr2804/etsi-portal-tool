@@ -23,8 +23,8 @@ recognise and surface them.
 |---|---|---|
 | **Noted** | Presented, no decision required. Document is on the record. | "The contribution is Noted." |
 | **Agreed** | Accepted (often as the basis for further work). | "The contribution is Noted as agreed for basis for further work." |
-| **Revised** | Edited; a new revision UID is referenced. | "The contribution was edited and revised in STQ(26)082013r1." |
-| **Approved** | Formal TC-level approval (titles, LSs, reports). Almost always preceded by "Decision:". | "Decision: TC STQ approved the change." |
+| **Revised** | Edited; a new revision UID is referenced. | "The contribution was edited and revised in <UID>." |
+| **Approved** | Formal TC-level approval (titles, LSs, reports). Almost always preceded by "Decision:". | "Decision: TC <TC> approved the change." |
 | **Decision:** (prefix) | A formal decision statement, not a status per se. Always followed by an action (approve, send out, etc.). | "Decision: Anton will send it out." |
 
 The exact phrase is the signal, not a parsed field. Detection is
@@ -69,15 +69,13 @@ in the meeting itself.
 **The portal work programme is authoritative for the code.**
 `workitems list --tc <TC>` reports each WI's current status and the next
 step (e.g. `Stable draft (2026-10-02)`, `next: Final draft`), which is the
-value the report's table should carry. Verified against STQ#83:
+value the report's table should carry. Verified against <TC>#<nn>:
 
 | WI | Portal says | report code |
 |---|---|---|
-| EG 204 110 (DEG/STQ-318) | Stable draft, next: Final draft | `4` — not `6`, even though its draft is tabled for approval |
-| TS 104 234 (DTS/STQ-326) | Stable draft, next: Final draft | `4` |
-| TS 104 273 (DTS/STQ-327) | Stable draft, next: Final draft | `4` |
-| TR 103 907 (RTR/STQ-325) | Final draft registered by the Secretariat, next: publication | `8` |
-| TS 103 640 (RTS/STQ-331) | Start of work | `1` — not `0a` |
+| Deliverable A (WI code A) | Stable draft, next: Final draft | `4` — not `6`, even though its draft is tabled for approval |
+| Deliverable B (WI code B) | Final draft registered by the Secretariat, next: publication | `8` |
+| Deliverable C (WI code C) | Start of work | `1` — not `0a` |
 
 Lesson: a draft being *tabled* does not advance the WI status code. The
 code changes when the milestone is actually reached (approval at the
@@ -93,15 +91,15 @@ interpret it**.
 
 A TDoc paragraph from the verified report reads:
 
-> **STQ(26)082024** Draft – DTS/STQ-332 v0.0.1 (TSD 104 650) ...
-> Jan Sample presented the first draft for TS 104 650. The contribution
+> **<UID>** Draft – <WI code> v0.0.1 (<deliverable>) ...
+> <person> presented the first draft for <deliverable>. The contribution
 > is **Noted as agreed** for basis for further work.
 
 That paragraph carries:
 
 - Decision status: **Noted** + **Agreed** (compound outcome).
 - No work-item lifecycle code — the contribution creates a new WI
-  (Table 3's WI `DTS/STQ-332` starts at status `-` / `0a`).
+  (the WI in the table starts at status `-` / `0a`).
 
 The skill's phase-2 agent must extract both vocabularies when present,
 keeping them on different rows in the draft decisions list (per-TDoc

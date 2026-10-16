@@ -15,6 +15,8 @@ import subprocess
 import tomllib
 from pathlib import Path
 
+from . import participants as participants_mod
+
 STATUS_MAP = [
     ("Work item adopted", "0a", "Work item adopted"),
     ("Start of work", "1", "Start of work"),
@@ -104,7 +106,7 @@ def normalise_table_row(row: dict, titles: dict, notes: dict) -> dict:
     m = re.match(r"^(\S+)\s*\((.*)\)\s*$", row["code"])
     wi, etsi = (m.group(1), m.group(2).strip()) if m else (row["code"], "")
     if etsi in ETSI_TYPES:
-        number = f"{etsi} number tbd ({wi})"
+        number = "number not yet assigned"
     elif etsi:
         number = f"{etsi} ({wi})"
     else:
@@ -170,6 +172,27 @@ def doc_entry(d: dict, m: dict, manifest: dict[str, str], diagnostics: list[str]
     }
 
 
+def annex_context(meeting: dict) -> dict | None:
+    """Annex A: the participant list of the meeting, read from the local roster (never from the network).
+
+    The roster is written by `meeting_report participants`; run that first to refresh it.
+    """
+    cfg = meeting.get("annex")
+    if not cfg:
+        return None
+    uid = cfg["roster"]
+    path = participants_mod.RAW_DIR / (uid.replace("#", "-") + ".json")
+    if not path.exists():
+        raise SystemExit(f"roster for {uid} not found at {path}; run `meeting_report participants` first")
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    rows = [
+        {"first": first, "last": last, "org": org, "role": role, "presence": presence,
+         "date": when.strftime("%Y-%m-%d")}
+        for first, last, org, role, presence, when in participants_mod.roster_rows(raw)
+    ]
+    return {"heading": cfg["heading"], "caption": cfg["caption"], "rows": rows}
+
+
 def build_context(meeting: dict, workitem_rows: list[dict], manifest: dict[str, str],
                   sources: dict[str, str] | None = None):
     """Return (context for the agenda template, diagnostics list).
@@ -191,14 +214,15 @@ def build_context(meeting: dict, workitem_rows: list[dict], manifest: dict[str, 
             diagnostics.append(f"portal list truncated (title or status): {item['wi']}; list shows {item['_portal_title']!r}")
         wi.append({k: v for k, v in item.items() if not k.startswith("_") and k != "wi"})
     ctx = {
+        "meeting": {"tc": m["tc"], "label": m["label"]},
         "agenda": meeting["agenda"],
         "ls": {"docs": ls_in, "out": meeting["ls"]["out"]},
         "board": meeting["board"],
-        "stqmobile": meeting["stqmobile"],
-        "officials": meeting["officials"],
-        "plugtest": meeting["plugtest"],
+        "sub_tc": meeting["sub_tc"],
+        "admin_items": meeting.get("admin_items", []),
         "topics": topics,
         "wi": wi,
         "wrapup": meeting["wrapup"],
+        "annex": annex_context(meeting),
     }
     return ctx, diagnostics

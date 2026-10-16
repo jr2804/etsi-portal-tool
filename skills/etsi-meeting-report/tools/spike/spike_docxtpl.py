@@ -70,18 +70,18 @@ def main() -> int:
     make_template(TEMPLATE)
     tpl = DocxTemplate(TEMPLATE)
     rt = RichText()
-    url = "https://portal.etsi.org/ngppapp/ContributionCreation.aspx?primarykeys=344976"
+    url = "https://portal.etsi.org/ngppapp/ContributionCreation.aspx?primarykeys=<portal-id>"
     rt.add("#009", url_id=tpl.build_url_id(url))
     context = {
         "item": {"source": "Example Systems GmbH"},
         "show_note": False,
         "items": [
-            {"uid": "STQ(26)083009", "title": "Draft TS 104 234", "source": "Example Systems GmbH"},
-            {"uid": "STQ(26)083010", "title": "Suggested improvements", "source": "Sample Telecom"},
+            {"uid": "<UID>", "title": "Draft deliverable B", "source": "Example Systems GmbH"},
+            {"uid": "<UID>", "title": "Suggested improvements", "source": "Sample Telecom"},
         ],
         "wis": [
-            {"uid": "DEG/STQ-318", "title": "Unified test methods"},
-            {"uid": "DTS/STQ-326", "title": "M-Measure framework"},
+            {"uid": "WI-A", "title": "Unified test methods"},
+            {"uid": "WI-B", "title": "M-Measure framework"},
         ],
         "link": rt,
     }
@@ -96,10 +96,10 @@ def main() -> int:
     ok &= check("2 paragraph loop: two Heading 2 lines",
                 sum(1 for p in out.paragraphs if p.style.name == "Heading 2") == 2)
     ok &= check("2 loop body keeps style and tab",
-                any(p.text == "STQ(26)083010\tSuggested improvements" and p.style.name == "Heading 2"
+                any(p.text == "<UID>\tSuggested improvements" and p.style.name == "Heading 2"
                     for p in out.paragraphs))
     ok &= check("3 table rows repeated, tag rows removed",
-                len(out.tables[0].rows) == 3 and out.tables[0].rows[1].cells[0].text == "DEG/STQ-318")
+                len(out.tables[0].rows) == 3 and out.tables[0].rows[1].cells[0].text == "WI-A")
     ok &= check("3 centred cell paragraph kept in loop row",
                 out.tables[0].rows[2].cells[1].paragraphs[0].alignment == WD_ALIGN_PARAGRAPH.CENTER)
     body_xml = out.element.body.xml

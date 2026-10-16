@@ -1,16 +1,16 @@
 ﻿# Schedule configuration for one meeting — copy to the meeting's scripts/ folder,
-# rename to <tc><nn>-schedule.ps1 (e.g. stq84-schedule.ps1), fill in, then run:
-#   powershell -ExecutionPolicy Bypass -File scripts/build-schedule.ps1 -Config scripts/stq84-schedule.ps1
+# rename to <tc><nn>-schedule.ps1 (e.g. <tc><nn>-schedule.ps1), fill in, then run:
+#   powershell -ExecutionPolicy Bypass -File scripts/build-schedule.ps1 -Config scripts/<tc><nn>-schedule.ps1
 #
 # Everything meeting-specific is here. The builder never needs editing.
-# Worked example with all rules applied: stq83-schedule.ps1 (same folder as this file).
+# Worked example with all rules applied: <tc><nn>-schedule.ps1 (same folder as this file).
 
 $Meeting = @{
   Doc       = (Resolve-Path (Join-Path $PSScriptRoot '..\Report-Template.docx')).Path  # report/agenda .docx to update
   Manifest  = 'C:\Users\<you>\.cache\etsi-portal-tool\meetings\<start-date>-<MeetingID>\manifest.json'
-  UidPrefix = 'STQ(26)083'     # TDoc UID = prefix + short number ('STQ(26)083' + '008a1' = STQ(26)083008a1)
-  Heading   = 'Meeting schedule for STQ#84'   # heading that precedes the schedule (paraId may change; matched by text)
-  Caption   = 'Schedule of STQ#84 by time slot and topic'   # plain caption, NO table counter
+  UidPrefix = '<TC>(26)<nnn>'    # TDoc UID = prefix + short number, e.g. '<TC>(26)<nnn>' + '008a1' = <UID>a1
+  Heading   = 'Meeting schedule for <TC>#<nn>'   # heading that precedes the schedule (paraId may change; matched by text)
+  Caption   = 'Schedule of <TC>#<nn> by time slot and topic'   # plain caption, NO table counter
   EndAnchor = 'IPR Statement'  # first paragraph after the schedule section; everything in between is regenerated
   # optional (defaults shown):
   # GreyPattern  = '^\(no meeting\)$|break$|^Social event'   # labels matching this are grey automatically
@@ -31,8 +31,8 @@ $Topics = [ordered]@{
   topicC   = @{ fill = '#D9C2E9'; text = '#000000'; label = '<topic C> — #008, #008a1, #010' }
   placeA   = @{ fill = '#882255'; text = '#FFFFFF'; label = '<topic D> — no document yet' }
   placeB   = @{ fill = '#56B4E9'; text = '#000000'; label = '<topic E> — no document yet' }
-  plugtest = @{ fill = '#8C564B'; text = '#FFFFFF'; label = 'Bluetooth LE Audio plugtest — no document yet' }
-  mobile   = @{ fill = '#0072B2'; text = '#FFFFFF'; label = 'STQ Mobile report — no document number' }
+  plugtest = @{ fill = '#8C564B'; text = '#FFFFFF'; label = 'Topic F — no document yet' }
+  mobile   = @{ fill = '#0072B2'; text = '#FFFFFF'; label = '<TC> Mobile report — no document number' }
 }
 
 # ---- grid rows: header first, one row per 30-minute slot, note row last ------

@@ -1,7 +1,7 @@
 # Issues file and data conflicts
 
 Every meeting collects its open problems in one markdown file, `docs/<tc><nn>/issues.md`
-(for STQ#83: `docs/stq83/issues.md`). Do not fix a problem silently in the agenda or
+(for <TC>#<nn>: `docs/<tc><nn>/issues.md`). Do not fix a problem silently in the agenda or
 the report. Record it, and decide with the owner what happens to the text.
 
 ## Sections
@@ -32,11 +32,11 @@ the reason the text was kept.
 5. **Re-check the file on each daily check.** Close entries when the source is fixed,
    and say which change closed them in the agenda's `What changed` section.
 
-## Example (STQ#83, rev 6)
+## Example (<TC>#<nn>, rev 6)
 
 | ID | Subject | Issue | Evidence | Proposed action |
 |---|---|---|---|---|
-| A4 | STQ(26)083008a1 | Portal title says v0.4.2; content and cover say v0.7.1 | `documents get` title | author to correct the title |
-| B3 | workitems list | Title truncated; the WKI_ID of the item was given wrongly (73685 is EG 204 110) | `Adaptive ANC Test Methods and Performance Objecti…`; correct WKI for TS 103 640 is 78260 | tool fixed (ept-1, release pending); use WKI 78260 for the title |
+| A4 | <UID> | Portal title says v0.4.2; content and cover say v0.7.1 | `documents get` title | author to correct the title |
+| B3 | workitems list | Title truncated; a work-item ID was given for the wrong work item | the list title vs the report page title | tool fixed; use the report page |
 | C2 | Pat Sample | Affiliation: Example Systems GmbH (agenda) vs Sample Telecom (portal WI supporting organisations) | report 1.6/1.7; `workitems list` | chair, pending the participants list |
-| D1 | TR 103 907 | Note "Sampleman will upload the Final draft" is outdated: final draft v1.1.2 is registered | portal status | kept; owner to update |
+| D1 | TR 103 907 | Note "<person> will upload the Final draft" is outdated: final draft v1.1.2 is registered | portal status | kept; owner to update |

@@ -18,7 +18,7 @@
   Save this file as UTF-8 with BOM (labels contain en-dashes).
 
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File build-schedule.ps1 -Config .\stq83-schedule.ps1
+  powershell -ExecutionPolicy Bypass -File build-schedule.ps1 -Config .\<tc><nn>-schedule.ps1
 #>
 param([Parameter(Mandatory)][string]$Config)
 

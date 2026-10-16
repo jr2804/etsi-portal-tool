@@ -1,9 +1,10 @@
 """Command line for the meeting-report pipeline.
 
-  uv run python -m meeting_report roundtrip  --meeting <meeting.toml> [--workitems <file>] [--reference <report.docx>]
-  uv run python -m meeting_report render     --meeting <meeting.toml> --out <file.docx> [--workitems <file>]
+  uv run python -m meeting_report roundtrip  --meeting <meeting.toml> --base <agenda.docx> [--workitems <file>] [--reference <agenda.docx>]
+  uv run python -m meeting_report render     --meeting <meeting.toml> --base <agenda.docx> --out <file.docx> [--workitems <file>]
   uv run python -m meeting_report crawl      --meeting <meeting.toml> [--out-dir var/<label>]
   uv run python -m meeting_report lead       --meeting <meeting.toml> --out <file.md>
+  uv run python -m meeting_report participants --tc <TC> --tc <sub-TC code> --meeting <TC>#<nn> --meeting <sub-TC>#<nn> --out <file.xlsx>
 
 Rules: `render` writes only to the file given; `lead` refuses to overwrite an existing lead document;
 crawled output goes under tools/var/ (git-ignored) and is never committed.
@@ -17,10 +18,11 @@ from pathlib import Path
 
 from . import lead as lead_mod
 from . import model
+from . import participants
 from . import render
 
 TOOLS = Path(__file__).resolve().parent.parent
-TEMPLATE = TOOLS / "templates" / "agenda.docx"
+BODY_TEMPLATE = TOOLS / "templates" / "agenda-body.docx"   # built by build_template.py from a committee document
 
 
 def workitem_rows(meeting: dict, workitems_file: str | None, out_dir: Path | None) -> list[dict]:
@@ -57,7 +59,7 @@ def cmd_render(args) -> int:
     meeting = model.load_meeting(Path(args.meeting))
     rows = workitem_rows(meeting, args.workitems, None)
     ctx, diagnostics = model.build_context(meeting, rows, manifest_for(meeting), source_map(meeting))
-    render.render_agenda(TEMPLATE, ctx, Path(args.out))
+    render.render_agenda(Path(args.base), BODY_TEMPLATE, ctx, meeting["meeting"]["anchor"], Path(args.out))
     print(f"rendered: {args.out}")
     for d in diagnostics:
         print("  note:", d)
@@ -70,7 +72,7 @@ def cmd_roundtrip(args) -> int:
     rows = workitem_rows(meeting, args.workitems, out_dir / "raw")
     ctx, diagnostics = model.build_context(meeting, rows, manifest_for(meeting), source_map(meeting))
     rendered = out_dir / "roundtrip.docx"
-    render.render_agenda(TEMPLATE, ctx, rendered)
+    render.render_agenda(Path(args.base), BODY_TEMPLATE, ctx, meeting["meeting"]["anchor"], rendered)
     print(f"rendered (scratch): {rendered}")
     if args.reference:
         diff, n = render.compare(Path(args.reference), rendered)
@@ -107,6 +109,21 @@ def cmd_lead(args) -> int:
     return 0
 
 
+def cmd_participants(args) -> int:
+    try:
+        counts = participants.build(
+            args.tc, args.meeting, Path(args.out),
+            binary=args.bin, profile=args.profile,
+            raw_dir=Path(args.raw_dir) if args.raw_dir else participants.RAW_DIR)
+    except participants.ParticipantsError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    print(f"participants written: {args.out}")
+    for uid, n in counts.items():
+        print(f"  {uid}: {n} registered")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="meeting_report")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -114,6 +131,8 @@ def main(argv: list[str] | None = None) -> int:
         s = sub.add_parser(name)
         s.add_argument("--meeting", required=True)
         s.add_argument("--workitems", help="read the workitems table from a file instead of the portal")
+        if name in ("render", "roundtrip"):
+            s.add_argument("--base", required=True, help="the meeting's own agenda document: its head (cover, schedule, IPR) is kept")
         if name == "render":
             s.add_argument("--out", required=True)
         if name == "roundtrip":
@@ -123,6 +142,14 @@ def main(argv: list[str] | None = None) -> int:
         if name == "lead":
             s.add_argument("--out", required=True)
         s.set_defaults(func=fn)
+    s = sub.add_parser("participants", help="participant list workbook, one sheet per meeting")
+    s.add_argument("--tc", action="append", default=[], help="committee short code or TBID; repeatable (<TC>, <sub-TC code>)")
+    s.add_argument("--meeting", action="append", default=[], help="meeting UID (<TC>#<nn>) or portal ID; repeatable")
+    s.add_argument("--out", required=True, help="workbook path (keep it outside git: personal data)")
+    s.add_argument("--profile", help="etsi-portal-tool profile (default: the tool's own default)")
+    s.add_argument("--bin", help="path to etsi-portal-tool (default: PATH or ETSI_PORTAL_TOOL_BIN)")
+    s.add_argument("--raw-dir", help="where the raw rosters go (default: tools/var/participants)")
+    s.set_defaults(func=cmd_participants)
     args = p.parse_args(argv)
     return args.func(args)
 

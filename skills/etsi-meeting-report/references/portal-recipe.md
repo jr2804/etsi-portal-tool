@@ -16,14 +16,14 @@ structural baseline, and list open work items.
 ### 1a. Confirm meeting + committee
 
 ```bash
-etsi-portal-tool meetings list --tc STQ
-etsi-portal-tool meetings get 84544 --tc STQ     # "Documents: 10" is the expected doc count
+etsi-portal-tool meetings list --tc <TC>
+etsi-portal-tool meetings get <portal-id> --tc <TC>     # "Documents: 10" is the expected doc count
 ```
 
 ```text
 # MCP
 etsi_meetings_list  { tbids: [275], include_past: true }
-etsi_meeting_get    { meeting_id: 84544, tbid: 275 }
+etsi_meeting_get    { meeting_id: <portal-id>, tbid: 275 }
 ```
 
 `meetings list` / `meetings get` are anonymous — they work without a
@@ -32,7 +32,7 @@ session.
 ### 1b. The meeting's document list (the authoritative UID set)
 
 ```bash
-etsi-portal-tool documents list -m 84544 -t stq
+etsi-portal-tool documents list -m <portal-id> -t <tc>
 ```
 
 Verified on v2026.10.6: this is **meeting-scoped** and returns exactly the
@@ -48,21 +48,21 @@ expected set. Cross-check the count — a missing row usually means a
 ### 1c. Bulk-download the meeting's documents
 
 ```bash
-etsi-portal-tool download meeting -m 84544 -t stq --extract
+etsi-portal-tool download meeting -m <portal-id> -t <tc> --extract
 ```
 
 Verified download model (v2026.10.5+):
 
 - Files land in a **per-user cache**:
   `~/.cache/etsi-portal-tool/meetings/<YYYY-MM-DD>-<MeetingID>/<UID>.<ext>`
-  (on Windows `%USERPROFILE%`-redirected homes apply; STQ#83 →
-  `…/meetings/2026-10-19-84544/`). The date prefix is the meeting's **start
+  (on Windows `%USERPROFILE%`-redirected homes apply; <TC>#<nn> →
+  `…/meetings/2026-10-19-<portal-id>/`). The date prefix is the meeting's **start
   date**.
-- **UID filenames** — `STQ(26)083009.doc`, and ZIP payloads extract one
-  level into a UID-named folder (`STQ(26)083009/`), keeping the archive
+- **UID filenames** — `<UID>.doc`, and ZIP payloads extract one
+  level into a UID-named folder (`<UID>/`), keeping the archive
   removed.
 - **Single-level extraction only** — a nested archive (e.g.
-  `STQ-327v0133.zip`) is a deliverable package and is deliberately left
+  `<TC>-327v0133.zip`) is a deliverable package and is deliberately left
   intact; extract it by hand when reading the content.
 - Repeat runs are **cache hits** (`Downloaded 0 documents (9 already
   cached), 1 skipped (no payload), 0 failed`).
@@ -76,7 +76,7 @@ Verified download model (v2026.10.5+):
   the CWD, and a repeat run re-downloaded everything.
 
 Keep a **curated copy** of the meeting's documents in the project (e.g.
-`docs/stq83/84544/`) if the repo is the long-lived artefact store; the
+`docs/<tc><nn>/<portal-id>/`) if the repo is the long-lived artefact store; the
 cache is tool-internal dedup and may be cleared.
 
 ### 1d. TDoc metadata — read the cache manifest first
@@ -118,19 +118,19 @@ manifest does not carry (source/contact, `For:` disposition, abstract).
 ### 1e. Previous report (baseline)
 
 ```bash
-etsi-portal-tool documents list -m <previous_meeting_id> -t stq --search "report"
+etsi-portal-tool documents list -m <previous_meeting_id> -t <tc> --search "report"
 etsi-portal-tool documents download "<uid>"
 ```
 
 Keep it locally and untracked — a real report carries personal data and must
-never be committed; the tracked `assets/example-report.docx` is the anonymised
+never be committed; the tracked `examples/stq82/example-report.docx` is the anonymised
 baseline (ground truth for structure,
 schedule and vocabulary).
 
 ### 1f. Work items
 
 ```bash
-etsi-portal-tool workitems list --tc STQ
+etsi-portal-tool workitems list --tc <TC>
 ```
 
 Needs a session. The portal work programme is **authoritative for the WI
@@ -149,11 +149,13 @@ etsi-portal-tool -p <profile> register list <meeting-id> --json
 # flags: --presence f2f|online (fixed v2026.10.31, commit 6518543 — the portal ignores the field; the filter is applied client-side), --role Delegate|Chairman|ViceChairman|Staff, --limit N, --json
 ```
 
-Verified live on STQ#83 (84544, 15 registered: 10 f2f / 5 online) and
-STQMOBILE#83 (84545, 6 registered). Roster JSON stays in
-`tools/var/<meeting>/` (git-ignored, personal data); the chair-facing
-workbook lives in `docs/<tc><nn>/participants.xlsx` (also untracked). The
-MCP equivalent is `etsi_register_list`.
+Verified live on <TC>#<nn> (15 registered: 10 face to face / 5 online) and
+<sub-TC>#<nn> (6 registered). The list is produced by the skill command
+`uv run python -m meeting_report participants --tc <TC> --tc <sub-TC code> --meeting <TC>#<nn>
+--meeting <sub-TC>#<nn> --out <file.xlsx>` (any committees and meetings, see
+`references/python-pipeline.md`). Raw rosters stay in `tools/var/participants/`
+(git-ignored, personal data); the workbook is untracked (`**/participants*.xlsx`).
+The MCP equivalent of the roster is `etsi_register_list`.
 
 ## Phase 2 — Draft
 
@@ -172,21 +174,21 @@ builder script in `assets/build-schedule.ps1`.
 
 ## Phase 4 — Publish
 
-### 4a. The report TDoc is already Reserved — edit, don't create
+### 4a. The report is the Technical Officer's document
 
-The meeting's report TDoc exists before the meeting with status `Reserved`
-and no payload (e.g. `STQ(26)083003`, DL-ID `338669`). Publish into it:
+The meeting report TDoc belongs to the Technical Officer. The planner does not produce,
+publish, name or upload it, so no command in this skill targets it. The planner's
+document is the chair's agenda, which takes the agenda's TDoc number.
 
-```bash
-etsi-portal-tool tdoc edit 338669 --title "STQ#83 Meeting Report" \
-    --abstract "Report of STQ#83 (Herzogenrath, 19–21 October 2026)" \
-    --for decision
-etsi-portal-tool tdoc upload 338669 ./STQ(26)083003_report.docx
-```
+### 4a'. Publishing a file into a contribution
 
-`tdoc create` is only for a report TDoc that does **not** already exist —
-creating a second one duplicates the reserved row. Verify first with
-`documents list -m <id> -t <tc> --type Report`.
+- **Reserved, no payload:** `tdoc upload <id> <file>` works (verified 2026-10-16).
+- **Already has a payload:** the portal will not re-point the contribution. Publish a
+  revision instead (`rN`, `tdoc revise`, available from v2026.10.33). The old
+  contribution keeps its stale pointer; say so in the issues file.
+- **Verify:** `tdoc show <id>` (status, file name) and a `documents download` of the
+  contribution, compared by size and SHA-256 with the local file. Use `--slug-title` only
+  when the chair wants a specific published name.
 
 ### 4b. Permissions — informational, not a gate
 
@@ -236,10 +238,10 @@ After the meeting the final report replaces the working copy.
   `login did not establish a session`; it also recognises the login
   redirect and tells you to re-authenticate.
 
-## Known gaps (updated 2026-10-14, ept-1 reply)
+## Known gaps (tool maintainer's reply, updated 2026-10-14)
 
-Gaps found while building the STQ#83 agenda. The ones marked *fixed* are in
-released binaries. Open ones are tracked in the issues file (`docs/stq83/issues.md`,
+Gaps found while building the <TC>#<nn> agenda. The ones marked *fixed* are in
+released binaries. Open ones are tracked in the issues file (`docs/<tc><nn>/issues.md`,
 sections B/C) and the live status of each is below.
 
 | Gap | Status | Effect on the agenda | Workaround |
@@ -248,34 +250,17 @@ sections B/C) and the live status of each is below.
 | `workitems list` truncated titles and status text | **Fixed** (v2026.10.13) | cut WI titles | none |
 | No WKI_ID in `workitems list` | **Fixed** (v2026.10.13) | the WI page could not be found from the list | none |
 | Empty ETSI number (`TS )`) | **Fixed** (v2026.10.12) | blank parenthesis | none |
-| `reference` reading `Type` instead of the code (COVIS 2-1/2-2) | **Fixed** (v2026.10.12) | wrong WI title | none |
+| `reference` reading `Type` instead of the code (work items without a number) | **Fixed** (v2026.10.12) | wrong WI title | none |
 | Official Source not in `documents get` / `tdoc show` (form has it in `hidlblSourcevalue`) | **Fixed** (v2026.10.13) | source had to be read from the cover page | none — `documents list --json` has a `source` per row |
 | **Per-meeting participant roster** (face-to-face / remote, roles) | **Fixed** (v2026.10.30, `register list`) | presenters stayed `[Presenter]`; affiliations came from the work-item supporting organisations and the per-contribution source | none — `register list --json` returns the full roster; `--presence f2f` / `--presence online` is honoured end-to-end (v2026.10.31, commit 6518543) |
 | Rapporteur names: surname-first in the list, given-first on the report page | **Open** (etsi-8bh) | inconsistent names | normalise by hand in the config, or read from `workitems show <wki>` |
 
-### Work-item ID mapping (from the list page's own links, per ept-1)
+### Work-item IDs
 
-The work-item page needs the numeric `WKI_ID`, which `workitems list` gives in the
-WKI-ID column and `--json` as `wki_id` (v2026.10.13+); `--json` also gives the
-ready-to-open `report_url`. The IDs below were read from the list page's own links,
-so they are not guessed:
-
-| WI code | WKI_ID | Report page title |
-| --- | --- | --- |
-| DEG/STQ-318 (EG 204 110) | 73685 | Unified test methods and requirements |
-| RTR/STQ-325 (TR 103 907) | 75369 | Structure-borne speech capture |
-| DTS/STQ-326 (TS 104 234) | 75375 | M-Measure framework |
-| DTS/STQ-327 (TS 104 273) | 75439 | COVIS 1-1 |
-| DTS/STQ-328 (COVIS 2-1) | 75438 | (number not yet assigned) |
-| DTS/STQ-329 (COVIS 2-2) | 75437 | (number not yet assigned) |
-| RTS/STQ-331 (TS 103 640) | **78260** | Adaptive ANC Test Methods and Performance Objectives |
-| DTS/STQ-332 (TS 104 650) | 78261 | Immersive sound field reproduction |
-| DTR/STQ-00243m (TR 104 064) | 70026 | (title truncated in the list) |
-| RTS/STQ-00244m (TS 102 250-2) | 75374 | (title truncated in the list) |
-
-Note on the ANC title: the title in the agenda is the one on the report page of
-WKI 78260 (TS 103 640), which the user had seen in the portal. The link the user
-gave (73685) was the wrong page (that is EG 204 110); the title itself is correct.
+`workitems list --json` gives each work item's `wki_id` and ready-to-open `report_url`.
+Take the title from the report page, not from the list (the list truncates). Do not
+guess an ID from a link: check that the page's title matches the work item. A worked
+table of IDs for one meeting is in `examples/` (not part of the generic workflow).
 
 ## Sequencing rules
 

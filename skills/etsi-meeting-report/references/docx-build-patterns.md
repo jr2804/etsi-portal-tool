@@ -2,7 +2,7 @@
 
 Hard-won mechanics for rendering the schedule grid + legend into the report
 template via `officecli`. Everything here is verified against
-`assets/example-report.docx` (anonymised) / the meeting-report template.
+`examples/stq82/example-report.docx` (anonymised) / the meeting-report template.
 
 > The generic officecli mechanics below (atomic batch rollback,
 > `colspan` vs `hmerge`, hyperlink placement inside cells, PowerShell/BOM
@@ -99,7 +99,7 @@ Sequence per linked cell (the `data` seed has already put text in `p[1]`):
 ```json
 {"command":"add","parent":"/body/tbl[2]/tr[3]/tc[3]","type":"paragraph","props":{}},
 {"command":"add","parent":"/body/tbl[2]/tr[3]/tc[3]/p[2]","type":"hyperlink",
- "props":{"url":"https://portal.etsi.org/ngppapp/ContributionCreation.aspx?primarykeys=344431",
+ "props":{"url":"https://portal.etsi.org/ngppapp/ContributionCreation.aspx?primarykeys=<portal-id>",
           "text":"#005"}},
 {"command":"remove","path":"/body/tbl[2]/tr[3]/tc[3]/p[1]"},
 {"command":"set","path":"/body/tbl[2]/tr[3]/tc[3]/p[1]/r[1]",
@@ -247,12 +247,10 @@ the old constant.
 
 ## 9. ETSI table formatting checklist (default, per etsi-drafting)
 
-> **Superseded for schedule and legend tables (2026-10-14):** the user decided that schedule
-tables carry **no table counter**. Skip the SEQ/bookmark rows of this checklist for them; the
-rest still applies. See section 10.
+> **Superseded for schedule and legend tables (2026-10-14):** the user decided that schedule tables carry **no table counter**. Skip the SEQ/bookmark rows of this checklist for them; the rest still applies. See section 10.
 
 Applied to the schedule (`tbl[2]`) and legend (`tbl[3]`) and verified on
-STQ#83. Each item is a concrete officecli call or XML edit.
+<TC>#<nn>. Each item is a concrete officecli call or XML edit.
 
 | Rule | Source | How |
 |---|---|---|
@@ -262,7 +260,7 @@ STQ#83. Each item is a concrete officecli call or XML edit.
 | Header row style `TAH`, repeated on every page | tables-figures.md | paragraph `style=TAH` per header cell; `set /body/tbl[N]/tr[1] --prop header=true` |
 | Content cells style `TAC` | etsi-drafting style mapping | paragraph `style=TAC` per cell, after merges |
 | Table centred | tables-figures.md | `set /body/tbl[N] --prop align=center` |
-| Column width | tables-figures.md says Autofit to contents; the STQ#83 user rule is Autofit to window + distribute evenly | **conflict**: the user's instruction governs the schedule; `width=100%` + `layout=fixed` + equal `colWidths` |
+| Column width | tables-figures.md says Autofit to contents; the <TC>#<nn> user rule is Autofit to window + distribute evenly | **conflict**: the user's instruction governs the schedule; `width=100%` + `layout=fixed` + equal `colWidths` |
 | Table note below, style `TF` | sdo-docx-formatting | `set <para> --prop style=TF`. The ETSI `TF` style is based on `FL`, so it renders bold and centred by definition |
 | Header bold | `TAH` in the user's template is `bold=true` | officecli cannot inherit bold (`bold=inherit` is rejected), so header runs get an explicit `bold=true` to match the style |
 

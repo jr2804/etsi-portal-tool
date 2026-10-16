@@ -30,8 +30,8 @@ status table.
 **The agenda and the report are the same document at two stages of its
 life.** The report is produced by *continuing the agenda* — copy the
 meeting's agenda TDoc and adapt it, do not start from a blank template.
-Verified: the STQ#82 report (STQ(26)082003r1) and the STQ#83 agenda
-(STQ(26)083002) share their paragraph IDs.
+Verified: the <TC>#<nn> report (<UID>) and the <TC>#<nn> agenda
+(<UID>) share their paragraph IDs.
 
 | | Agenda | Report |
 |---|---|---|
@@ -42,6 +42,33 @@ Verified: the STQ#82 report (STQ(26)082003r1) and the STQ#83 agenda
 Corollary: the **report TDoc already exists** on the portal as `Reserved`
 before the meeting. Publish into it (`tdoc edit` + `tdoc upload`) — never
 `tdoc create` a second report TDoc.
+
+## Planning rules (the essence of meeting planning)
+
+These are the rules that carried over from planning a real meeting. They apply to any
+ETSI meeting, not to one; the worked example is <TC>#<nn>.
+
+- **Design the schedule fresh for each meeting.** A grid, slot placement or block from an
+  earlier meeting or revision is not a decision and is never carried forward. Only the
+  constraints the chair or the Technical Officer state explicitly stand, plus the standing
+  formatting rules (one colour per topic, no merged topic cells, TAH/TAC, legend without times).
+- **Chair decisions go into the issues file with their status and date.** Use *Resolved*
+  (decided), *Answered* (a question with a yes/no), *Accepted for now*, *Deferred* (for example
+  "decided at the end of the meeting"), or *Void* (the item came from a design that was dropped).
+  Deferred items stay open until the meeting closes.
+- **Documents keep their owners' names.** The meeting report is the Technical Officer's document:
+  the planner never produces, publishes or names it. The agenda is the chair's document, so its
+  file takes the agenda's TDoc number. Other working files get no TDoc number until the owner
+  assigns one; never invent a number.
+- **Affiliations are what the registration says.** The chair may accept a company's former name
+  until ETSI renames it after an acquisition. A change of main contact is harmless when the
+  source organisation is unchanged.
+- **Participant lists are generated, never typed.** `meeting_report participants` builds one
+  workbook per meeting pair, named `ETSI-<UID>-Meeting.xlsx`, one row per person, with a
+  Meeting column that lists the meetings a person joins (", "-separated). Presence follows the
+  portal's codes: 2 = face to face, 1 = online (the portal's own row labels agree for current
+  meetings). Regenerate before the meeting and again on the planning day: registrations keep
+  moving until the meeting. Lists are personal data and stay untracked.
 
 ## Workflow (5 phases)
 
@@ -57,18 +84,14 @@ before the meeting. Publish into it (`tdoc edit` + `tdoc upload`) — never
 
 The user (chair / vice-chair / TO) supplies constraints the portal cannot:
 
-- **committee + meeting ID** (and the meeting number, e.g. `STQ#83`);
+- **committee + meeting ID** (and the meeting number, e.g. `<TC>#<nn>`);
 - **fixed slots** (e.g. an external speaker at a pinned hour, a demo, a
   social event that forces an early close);
 - **items without a TDoc yet** (planned but unregistered contributions,
   discussion points, AOB);
 - **constraints** such as "must be early enough to allow revisions", "must
   finish before the social event", "at least one full slot";
-- **who attends / who presents** (for the per-document paragraphs). Affiliations come from the
-  participants list (`etsi-portal-tool register list <meeting-id> --json`, v2026.10.30+). The
-  portal roster gives person, role, presence (face-to-face or online) and representing
-  organisation; affiliations are not to be guessed. The JSON and the chair-facing workbook stay
-  untracked (personal data).
+- **who attends / who presents** (for the per-document paragraphs). Affiliations come from the participants list (`etsi-portal-tool register list <meeting-id> --json`, v2026.10.30+). The portal roster gives person, role, presence (face-to-face or online) and representing organisation; affiliations are not to be guessed. The JSON and the chair-facing workbook stay untracked (personal data).
 
 Record them in a plan document before building — the schedule is a
 negotiated artefact, not a derivation.
@@ -77,7 +100,7 @@ negotiated artefact, not a derivation.
 
 | Step | CLI | MCP |
 |---|---|---|
-| Meeting list / detail | `meetings list --tc <tc>` · `meetings get <id> --tc <tc>` | `etsi_meetings_list`, `etsi_meeting_get` |
+| Meeting list / detail | `meetings list --tc <tc>` · `meetings get <id> --tc <tc>` · `meetings find <query> --tc <tc> -r` (whole history; returns every match) | `etsi_meetings_list`, `etsi_meeting_get`, `etsi_meeting_find` |
 | Meeting document list | `documents list -m <id> -t <tc>` | `etsi_tdoc_list` (no `tc` argument) |
 | TDoc metadata | `documents get <uid>` | `etsi_tdoc_get` |
 | Download (bulk / single) | `download meeting -m <id> -t <tc> --extract` · `documents download <uid>` | `etsi_documents_download` |
@@ -105,21 +128,14 @@ The schedule is produced, not hand-drawn. To regenerate it for a new meeting
    meeting's `scripts/` folder as `<tc><nn>-schedule.ps1`, and fill in: the
    manifest path, the UID prefix, the heading and caption text, the topics
    (colour, label with document numbers), the slot rows, the topic per cell,
-   the document cells, and the merges. `assets/stq83-schedule.ps1` is a complete
-   worked example.
+   the document cells, and the merges. a complete worked example is in `examples/`.
 4. **Run the builder** against the report: `powershell -ExecutionPolicy Bypass
    -File scripts/build-schedule.ps1 -Config scripts/<config>.ps1`. Check the batch
    summary (`failed=0`, `rolledBack=False`) and that `validate` passes.
 5. **Render and look at the pages** (`officecli view <file> screenshot --page N`).
    Colour and merge problems show only in the image.
-6. **Agenda body (sections 1.2–4.4)**: the Python pipeline in `tools/` (see
-   `references/python-pipeline.md`). Chair data for the meeting lives in
-   `docs/<tc><nn>/meeting.toml`. Render to a scratch file and run `roundtrip` against the live
-   report first; patch the live report only after the differences are listed and explained. The
-   work-item table comes from `workitems list` (portal login required).
-7. **Lead document** (`agenda-draft.md` in the project root): generated by the Python `lead`
-   command only if the file does not exist. Once it exists it is edited directly (an agent or a
-   targeted patch), never regenerated: the
+6. **Agenda body (sections 1.2–4.4)**: the Python pipeline in `tools/` (see `references/python-pipeline.md`). Chair data for the meeting lives in `docs/<tc><nn>/meeting.toml`. Render to a scratch file (`render --base <the meeting's own agenda document>`) and run `roundtrip` against that document first; patch the live report only after the differences are listed and explained. The work-item table comes from `workitems list` (portal login required).
+7. **Lead document** (`agenda-draft.md` in the project root): generated by the Python `lead` command only if the file does not exist. Once it exists it is edited directly (an agent or a targeted patch), never regenerated: the
    day tables, the TDoc inventory and a `What changed since rev N` section.
    Grid and agenda go in the same commit. Record every open problem in
    `docs/<tc><nn>/issues.md` (see `references/issues-and-data-conflicts.md`); do not fix a problem silently in the text.
@@ -129,7 +145,7 @@ process". Ask the user to close it; do not kill Word.
 
 ### Daily check during a meeting week
 
-When the chair asks for a daily check (STQ#83: until the Friday before the
+When the chair asks for a daily check (for example until the Friday before the
 meeting), repeat every day:
 
 1. Re-download the meeting: `download meeting -m <id> -t <tc> --overwrite`.
@@ -144,9 +160,16 @@ deleted automatically.
 ## Pitfalls
 
 - **Live meeting side effects.** `tdoc upload` writes a real contribution on
-  `portal.etsi.org`. A same-value `tdoc edit` against a `Reserved` TDoc is
-  the safe smoke test of the write path; end-to-end testing targets a past
-  meeting.
+  `portal.etsi.org`. Experiments never run on live contributions: a probe that
+  stages a file can publish it (this happened on 2026-10-16). Test write paths on
+  a throwaway contribution in a past meeting, or not at all.
+- **Publishing a file.** The first upload into a `Reserved` contribution with no
+  payload works. Once a contribution has a payload, the portal will not re-point
+  it: publish a new revision (`rN`, via `tdoc revise`) instead. Verify every
+  publish by comparing the served size and SHA-256 with the local file. The
+  published name comes from the title at upload time (`--slug-title` names it
+  explicitly); keep titles exactly as the chair wrote them, and expect ™/® to be
+  stripped.
 - **There is no per-meeting write gate.** `register permissions` returns
   account capability tokens (e.g. `CREATE_MEETING`) — informational. Token
   absence does not mean you cannot write; the portal rejects a write it
@@ -178,33 +201,25 @@ deleted automatically.
   `summary.failed` and the envelope's `success`. See
   `references/docx-build-patterns.md`.
 - **Placeholders are bracketed italics** — `[The chair opened the meeting
-  at HH:MM CEST on October 19th.]` — so they are greppable
+  at HH:MM CEST on <date>.]` — so they are greppable
   (`officecli query <f> 'p:contains("[")'`) and must all be resolved before
   publishing.
-- **The portal tool's read surface has been filling in.** v2026.10.13 brought correct columns in
-  `documents list`, full titles in `workitems list`, and the official source per TDoc. v2026.10.30
-  brought the participants roster (`register list`). The remaining gaps (rapporteur name
-  normalisation, `--presence` filter bug, etc.) are listed in `references/portal-recipe.md`, known
-  gaps.
+- **The portal tool's read surface has been filling in.** v2026.10.13 brought correct columns in `documents list`, full titles in `workitems list`, and the official source per TDoc. v2026.10.30 brought the participants roster (`register list`). The remaining gaps (rapporteur name normalisation, `--presence` filter bug, etc.) are listed in `references/portal-recipe.md`, known gaps.
 - **Titles and sources differ between sources.** Portal title by default. A cover-page title that differs goes to the issues file, not into the agenda.
-- **Crawled data is never committed.** Raw portal output, cache manifests, downloads and
-  normalised records stay in `tools/var/` (git-ignored) or the portal cache. Only curated chair
-  inputs (`meeting.toml`, `issues.md`) and rendered deliverables are committed.
+- **Crawled data is never committed.** Raw portal output, cache manifests, downloads and normalised records stay in `tools/var/` (git-ignored) or the portal cache. Only curated chair inputs (`meeting.toml`, `issues.md`) and rendered deliverables are committed.
 - **Per-committee conventions vary.** Treat every reference here as a
-  verified baseline for TC STQ and check the previous report for local
+  verified baseline for TC <TC> and check the previous report for local
   habits.
 
 ## Pointers
 
-- `references/python-pipeline.md` — the Python pipeline for the agenda body and the lead
-  document: layout, commands, round-trip rule, docxtpl spike results, known limitations.
+- `references/python-pipeline.md` — the Python pipeline for the agenda body and the lead document: layout, commands, round-trip rule, docxtpl spike results, known limitations.
 - `references/schedule-table.md` — the colour-coded schedule grid + legend:
   shape, colours, short codes, links, merge rules, and the "don't" list.
 - `references/report-structure.md` — verified section order, title block,
   the agenda→report lineage, per-TDoc paragraph shape, WI table columns,
   wrap-up sub-labels.
-- `references/issues-and-data-conflicts.md` — the issues file convention (author issues, tool
-  issues, data conflicts, kept items), with an example.
+- `references/issues-and-data-conflicts.md` — the issues file convention (author issues, tool issues, data conflicts, kept items), with an example.
 - `references/status-vocabulary.md` — the two vocabularies: per-document
   outcomes (Noted / Agreed / …) and WI lifecycle codes (`0a`…`12`).
 - `references/portal-recipe.md` — command sequence per phase, download/cache
@@ -214,20 +229,22 @@ deleted automatically.
 - `assets/build-schedule.ps1` — generic, re-runnable schedule builder. It takes
   a per-meeting config (`-Config`), so the builder itself never needs editing.
 - `assets/schedule-config.example.ps1` — the config template, with every field
-  documented. `assets/stq83-schedule.ps1` is the complete STQ#83 example.
-- `tools/` — the Python pipeline (uv project, docxtpl): `build_template.py`, `meeting_report`
-  (CLI: roundtrip, render, crawl, lead), `templates/agenda.docx`, `templates/lead.md.j2`. Content
-  for a meeting: `docs/<tc><nn>/meeting.toml`.
+  documented. A complete filled-in example is in `examples/` (one past meeting; not
+  part of the generic workflow).
+- `tools/` — the Python pipeline (uv project, docxtpl): `build_template.py`,
+  `meeting_report` (CLI: roundtrip, render, crawl, lead, participants),
+  `templates/agenda-body.docx` (built by `build_template.py`), `templates/lead.md.j2`.
+  Content for a meeting: `docs/<tc><nn>/meeting.toml`.
 - `assets/agenda-template.md` — the lead-document skeleton (agenda = report
   lineage): day tables, TDoc inventory, work items, open issues.
-- `assets/meeting-report.docx` — the Word template. **Superseded in
-  practice by the meeting's own agenda document** (see "the one thing to
-  know first"); kept for the admin boilerplate.
-- `tools/meeting_report/` — the agenda builder is the Python pipeline (sections 1.2–4.4, see
-  `references/python-pipeline.md`). The PowerShell agenda builder and its STQ#83 config are
-  removed; the STQ#83 content is in `docs/stq83/meeting.toml`.
-- `assets/example-report.docx` — an anonymised prior report = ground truth
-  for structure, schedule and vocabulary.
+- `assets/meeting-report.docx` — a generic Word template of the admin boilerplate.
+  The meeting's own agenda document supersedes it in practice (see "the one thing to
+  know first").
+- `tools/meeting_report/` — the agenda body is rendered by the Python pipeline
+  (sections 1.2–4.4, see `references/python-pipeline.md`). There is no PowerShell agenda
+  builder; the content of a meeting is in `docs/<tc><nn>/meeting.toml`.
+- `examples/` — worked examples of past meetings (a schedule config and a prior report,
+  anonymised). Read them for structure; never copy their content into a new meeting.
 - Related skills: `etsi-portal-tool` (CLI/MCP reference), `officecli`
   (Word/Excel/PPT I/O), `sdo-docx-formatting` + `etsi-drafting`
   (styles: `TAH`, `TAC`, deliverable conventions), `etsi-basics`

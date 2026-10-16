@@ -7,13 +7,13 @@ in section 2 and in the wrap-up.
 
 It is produced by `assets/build-schedule.ps1` from a per-meeting config file
 (`assets/schedule-config.example.ps1`; worked example
-`assets/stq83-schedule.ps1`). The rules below are the ones the user settled on
-for STQ#83; a new meeting inherits them unless the chair says otherwise.
+`assets/<tc><nn>-schedule.ps1`). The rules below are the ones the user settled on
+for <TC>#<nn>; a new meeting inherits them unless the chair says otherwise.
 
 ## 1. Grid shape
 
 - **Caption above the grid** (style `TH`), text like
-  `Schedule of STQ#83 by time slot and topic`. **No table counter**: no SEQ
+  `Schedule of <TC>#<nn> by time slot and topic`. **No table counter**: no SEQ
   field, no `Table N:` label, no bookmark for schedule tables (chair decision,
   2026-10-14). Apply the same to the legend table.
 - **Columns:** `Time` | Monday | Tuesday | Wednesday (day headers as in the
@@ -33,13 +33,13 @@ for STQ#83; a new meeting inherits them unless the chair says otherwise.
 
 1. **One colour per topic block.** Every slot of a block carries the block's
    colour. Only the **first** slot of the block carries the text. The colour
-   carries the continuation. Repeating `#005` or `Bluetooth plugtest` in every
+   carries the continuation. Repeating `#<nnn>` or `<topic label>` in every
    slot is wrong.
 2. **Short text.** Either the document number (`#005`, `#008, #008a1`) or a
-   short topic label (`Opening, Agenda`, `TS 104 650`, `ANC headset test
+   short topic label (`Opening, Agenda`, `<deliverable>`, `<topic>`, `<ANC-like topic>`
    methods (IEC 60268-24)`, `Social event / dinner`). Do not write `TBD`.
 3. **Short numbers.** The short number is the UID without the meeting prefix:
-   `STQ(26)083003` → `#003`; a revision keeps its suffix (`#008a1`).
+   `<UID>` → `#003`; a revision keeps its suffix (`#008a1`).
 4. **Hyperlinks for documents that have a file.** For each document with a
    `docbox_url` in the cache manifest, the short number is a hyperlink to that
    URL, using the `Hyperlink` character style on top of `TAC`. A reserved
@@ -55,7 +55,7 @@ for STQ#83; a new meeting inherits them unless the chair says otherwise.
 8. **Document-level sizing of blocks.** A topic that needs more than 30 minutes
    takes consecutive slots. Keep the 30-minute grid: **do not merge topic
    cells** (chair decision). A 1-hour block is two slots of one colour, label
-   once. (Exception in STQ#83: a block labelled "TS 104 650" was kept as one
+   once. (Exception: a block labelled with a deliverable name was kept as one
    1-hour block when no document numbers existed. Keep it that way until
    documents are registered.)
 
@@ -85,18 +85,18 @@ that end at the last column.
 - Grey (`#999999`) is reserved for breaks, `(no meeting)` and the social event.
   It is never a topic colour and never in the legend.
 
-Fills used in STQ#83 (reuse unless a conflict appears):
+Fills used in <TC>#<nn> (reuse unless a conflict appears):
 
 | Topic | Fill | Text |
 |---|---|---|
 | Administration | `#D55E00` | black |
-| COVIS 1-1 (+ TTF progress report) | `#E69F00` | black |
-| M-Measure | `#009E73` | black |
-| Unified test methods (EG 204 110) | `#D9C2E9` | black |
-| Immersive audio (TS 104 650) — placeholder | `#882255` | white |
-| ANC headset test methods — placeholder | `#56B4E9` | black |
-| Bluetooth LE Audio plugtest — placeholder | `#8C564B` | white |
-| STQ Mobile report — placeholder | `#0072B2` | white |
+| Topic A (+ related report) | `#E69F00` | black |
+| Topic B | `#009E73` | black |
+| Topic C (deliverable) | `#D9C2E9` | black |
+| Topic D — placeholder | `#882255` | white |
+| Topic E — placeholder | `#56B4E9` | black |
+| Topic F — placeholder | `#8C564B` | white |
+| <TC> Mobile report — placeholder | `#0072B2` | white |
 | Other contributions | `#44AA99` | black |
 
 ## 5. Legend table
