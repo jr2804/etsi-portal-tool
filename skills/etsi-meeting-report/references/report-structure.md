@@ -44,7 +44,8 @@ follow them.
 
 ## Section 2 — contributions per topic
 
-Group the TDocs by topic or work item (Heading 2), not by UID. Liaison statements IN are in 1.4, not here. Within a group, list the documents in UID order. Each TDoc is a block of five lines:
+Group the TDocs by topic or work item (Heading 2), not by UID. Liaison statements IN are in 1.4,
+not here. Within a group, list the documents in UID order. Each TDoc is a block of five lines:
 
 ```text
 STQ(26)083008<tab>Draft - DEG/STQ-318 v0.7.1 (EG 204 110) "Unified test methods and requirements"   (Header style)
@@ -57,11 +58,21 @@ Outcome:<tab>[To be recorded during the meeting]           (style EX)
 Rules:
 
 - The title line uses the **portal title** by default. Cover-page titles that differ go to the issues file, not into the agenda.
-- **Source** is the **official portal source** (`documents list -m <meeting> -t <tc> --json`, per row). A chair text that differs from the portal is reported in the issues file, and the portal value is used.
-- Key lines use the **EX** style with a real tab after the key, so values align (the EX hanging indent is the tab stop). The title line tab stop is set to the same position.
+- **Source** is the **official portal source** (`documents list -m <meeting> -t <tc> --json`,
+  per row). A chair text that differs from the portal is reported in the issues file, and the
+  portal value is used.
+- Key lines use the **EX** style with a real tab after the key, so values align (the EX hanging
+  indent is the tab stop). The title line tab stop is set to the same position.
 - Regular text uses the document's **Normal** style. No direct font formatting in the body.
-- **Presenter** is the chair-facing placeholder. If the meeting has a participants roster (`etsi-portal-tool register list <meeting-id> --json`, v2026.10.30+), the name of the presenting delegate can be filled in: read the TDoc's main-contact from `tdoc show <id>` and the participants' `RepresentingOrganisation` from the roster. Until then, keep `[Presenter]`. Affiliations of contributors come from the work-item supporting organisations (per `workitems show <wki>`) and the per-contribution source.
-- **Summary** is written from the downloaded text plus the work-item page and the agenda context. Keep it short (two to four sentences) and factual. A reserved TDoc with no file gets a placeholder.
+- **Presenter** is the chair-facing placeholder. If the meeting has a participants roster
+  (`etsi-portal-tool register list <meeting-id> --json`, v2026.10.30+), the name of the presenting
+  delegate can be filled in: read the TDoc's main-contact from `tdoc show <id>` and the
+  participants' `RepresentingOrganisation` from the roster. Until then, keep `[Presenter]`.
+  Affiliations of contributors come from the work-item supporting organisations (per `workitems
+  show <wki>`) and the per-contribution source.
+- **Summary** is written from the downloaded text plus the work-item page and the agenda
+  context. Keep it short (two to four sentences) and factual. A reserved TDoc with no file gets a
+  placeholder.
 - **Outcome** stays a placeholder until the meeting records it.
 
 ## Section 3 — open work items

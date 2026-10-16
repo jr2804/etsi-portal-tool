@@ -265,7 +265,7 @@ func validateVaultSetArgs(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 	return fmt.Errorf(
-			"vault set needs 1 or 2 positional arguments: <username> [password] (received %d)\n"+
+		"vault set needs 1 or 2 positional arguments: <username> [password] (received %d)\n"+
 			"\n"+
 			"Hint: -p/--profile is a global flag. Cobra consumes it wherever it\n"+
 			"appears, so put -p BEFORE the positional arguments or as the last\n"+
@@ -274,7 +274,7 @@ func validateVaultSetArgs(cmd *cobra.Command, args []string) error {
 			"\n"+
 			"  vault set -p <profile> <username>\n"+
 			"  vault set -p <profile> <username> <password>\n",
-			len(args))
+		len(args))
 }
 
 // readPassphraseTwice prompts for a passphrase and confirmation.

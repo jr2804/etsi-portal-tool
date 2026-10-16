@@ -22,7 +22,7 @@ func TestTDocLookupRowsIncludeSource(t *testing.T) {
 		got[r[0]] = r[1]
 	}
 	for field, want := range map[string]string{
-		"UID":       "STQ(26)083012",
+		"UID":        "STQ(26)083012",
 		"Numeric ID": "345395",
 		"Source":     "Amazon Web Services",
 		"For":        "Discussion",

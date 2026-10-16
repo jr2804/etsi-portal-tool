@@ -17,8 +17,8 @@ func TestCacheManifestSaveLoadRoundTrip(t *testing.T) {
 		Meeting: CacheMeeting{ID: 82821, TBID: 275, Title: "STQ#82-Plenary", StartDate: "2026-09-28 09:00:00", Directory: "2026-09-28-82821"},
 		Documents: []CacheDocument{{
 			UID: "STQ(26)083009", ID: "344976", Payload: "file", File: "STQ(26)083009.pdf",
-			Download: &CacheTransfer{Bytes: 24, SHA256: "deadbeef"},
-			Cached:   &CacheCached{Path: "STQ(26)083009.pdf", Kind: "file", Size: 24, Present: true},
+			Download:  &CacheTransfer{Bytes: 24, SHA256: "deadbeef"},
+			Cached:    &CacheCached{Path: "STQ(26)083009.pdf", Kind: "file", Size: 24, Present: true},
 			PortalURL: ContributionViewerURL("344976"),
 		}},
 	}

@@ -5,10 +5,10 @@
 // refresh). Mirrors `gh auth login` mode flags (--web → --browser,
 // --with-token → --cookies) where the analogue fits.
 //
-//   login    authenticate against the ETSI portal
-//   logout   clear the cached session
-//   status   show whether a session is currently active
-//   refresh  re-authenticate using the same creds source
+//	login    authenticate against the ETSI portal
+//	logout   clear the cached session
+//	status   show whether a session is currently active
+//	refresh  re-authenticate using the same creds source
 //
 // Note: ETSI's auth backend is EOL (not OAuth), so there is no token to
 // print/revoke; `logout` only clears local state. The server-side auth
@@ -186,10 +186,10 @@ Add --verify to probe IsLoggedIn after authenticating.`,
 type authMode int
 
 const (
-	authModeCreds authMode = iota // SecretSpec → vault fallback, POST to EOL
-	authModeVault                 // explicit vault read
-	authModeCookies               // import a pasted Cookie header
-	authModeBrowser               // Camoufox-driven EOL login
+	authModeCreds   authMode = iota // SecretSpec → vault fallback, POST to EOL
+	authModeVault                   // explicit vault read
+	authModeCookies                 // import a pasted Cookie header
+	authModeBrowser                 // Camoufox-driven EOL login
 )
 
 // authLoginResolveMode validates the login flags and returns the chosen mode.

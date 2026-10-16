@@ -23,12 +23,12 @@ type Meeting struct {
 
 // TDoc represents a technical document (contribution) on the ETSI portal.
 type TDoc struct {
-	UID       string `json:"uid"`
-	Title     string `json:"title"`
-	Source    string `json:"source,omitempty"`
-	AgendaID  string `json:"agenda_id,omitempty"`
-	Filename  string `json:"filename,omitempty"`
-	FileSize  string `json:"file_size,omitempty"`
+	UID      string `json:"uid"`
+	Title    string `json:"title"`
+	Source   string `json:"source,omitempty"`
+	AgendaID string `json:"agenda_id,omitempty"`
+	Filename string `json:"filename,omitempty"`
+	FileSize string `json:"file_size,omitempty"`
 }
 
 // IsLoggedInResponse is the response from the IsLoggedIn endpoint.

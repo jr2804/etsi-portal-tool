@@ -65,7 +65,7 @@ type Server struct {
 	log           *slog.Logger
 	loginFn       LoginFunc // injected by SetLoginFunc; may be nil
 	vaultFns      VaultCallbacks
-	preAuthedUser string    // set by SetPreAuthenticated when boot-time auth succeeded
+	preAuthedUser string // set by SetPreAuthenticated when boot-time auth succeeded
 }
 
 // New constructs a Server. The portal.Client must be non-nil; it provides the

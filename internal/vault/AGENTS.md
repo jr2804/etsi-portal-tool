@@ -21,11 +21,18 @@ authenticated encryption. Pure Go, no CGO. Stores service credentials
 ## Local Contracts
 
 - **File format:** `[0:32] Argon2id salt | [32:44] AES-GCM nonce | [44:] ciphertext + 16-byte auth tag`
-- **Plaintext JSON (version 2):** `{"version":2,"username":"u","password":"p"}` — one credential pair, no per-service entries. Version 1 vaults (entries map) are rejected at load with a migration hint.
+- **Plaintext JSON (version 2):** `{"version":2,"username":"u","password":"p"}` — one credential
+  pair, no per-service entries. Version 1 vaults (entries map) are rejected at load with a
+  migration hint.
 - **Argon2id params:** time=3, mem=64MB, threads=4, keylen=256 bits.
-- **Passphrase reads:** `ETSI_VAULT_PASSPHRASE` env var first (headless/agent mode), otherwise an interactive prompt with echo disabled. There is no env-only dead end: an unusable prompt surfaces an error naming the env var.
+- **Passphrase reads:** `ETSI_VAULT_PASSPHRASE` env var first (headless/agent mode), otherwise
+  an interactive prompt with echo disabled. There is no env-only dead end: an unusable prompt
+  surfaces an error naming the env var.
 - **`Vault.Set()` flushes immediately** after every write (sync to disk).
-- **`Vault.masterPassphrase()`** resolves the passphrase at most once per `Vault` instance (env var or one interactive prompt) and `flushLocked()` reuses it. Re-prompting on write was removed deliberately: it doubled the prompts of a read-then-write command (`vault set`) and let a typo at the second prompt silently re-key the file.
+- **`Vault.masterPassphrase()`** resolves the passphrase at most once per `Vault` instance (env
+  var or one interactive prompt) and `flushLocked()` reuses it. Re-prompting on write was removed
+  deliberately: it doubled the prompts of a read-then-write command (`vault set`) and let a typo
+  at the second prompt silently re-key the file.
 - **Permissions:** vault directory 0700, vault file 0600.
 - **Thread safety:** `Vault` uses `sync.Mutex` to protect all read/write operations.
 
