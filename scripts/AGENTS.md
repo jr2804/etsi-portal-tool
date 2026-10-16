@@ -66,9 +66,28 @@ a script in this directory answers it and the finding is written into
   (`~/.config/etsi-portal-tool/<profile>/session.json`) is injected as
   cookies, so no login happens and the IP rate limit is untouched. Recorded
   pages land under `tmp/` (git-ignored) - they carry personal data.
-- **Verdicts must be read off the page that owns the evidence.** The upload
-  page never shows the attached file; the contribution page's file link does.
-  Checking the wrong page produced a false negative once (bd etsi-bp6).
+- **The capture is the point.** The tracer records the upload's own CDP traffic
+  into `capture.json` beside the snapshots: the request line, query string and
+  headers of every page/handler/postback exchange, the *shape* of each body (a
+  multipart body is summarised per part — name, filename, content type, size) and
+  the handler's own JSON reply. Document bytes are never written out. The staging
+  handler's reply and the postbacks that carry the staged file are what describe
+  the protocol, and they are readable only while their requests are alive, so the
+  bodies are taken at each point where they still exist.
+- **`--stage-only` writes nothing to the portal.** It stops after the staging
+  exchange — the rau request, the progress polls and the control's own registration
+  postback — which is where the contract lives. Use it for any capture work;
+  `--dry-run` stops even earlier, before the file is attached.
+- **The upload page closes its own window when the postback is done.** It is a
+  RadWindow in the portal's UI, and a tab opened over CDP really does close, so a
+  snapshot of that tab afterwards hangs on a dead session: the tracer detects the
+  closed target and reads the final state in a fresh tab.
+- **Verdicts must be read off the page that owns the evidence.** The upload page
+  never shows the attached file; the contribution page's file link does.
+  Checking the wrong page produced a false negative once (bd etsi-bp6). A file link
+  (or `hidLongName`) only says that a payload *exists*, though, so the verdict is
+  read from the contribution's upload history, which gains a row only on a real
+  attach (bd etsi-hro).
 
 ## Local Contracts
 

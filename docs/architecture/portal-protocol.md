@@ -136,24 +136,67 @@ Two further facts from the same investigation:
   another one, or is absent — the tool still sends it, because the page has
   always been fetched per committee and it costs nothing. The POST target is the
   page's own `<form action>`, which echoes that query string verbatim.
-- **A file posted straight into the multipart form is ignored; RadAsyncUpload
-  stages it through its own handler first.** Verified live 2026-10-16 with the
-  page correctly bound: `tdoc upload 345607 <file>` posted the bytes as
-  `RadUploadContributionfile0` and the server answered 200 with the contribution
-  bound and our `hidFileName` echoed back — yet `hidLongName` stayed empty,
-  `RadUploadContribution_ClientState` stayed empty, the contribution page's
-  upload history gained no row, and the docbox object kept its
-  `Last-Modified`/ETag. The portal's own UI does more: driven through a browser
-  its postback URL gains **`RadUrid=<guid>`**, the id of the file staged through
-  the control's `_handlerUrl` (`/ngppapp/Telerik.Web.UI.WebResource.axd?type=rau`),
-  and `RadUploadContribution_ClientState` is what the postback then consumes.
-  **So the async staging step is required and is not implemented yet** — until
-  it is, every `tdoc upload` is a no-op. Note what that means for the success
-  check below: it can only see a payload that is *absent*, so a dropped
-  *replacement* upload on a contribution that already carries a file still
-  reports success. The ground truth that settled this is the contribution page's
-  upload history table (`<date> GMT | Contribution <b>Uploaded</b> | <user>`),
-  which gains a row only when an upload really attaches.
+- **A file posted straight into the multipart form is ignored; the file has to go
+  through RadAsyncUpload's own staging chain first.** Verified live 2026-10-16 with
+  the page correctly bound: `tdoc upload 345607 <file>` posted the bytes in the
+  form multipart and the server answered 200 with the contribution bound and our
+  `hidFileName` echoed back — yet `hidLongName` stayed empty,
+  `RadUploadContribution_ClientState` stayed empty, the contribution page's upload
+  history gained no row, and the docbox object kept its `Last-Modified`/ETag. The
+  chain the portal's own UI runs instead was captured end to end with
+  `scripts/trace_upload.py --stage-only` (bd etsi-5xy; the capture, one JSON object
+  per exchange, is the authority for the shapes below):
+
+  1. **Stage the bytes.** `POST` the control's own `_handlerUrl`,
+     `/ngppapp/Telerik.Web.UI.WebResource.axd?type=rau` (no query string),
+     `multipart/form-data`, six parts in this order:
+
+     | Part | Value |
+     | ---- | ----- |
+     | `rauPostData` | the page's `_serializedConfiguration`, then `&`, then the page's `_serializedConfigurationType` — both are rendered inside the page's `$create(Telerik.Web.UI.RadAsyncUpload, …)` block, and the config **alone** makes the handler answer **500 "Index was outside the bounds of the array."** |
+     | `file` | the bytes, `filename="blob"`, `Content-Type: application/octet-stream` |
+     | `fileName` | the file's base name |
+     | `contentType` | its MIME type |
+     | `lastModifiedDate` | the local file's mtime, `2026-10-15T16:25:26.154Z` |
+     | `metadata` | `{"TotalChunks":1,"ChunkIndex":0,"TotalFileSize":54810,"UploadID":"<epoch-ms><fileName>","IsSingleChunkUpload":false}` |
+
+     The handler answers **200 `application/json`**:
+     `{"fileInfo":{"FileName":…,"ContentType":…,"ContentLength":…,"DateJson":…,"Index":0},"metaData":"<~500-character base64 token>"}`.
+     The token is what the postback carries back, and a fresh one is minted per
+     staging request (it is tied to the control instance, not to the file).
+     `_chunkSize` is 2097152 (2 MiB) and `metadata.TotalChunks` stays 1 for a file
+     this size, so no chunked upload was observed. The tail is *not* secret or
+     page-bound: config + the `_serializedConfigurationType` of the *same* page load
+     is accepted, so the whole request is reproducible outside a browser.
+
+  2. **Register the staged file with the page.** The control's own callback: an
+     ASP.NET Ajax partial postback (`X-MicrosoftAjax: Delta=true`,
+     `X-Requested-With: XMLHttpRequest`) to
+     `ContributionUpload.aspx?…&RadUrid=<client-generated guid>` carrying
+     `__ASYNCPOST=true`, `RadAJAXControlID=…`, `__EVENTTARGET=btnReloadFileName`,
+     the page's viewstate/eventvalidation, and
+     `RadUploadContribution_ClientState={'isEnabled':'true','uploadedFiles':[{"fileInfo":{…},"metaData":"<token>"}]}`
+     — the outer keys are **single**-quoted, as Telerik serialises them. The reply
+     is the Ajax pipe string: it re-renders `divReloadFileName` (the "Future
+     filename" link), `hidFileName`, and a **fresh
+     `__VIEWSTATE`/`__EVENTVALIDATION`**.
+
+  3. **Submit.** The page's own postback (`hidUploadDoc=""`, `__EVENTTARGET`
+     empty) to the same URL with `&RadUrid=<guid>`, carrying step 2's
+     `RadUploadContribution_ClientState`, `hidFileName` and the **refreshed**
+     viewstate — and **no file part at all**, because the bytes are already
+     staged. The page's own `hidContributionId`/`hidAction` are `0` on the wire;
+     the contribution is bound by the query string only.
+
+  The upload page then closes its own window (it is a RadWindow in the portal's
+  UI, and a tab opened over CDP really does close), which is why the tracer reads
+  the result in a fresh tab. **The staging chain is not implemented in the Go
+  client yet** — until it is, every `tdoc upload` is a no-op. Note what that means
+  for the success check below: it only sees a payload that is *absent*, so a
+  dropped *replacement* upload on a contribution that already carries a file still
+  reports success. The ground truth that settled all of this is the contribution
+  page's upload history table (`<date> GMT | Contribution <b>Uploaded</b> |
+  <user>`), which gains a row only when an upload really attaches.
 - **An upload POST can succeed at the HTTP level and still not attach the file.**
   Observed live 2026-10-14 (bd etsi-bp6): `tdoc upload` to a `Reserved`
   contribution (type 9, no payload) posted the multipart form to
@@ -179,12 +222,12 @@ Two further facts from the same investigation:
   overrides. The upload POST also carries the page's own trigger,
   `<input type="submit" name="hidUploadDoc" value="">`, on the same rule as
   `hidSaveButton` — WebForms runs a button's handler only when the button
-  itself is posted. The file part's name is the RadAsyncUpload file input's own
-  name, `<control id>file<index>` — `RadUploadContributionfile0` — **not** the
-  control id `$find("RadUploadContribution")` looks up: posting the control id
-  registers no file at all (verified live against the rendered DOM, 2026-10-16;
-  the page renders its file inputs from script, so they appear in the DOM and
-  not in the served HTML).
+  itself is posted. The DOM's file input is
+  `<input type="file" name="RadUploadContributionfile0">` — rendered by the
+  control's script, so it is absent from the served HTML — but that name never
+  reaches the wire: the control reads the input in its own JavaScript and stages
+  the bytes as the rau request's `file` part (see the staging chain above), which
+  is why posting either name in the form multipart attaches nothing.
   To see the server's own message on such a rejection, set
   **`ETSI_DEBUG_POST_RESPONSE=<dir>`**: every POST response body is then written
   to that directory (one numbered file per POST, so a multi-POST flow keeps the
