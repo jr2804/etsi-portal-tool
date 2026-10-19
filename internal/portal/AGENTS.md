@@ -77,21 +77,24 @@ Meetings.svc REST API), technical documents, and work items (via HTML scraping).
   `/tb.aspx?tbid=275`. The selector cell `<td class="TB|GOVERNANCE|EXTERNAL">`
   carries the short name (link text), description (`title` attr) and hierarchy
   (`SubTB` query param: self first, then children). Refresh the generated
-  block with `scripts/gen_committees.go.js`. NB: fetch with a plain browser-UA
-  client, not the SURF auth client — the auth client renders the active body as
-  a selected `<td>` and omits it from the anchor list.
+  block with `scripts/gen_committees.go.js`; hand-kept sub-committees (e.g.
+  STQMOBILE 634, CCS WG4/WG6/WG10/WG11 945–948) live after the generated block.
+  Children inferred from a parent's `SubTB` list are seeded from the registry by
+  `mergeChild`, so they do not stay as placeholder `TB<n>` entries. NB: fetch
+  with a plain browser-UA client, not the SURF auth client — the auth client
+  renders the active body as a selected `<td>` and omits it from the anchor list.
 - **TDoc scraping:** Uses goquery to parse the HTML page at
   `/tb.aspx?tbid=N&SubTB=N,M&View=TDoc&MeetingID=ID`. Page structure varies
   by portal version — the scraper is heuristic and may need updating.
 - **TDoc download:** `/TDocOutput/TDoc.aspx?uid=N` returns a binary file
   (typically PDF). Filename extracted from Content-Disposition header.
 - **Work items (Portal_WI):** `WorkItemService.ListWorkItems(tbid)` scrapes
-  `/Portal_WI/form1.asp?tbid=N&SubTB=N,634&Alone=1` (authenticated) — table
+  `/Portal_WI/form1.asp?tbid=N&SubTB=N,…&Alone=1` (authenticated) — table
   `summary='Results'` with `BANNER` sub-committee header rows and `ODD`/`EVEN`
   data rows (cells: code+title link, changed flag, download, version, status,
-  next status, rapporteur). The literal `634` (STQMOBILE) comes from captured
-  STQ browser traffic and is applied to every committee until generalized
-  against the live portal. Golden parser fixture:
+  next status, rapporteur). `SubTB` is derived by `subTBsFor` from the embedded
+  `KnownCommittees` hierarchy (self first, then registered children), so a body
+  with unregistered sub-committees will under-report. Golden parser fixture:
   `testdata/workitems_form1.html`.
 - **TDoc form field mapping (verified live 2026-10-13):** the
   `ContributionCreation.aspx` form is dropdown-driven. The portal stores the
@@ -164,8 +167,12 @@ Meetings.svc REST API), technical documents, and work items (via HTML scraping).
   3. Parse JSON via `json.Unmarshal` or HTML via goquery
   4. Return structured types
 - Add known committees and TBIDs to `KnownCommittees` (committee.go) only if
-  they must resolve offline; otherwise rely on `FetchCommittees()`. Refresh the
-  generated block via `scripts/gen_committees.go.js`.
+  they must resolve offline; otherwise rely on `FetchCommittees()`. Add a
+  sub-committee when it appears only on its parent's body page (not the
+  top-level TB selector): `FetchCommittees()` learns its TBID from the parent's
+  `SubTB` list, and the registry entry supplies its name/description and makes
+  `subTBsFor` include it. Refresh the generated block via
+  `scripts/gen_committees.go.js`.
 - When portal HTML structure changes (common!), the scraper in
   `documents.go` will need updating — test with `go run .` against a real
   meeting page.

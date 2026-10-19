@@ -112,6 +112,77 @@ func TestSubCommittees(t *testing.T) {
 	}
 }
 
+func TestSubCommitteesCCSWorkingGroups(t *testing.T) {
+	children := SubCommittees(943)
+	want := map[int]struct {
+		name string
+		desc string
+	}{
+		945: {"CCS WG4", "TETRA systems"},
+		946: {"CCS WG6", "Security"},
+		947: {"CCS WG10", "User requirements"},
+		948: {"CCS WG11", "Architecture and protocols"},
+	}
+	if len(children) != len(want) {
+		t.Fatalf("SubCommittees(943) returned %d children, want %d: %v", len(children), len(want), children)
+	}
+	for _, c := range children {
+		w, ok := want[c.TBID]
+		if !ok {
+			t.Errorf("unexpected CCS child %d (%q)", c.TBID, c.Name)
+			continue
+		}
+		if c.Name != w.name {
+			t.Errorf("CCS child %d name = %q, want %q", c.TBID, c.Name, w.name)
+		}
+		if c.Desc != w.desc {
+			t.Errorf("CCS child %d desc = %q, want %q", c.TBID, c.Desc, w.desc)
+		}
+		if c.Parent != 943 {
+			t.Errorf("CCS child %d parent = %d, want 943", c.TBID, c.Parent)
+		}
+	}
+}
+
+func TestMergeChildSeedsFromKnownCommittees(t *testing.T) {
+	// A child inferred from the parent's SubTB list starts empty and must pick
+	// up the registry name, description and type.
+	got := mergeChild(Committee{}, 945, 943)
+	if got.Name != "CCS WG4" {
+		t.Errorf("mergeChild name = %q, want %q", got.Name, "CCS WG4")
+	}
+	if got.Desc != "TETRA systems" {
+		t.Errorf("mergeChild desc = %q, want %q", got.Desc, "TETRA systems")
+	}
+	if got.Type != TypeTB {
+		t.Errorf("mergeChild type = %q, want %q", got.Type, TypeTB)
+	}
+	if got.Parent != 943 || got.TBID != 945 {
+		t.Errorf("mergeChild parent/tbid = %d/%d, want 943/945", got.Parent, got.TBID)
+	}
+
+	// A placeholder produced before the registry entry was known is upgraded.
+	got = mergeChild(Committee{Name: "TB946", Type: TypeOther}, 946, 943)
+	if got.Name != "CCS WG6" {
+		t.Errorf("placeholder name = %q, want %q", got.Name, "CCS WG6")
+	}
+	if got.Desc != "Security" || got.Type != TypeTB {
+		t.Errorf("placeholder desc/type = %q/%q, want %q/%q", got.Desc, got.Type, "Security", TypeTB)
+	}
+
+	// Real live data wins over the registry.
+	got = mergeChild(Committee{Name: "CCS WG4", Desc: "Live description"}, 945, 943)
+	if got.Desc != "Live description" {
+		t.Errorf("live desc overwritten: %q", got.Desc)
+	}
+
+	// Unknown children keep the placeholder.
+	got = mergeChild(Committee{}, 99999, 943)
+	if got.Name != "TB99999" {
+		t.Errorf("unknown child name = %q, want %q", got.Name, "TB99999")
+	}
+}
+
 func TestParentCommittee(t *testing.T) {
 	// STQMOBILE (634) should have parent STQ (275).
 	parent := ParentCommittee(634)
@@ -293,7 +364,7 @@ func TestResolveTCsWithChildrenNoRecurse(t *testing.T) {
 func TestKnownCommitteesHasMandatoryEntries(t *testing.T) {
 	mandatory := []int{6, 78, 275, 286, 287, 362, 369, 394, 520, 607,
 		702, 786, 789, 824, 826, 854, 857, 858, 862, 885,
-		901, 907, 912, 913, 922, 927, 943}
+		901, 907, 912, 913, 922, 927, 943, 945, 946, 947, 948}
 	for _, tbid := range mandatory {
 		if _, ok := KnownCommittees[tbid]; !ok {
 			t.Errorf("KnownCommittees missing mandatory TBID %d", tbid)

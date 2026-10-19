@@ -20,6 +20,8 @@ func TestSubTBsForUsesRegistryHierarchy(t *testing.T) {
 		{"STQ expands to its child", 275, "275,634"},
 		// ERM has no children in the registry, so only the body itself.
 		{"childless committee", 286, "286"},
+		// CCS + its four working groups, all registered by hand.
+		{"CCS expands to its working groups", 943, "943,945,946,947,948"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -39,6 +41,7 @@ func TestListWorkItemsSendsDerivedSubTB(t *testing.T) {
 	}{
 		{"STQ includes STQMOBILE", 275, "SubTB=275,634"},
 		{"childless committee lists only itself", 286, "SubTB=286"},
+		{"CCS includes all working groups", 943, "SubTB=943,945,946,947,948"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

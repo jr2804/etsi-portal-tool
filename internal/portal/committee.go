@@ -113,6 +113,14 @@ var KnownCommittees = map[int]Committee{
 
 	// Commonly-referenced sub-committees not listed as top-level selector entries.
 	634: {TBID: 634, Name: "STQMOBILE", Desc: "STQ Mobile", Parent: 275, Aliases: []string{"STQM"}},
+	// CCS working groups only appear in the CCS body page's sub-selector, not in
+	// the top-level TB selector that FetchCommittees parses. Without these the
+	// live index leaves them as placeholder "TB945"…"TB948" entries, and work
+	// items for CCS are queried without its sub-committees.
+	945: {TBID: 945, Name: "CCS WG4", Desc: "TETRA systems", Type: TypeTB, Parent: 943},
+	946: {TBID: 946, Name: "CCS WG6", Desc: "Security", Type: TypeTB, Parent: 943},
+	947: {TBID: 947, Name: "CCS WG10", Desc: "User requirements", Type: TypeTB, Parent: 943},
+	948: {TBID: 948, Name: "CCS WG11", Desc: "Architecture and protocols", Type: TypeTB, Parent: 943},
 }
 
 // CommitteeName returns the short name for a TBID, or "TB{tbid}" if unknown.
@@ -408,11 +416,34 @@ func typeFromCell(sel *goquery.Selection) CommitteeType {
 }
 
 // mergeChild fills in a minimal child entry (preserving any richer data already set).
+//
+// The TB selector only names top-level bodies; children are inferred from a
+// parent's SubTB list and would otherwise remain placeholder "TB<n>" entries.
+// Seed them from KnownCommittees when it has an entry (e.g. the CCS working
+// groups), without overwriting any real data already parsed from the portal.
 func mergeChild(existing Committee, tbid, parent int) Committee {
 	existing.TBID = tbid
 	existing.Parent = parent
+	placeholder := fmt.Sprintf("TB%d", tbid)
+
+	if known, ok := KnownCommittees[tbid]; ok &&
+		(existing.Name == "" || existing.Name == placeholder) {
+		if known.Name != "" {
+			existing.Name = known.Name
+		}
+		if existing.Desc == "" {
+			existing.Desc = known.Desc
+		}
+		if known.Type != "" && (existing.Type == "" || existing.Type == TypeOther) {
+			existing.Type = known.Type
+		}
+		if len(existing.Aliases) == 0 {
+			existing.Aliases = known.Aliases
+		}
+	}
+
 	if existing.Name == "" {
-		existing.Name = fmt.Sprintf("TB%d", tbid)
+		existing.Name = placeholder
 	}
 	return existing
 }
