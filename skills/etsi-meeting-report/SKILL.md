@@ -12,7 +12,11 @@ description: >-
   produced; when assigning statuses to documents handled in a meeting; or
   whenever working with an ETSI TC meeting (past or upcoming) and a Word
   deliverable is the goal.
-compatibility: requires the etsi-portal-tool skill (CLI + portal session for authenticated reads and all writes) and officecli. Reads without a session: meetings list/get, documents list. Everything else (documents get/download, workitems list, tdoc *) needs one.
+compatibility: >-
+  Requires the etsi-portal-tool skill (CLI + portal session for authenticated
+  reads and all writes) and officecli. Reads without a session: meetings
+  list/get, documents list. Everything else (documents get/download, workitems
+  list, tdoc *) needs one.
 ---
 
 # etsi-meeting-report
