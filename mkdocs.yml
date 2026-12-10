@@ -4,14 +4,15 @@
 # Serve with live reload:                        mise run docs-serve
 # Toolchain: uv dependency group "docs" (pyproject.toml + uv.lock).
 #
-# site_url is intentionally unset until the publishing target is decided
-# (local build today; a wrong canonical URL is worse than none).
+# site_url is the canonical address of the published site (GitHub Pages,
+# ADR 0014). Material needs it for the sitemap and the canonical links.
 
 site_name: etsi-portal-tool
 site_description: CLI and MCP server for ETSI portal operations — meetings, TDocs, registrations.
-repo_url: https://forge.etsi.org/rep/reimes/etsi-portal-tool
-repo_name: reimes/etsi-portal-tool
-edit_uri: -/edit/main/docs/
+site_url: https://jr2804.github.io/etsi-portal-tool/
+repo_url: https://github.com/jr2804/etsi-portal-tool
+repo_name: jr2804/etsi-portal-tool
+edit_uri: edit/main/docs/
 copyright: MIT — see LICENSE
 
 docs_dir: docs
@@ -127,6 +128,7 @@ nav:
           - 0011 TDoc writes not client-side gated: architecture/decisions/0011-tdoc-writes-not-client-side-gated.md
           - 0012 Documentation site: architecture/decisions/0012-documentation-site.md
           - 0013 GitHub primary; ETSI Forge mirror: architecture/decisions/0013-github-primary-releases.md
+          - 0014 Documentation site on GitHub Pages: architecture/decisions/0014-github-pages-documentation.md
   - Development:
       - Contributing: development/contributing.md
       - Releases: development/releases.md

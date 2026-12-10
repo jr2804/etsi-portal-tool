@@ -1,0 +1,66 @@
+name: pages
+
+# The documentation site is published on GitHub Pages.
+#
+# GitHub is the primary home (ADR 0013), and its runners are the first ones
+# that actually execute anything - the forge never had a usable runner
+# (ADR 0006). The build is the same command the local gate runs:
+#
+#   uv run --group docs mkdocs build --strict
+#
+# --strict still applies: a broken link, an anchor that resolves nowhere or a
+# page missing from the nav fails the build instead of shipping.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "mkdocs.yml"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build the site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # the git-revision-date plugin reads the history of every page
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: install uv
+        # uv also resolves the Python version pyproject.toml asks for, so the
+        # site builds without pinning a runner image.
+        run: python -m pip install --upgrade uv
+      - name: build the site
+        run: uv run --group docs mkdocs build --strict
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    name: deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
