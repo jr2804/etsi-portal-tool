@@ -1,4 +1,4 @@
-module forge.etsi.org/reimes/etsi-portal-tool
+module github.com/jr2804/etsi-portal-tool
 
 go 1.27.1
 

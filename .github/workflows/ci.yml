@@ -1,0 +1,51 @@
+name: ci
+
+# The forge never had a working CI runner, so every check ran on a
+# workstation. GitHub runs them: vet and the test suite on every push and
+# every pull request. The release workflow is separate and only fires on a
+# tag push.
+
+# The second job keeps the forge in step with GitHub's main, so the mirror
+# is a mirror and not just a copy of the last release.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: go test ./...
+
+  forge-mirror:
+    name: mirror main to ETSI Forge
+    needs: test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: push main to the forge
+        env:
+          FORGE_MIRROR_TOKEN: ${{ secrets.FORGE_MIRROR_TOKEN }}
+          FORGE_URL: https://forge.etsi.org/rep/reimes/etsi-portal-tool.git
+        run: |
+          set -euo pipefail
+          if [ -z "${FORGE_MIRROR_TOKEN:-}" ]; then
+            echo "::warning::FORGE_MIRROR_TOKEN is not set - the forge mirror is skipped"
+            exit 0
+          fi
+          git remote add forge "$FORGE_URL"
+          git -c http.extraheader="PRIVATE-TOKEN: $FORGE_MIRROR_TOKEN" push forge HEAD:main

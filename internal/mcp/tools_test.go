@@ -13,9 +13,17 @@ import (
 	"strings"
 	"testing"
 
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/config"
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/portal"
+	"github.com/jr2804/etsi-portal-tool/internal/config"
+	"github.com/jr2804/etsi-portal-tool/internal/portal"
 )
+
+// jsonPathSubstr renders a path the way encoding/json does, so a path
+// expectation matches the handler's JSON output on every platform: Windows
+// escapes the separator as \\, POSIX keeps /.
+func jsonPathSubstr(elems ...string) string {
+	b, _ := json.Marshal(filepath.Join(elems...))
+	return strings.Trim(string(b), `"`)
+}
 
 // rewriteTransport points every portal request at a test server while keeping
 // the original URL intact (mirrors the helper in internal/portal tests).
@@ -506,7 +514,7 @@ func TestAuthToolsEnsureSessionThenSucceed(t *testing.T) {
 		{"etsi_workitems", `{"tc":"STQ"}`, `"DEG/STQ-0001"`, false, nil},
 		{"etsi_documents_url", `{"uid":"339450"}`, viewerURL, false, nil},
 		{"etsi_documents_url", `{"uid":"STQ(26)082029"}`, viewerURL, false, nil},
-		{"etsi_documents_download", `{"uid":"STQ(26)082029"}`, `meetings\\1\\STQ(26)082029.pdf`, true, nil},
+		{"etsi_documents_download", `{"uid":"STQ(26)082029"}`, jsonPathSubstr("meetings", "1", "STQ(26)082029.pdf"), true, nil},
 		{"etsi_tdoc_create", `{"meeting_id":1,"tbid":275,"type":7,"title":"My Draft"}`, `"contribution_id":339450`, false, nil},
 		// additional_contact is a passthrough (no resolver); the resolver
 		// paths are tested in the portal package. Harness only verifies

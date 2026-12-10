@@ -25,11 +25,11 @@ import (
 	"os/exec"
 	"path/filepath"
 
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/auth"
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/config"
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/secretspec"
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/session"
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/vault"
+	"github.com/jr2804/etsi-portal-tool/internal/auth"
+	"github.com/jr2804/etsi-portal-tool/internal/config"
+	"github.com/jr2804/etsi-portal-tool/internal/secretspec"
+	"github.com/jr2804/etsi-portal-tool/internal/session"
+	"github.com/jr2804/etsi-portal-tool/internal/vault"
 	"github.com/spf13/cobra"
 )
 

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/config"
+	"github.com/jr2804/etsi-portal-tool/internal/config"
 	"github.com/spf13/cobra"
 )
 

@@ -2,7 +2,8 @@
 
 <!-- BANNER: 21:9 hero image, centered, width=100% -->
 
-[![Latest release](https://forge.etsi.org/rep/reimes/etsi-portal-tool/-/badges/release.svg)](https://forge.etsi.org/rep/reimes/etsi-portal-tool/-/releases)
+[![Latest release](https://img.shields.io/github/v/tag/jr2804/etsi-portal-tool)](https://github.com/jr2804/etsi-portal-tool/releases/latest)
+[![Release workflow](https://github.com/jr2804/etsi-portal-tool/actions/workflows/release.yml/badge.svg)](https://github.com/jr2804/etsi-portal-tool/actions/workflows/release.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Go 1.27](https://img.shields.io/badge/go-1.27-00ADD8.svg?logo=go&logoColor=white)](go.mod)
 
@@ -29,7 +30,7 @@ listings without an account.
 - **One static binary** — a single Go build with no runtime dependencies;
   five platform archives (linux and darwin on amd64/arm64, windows on amd64)
   ship with `SHA256SUMS.txt`
-  ([releases](https://forge.etsi.org/rep/reimes/etsi-portal-tool/-/releases)).
+  ([releases](https://github.com/jr2804/etsi-portal-tool/releases/latest)).
 - **Public reads need no account** — meeting and TDoc listings answer without
   a login; only protected documents and writes need an ETSI account
   ([Requirements](#requirements)).
@@ -60,7 +61,7 @@ INFO: 3 meeting(s) found for STQ.
 ## Quick start
 
 1. **Install** — download a platform archive from the
-   [release page](https://forge.etsi.org/rep/reimes/etsi-portal-tool/-/releases)
+   [release page](https://github.com/jr2804/etsi-portal-tool/releases/latest)
    and put the binary on your `PATH`, or `mise install`, or build it yourself
    with `go build -o bin/etsi-portal-tool ./cmd/etsi-portal-tool/`.
    Details: [Installation](docs/getting-started/installation.md).
@@ -121,8 +122,8 @@ mise run docs-serve   # live reload on http://127.0.0.1:8000
 mise run docs         # strict build into site/ (broken links fail)
 ```
 
-There is no hosted URL yet: the forge has no usable CI runner, so the site is
-built locally (how it is wired: [Documentation site](docs/development/docs-site.md)).
+There is no hosted URL yet: the site is built locally (how it is wired:
+[Documentation site](docs/development/docs-site.md)).
 
 | Section | Answers |
 | ------- | ------- |
@@ -139,9 +140,8 @@ mise run vet       # go vet ./...
 mise run test      # go test ./...
 ```
 
-Releases are built and published locally (`mise run release`, needs
-`ETSI_FORGE_TOKEN`) because the forge cannot run CI — see
-[Releases](docs/development/releases.md).
+Releases are built and published by GitHub Actions; ETSI Forge is kept as a
+push mirror — see [Releases](docs/development/releases.md).
 
 ## License
 
@@ -162,6 +162,6 @@ No hosted docs or public issue tracker yet. If something does not work, run
 `etsi-portal-tool diagnose` for a full auth + session report and check the
 [Troubleshooting guide](docs/guides/troubleshooting.md).
 
-Hosted at
-[forge.etsi.org/rep/reimes/etsi-portal-tool](https://forge.etsi.org/rep/reimes/etsi-portal-tool);
-mirrors are permitted.
+Primary: [github.com/jr2804/etsi-portal-tool](https://github.com/jr2804/etsi-portal-tool).
+ETSI Forge ([forge.etsi.org/rep/reimes/etsi-portal-tool](https://forge.etsi.org/rep/reimes/etsi-portal-tool))
+is kept as a mirror.

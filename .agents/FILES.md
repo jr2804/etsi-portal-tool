@@ -41,5 +41,5 @@ Kept compact — agents hallucinate less when they know where definitions live.
 | TDoc identity defaults      | `internal/config/config.go` (`ResolveTDocIdentity`) | flag → `ETSI_SOURCE`/`ETSI_CONTACT` → `config.json`; no built-in default |
 | Build/test tasks            | `.config/mise/conf.d/go.toml`                  | `mise run build\|vet\|test`                                         |
 | Python structural sorter    | `pyreorder.toml`, `.config/mise/conf.d/format.toml` | `mise run pyreorder-check\|pyreorder-run`; pin in `.config/mise/config.toml` (`"pyreorder" = "latest"`) |
-| Release build + publish     | `scripts/release_build.sh`, `scripts/release_notes.py`, `.github/workflows/publish_forge.py` | `mise run build-release\|publish-release\|release\|release-check`; `ETSI_FORGE_TOKEN` |
-| Go module                   | `go.mod`                                       | `module forge.etsi.org/reimes/etsi-portal-tool`, Go 1.27.1          |
+| Release build + publish     | `scripts/release_build.sh`, `scripts/release_notes.py`, `.github/workflows/release.yml`, `.github/workflows/publish_forge.py` | `mise run release` bumps, tests, tags and pushes; the workflow builds, publishes and mirrors |
+| Go module                   | `go.mod`                                       | `module github.com/jr2804/etsi-portal-tool`, Go 1.27.1          |

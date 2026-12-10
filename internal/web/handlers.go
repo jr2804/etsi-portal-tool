@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/portal"
+	"github.com/jr2804/etsi-portal-tool/internal/portal"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/gorilla/csrf"

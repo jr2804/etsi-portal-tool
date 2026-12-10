@@ -6,8 +6,8 @@ import (
 	"os"
 	"strings"
 
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/config"
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/version"
+	"github.com/jr2804/etsi-portal-tool/internal/config"
+	"github.com/jr2804/etsi-portal-tool/internal/version"
 	"github.com/mattn/go-isatty"
 	"github.com/pterm/pterm"
 	"github.com/spf13/cobra"

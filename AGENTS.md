@@ -67,7 +67,7 @@ docs unchanged, but the DOX pass still must happen.
 
 ## Project rules
 
-- **Go 1.26+, no CGO.** Cross-compile via `GOOS= GOARCH= go build`. No Makefile.
+- **Go 1.27+ (mise pins the exact toolchain), no CGO.** Cross-compile via `GOOS= GOARCH= go build`. No Makefile.
 - **Verify every change:** `mise run build && mise run vet && mise run test`
   (`go build ./...`, `go vet ./...`, `go test ./...`) must pass before declaring
   work done.
@@ -105,6 +105,7 @@ docs unchanged, but the DOX pass still must happen.
 | `internal/auth/AGENTS.md`       | `internal/auth/`       | EOL authentication against portal.etsi.org (LoginEOL.ashx)                          |
 | `internal/config/AGENTS.md`     | `internal/config/`     | Per-user config dir + settings file resolution                                      |
 | `internal/secretspec/AGENTS.md` | `internal/secretspec/` | SecretSpec Go SDK wrapper (credential resolution; build tag `embed_lib`)            |
+| `internal/session/AGENTS.md`    | `internal/session/`    | Persistent SSO cookie session per profile (portal + docbox scope)                   |
 | `internal/vault/AGENTS.md`      | `internal/vault/`      | Argon2id + AES-256-GCM encrypted credential vault (fallback source)                 |
 | `internal/portal/AGENTS.md`     | `internal/portal/`     | High-level portal REST API + HTML scraping (meetings, TDocs, work items)            |
 | `internal/web/AGENTS.md`        | `internal/web/`        | Local web GUI (M4): Chi + html/template + HTMX, PWA for Android/iOS                 |

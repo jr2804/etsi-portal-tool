@@ -2,6 +2,11 @@
 
 The working mise `[tools]` form for installing the tool from the forge.
 
+**Superseded 2026-12-10**: the forge is the mirror now, and the install form is
+the `github:` backend - `[tools."github:jr2804/etsi-portal-tool"]` with
+`version = "latest"` (see ADR 0013). The form below is kept as the record of
+what was verified at the time.
+
 Archived detail for `.agents/HISTORY.md`, which carries a one-line summary. Decision and rationale text is
 preserved verbatim from the original entry; only line wrapping was reflowed.
 

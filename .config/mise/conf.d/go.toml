@@ -59,16 +59,22 @@ python .github/workflows/publish_forge.py "$tag"
 '''
 
 # Release automation: CalVer versioning (YYYY.M.N; N increments per release,
-# resets to 1 each new month). Syncs with origin (pushes unpushed main
-# commits, aborts if behind), bumps the in-tree constant, runs tests, then
-# commits/tags/pushes to ETSI Forge, cross-compiles the release binaries
-# locally, uploads them to the forge release with a deterministic
-# conventional-commit changelog as the description, and verifies one
-# anonymous download against SHA256SUMS.txt (the forge has no CI runners,
-# and the GitHub mirror is not set up). Requires ETSI_FORGE_TOKEN.
+# resets to 1 each new month). Syncs with origin (GitHub - the primary home
+# since the migration), bumps the in-tree constant, runs the tests, then
+# commits, tags and pushes to origin.
+#
+# The task stops there on purpose: the tag push triggers
+# .github/workflows/release.yml, which runs the tests, builds the five platform
+# archives ONCE and attaches them to a GitHub Release; its forge-mirror job
+# then pushes the branch and the tag to ETSI Forge and uploads the same
+# archives to the Forge generic registry. Nothing is built or published here.
+#
+# A [skip release] marker in the message of the commit the tag resolves to
+# makes the workflow skip the release (the guard job reads the tag, not the
+# push event - head_commit is NULL on a tag push).
 # Dry-run first: `mise run release-check`.
 [tasks.release]
-description = "Cut a release: sync main, bump CalVer, changelog, test, tag, push, build binaries, publish + verify"
+description = "Cut a release: sync main, bump CalVer, test, tag, push (the GitHub workflow builds, publishes and mirrors)"
 shell = "bash -c"
 run = '''
 set -euo pipefail
@@ -76,11 +82,12 @@ cd "$(git rev-parse --show-toplevel)"
 
 [ "$(git rev-parse --abbrev-ref HEAD)" = "main" ] || { echo "ERROR: release runs on main only"; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "ERROR: working tree not clean"; exit 1; }
-[ -n "${ETSI_FORGE_TOKEN:-}" ] || { echo "ERROR: ETSI_FORGE_TOKEN not set (GitLab PAT with api scope) - cannot publish binaries"; exit 1; }
 
 # Sync with origin BEFORE anything is tagged: if local main has unpushed
 # commits, push them now (a push failure after commit+tag would orphan the
 # tag locally). If origin/main has commits local lacks, abort - rebase first.
+# origin is GitHub, the primary home; ETSI Forge is the mirror and is pushed
+# by the workflow, not from here.
 git fetch origin main
 if [ "$(git rev-parse main)" != "$(git rev-parse origin/main)" ]; then
   if git merge-base --is-ancestor origin/main main; then
@@ -113,11 +120,9 @@ next="$year.$month.$n"
 tag="v$next"; echo "== version: $next =="
 
 # Deterministic changelog from conventional commits (no LLM, no network).
-notes_file="$(mktemp)"
-trap 'rm -f "$notes_file"' EXIT
-python scripts/release_notes.py "$prev_tag" > "$notes_file"
+# The workflow renders the same notes for the published release.
 echo "== release notes ($prev_tag..HEAD) =="
-cat "$notes_file"
+python scripts/release_notes.py "$prev_tag"
 
 sed -i "s|const Version = \".*\"|const Version = \"$next\"|" internal/version/version.go
 
@@ -143,34 +148,12 @@ git add internal/version/version.go docs/reference/cli.md docs/reference/mcp-too
 git commit -m "chore(release): $tag"
 git tag -a "$tag" -m "Release $tag"
 
+# The tag push is the trigger: the workflow builds, publishes the GitHub
+# Release and mirrors the release to ETSI Forge.
 git push origin main "$tag"
 
-# Build + publish locally: the forge has no CI runners (pipelines are created
-# but never picked up), so nothing is compiled server-side.
-bash scripts/release_build.sh
-python .github/workflows/publish_forge.py "$tag" --notes "$notes_file"
-
-# Post-publish verification: anonymously download one binary through the
-# same public link shape the release exposes and match its SHA-256 against
-# SHA256SUMS.txt (automates the manual check used when the registry route
-# was introduced).
-echo "== verifying anonymous download =="
-reg_base="https://forge.etsi.org/rep/api/v4/projects/reimes%2Fetsi-portal-tool/packages/generic/etsi-portal-tool"
-first_bin="$(ls dist/etsi-portal-tool-* | head -n1 | xargs basename)"
-# MSYS/Git-Bash sha256sum writes binary-mode markers ("hash *filename");
-# strip a leading '*' from the filename field before comparing.
-expected="$(awk -v f="$first_bin" '{ fn=$2; sub(/^\*/, "", fn) } fn==f {print $1}' dist/SHA256SUMS.txt)"
-[ -n "$expected" ] || { echo "ERROR: no SHA256SUMS.txt entry for $first_bin"; exit 1; }
-got="$(curl -fsSL "$reg_base/$tag/$first_bin" | sha256sum | cut -d' ' -f1)"
-[ "$got" = "$expected" ] || { echo "ERROR: published $first_bin hash mismatch (expected $expected, got $got)"; exit 1; }
-echo "  $first_bin verified ($got)"
-
-# Optional: if a GitHub mirror remote exists, mirror the tag too (its
-# build-release workflow publishes a second, equivalent set of links).
-if git remote get-url github >/dev/null 2>&1; then
-  git push github main "$tag" || echo "WARN: github mirror push failed"
-fi
-echo "== released $tag =="
+echo "== tagged $tag and pushed to origin (GitHub) =="
+echo "== the release workflow now builds, publishes and mirrors it =="
 '''
 
 # Same pipeline as `release` through the artifact build — no version bump on

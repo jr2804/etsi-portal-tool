@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/cli"
+	"github.com/jr2804/etsi-portal-tool/internal/cli"
 )
 
 // TestMainHelpSmoke verifies the binary's entry point (main() → cli.RootCmd)

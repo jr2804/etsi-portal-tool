@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/portal"
+	"github.com/jr2804/etsi-portal-tool/internal/portal"
 
 	"github.com/alexedwards/scs/v2"
 )

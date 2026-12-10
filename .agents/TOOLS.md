@@ -24,6 +24,7 @@ current (see `.agents/MAINTENANCE.md`).
 | ruff, ty, codespell | Python lint, types, spelling | dev features, invoked directly |
 | rg + tree-cli | finding files | `rg --files \| tree-cli --fromfile` for a tree view |
 | glab | forge releases, issues | GitLab CLI against `forge.etsi.org` (host `subfolder: rep`) |
+| gh | GitHub releases, PRs | GitHub CLI; `origin` is the GitHub repo, `forge` the ETSI mirror |
 | obscura | browser work | stealth browser/CDP; preferred over in-product scraping |
 | ketch | web research | search, code, docs, scrape, crawl |
 | codegraph | code navigation | symbol and call-graph queries over an indexed graph |
@@ -55,7 +56,7 @@ current (see `.agents/MAINTENANCE.md`).
 | ------- | ------- |
 | `mise run build` / `vet` / `test` | the Go verification gates |
 | `mise run docs` / `docs-serve` / `docs-gen-reference` | strict site build; live reload; regenerate CLI/MCP reference from the binary |
-| `mise run release` / `release-check` / `build-release` / `publish-release` | CalVer release path, needs `ETSI_FORGE_TOKEN` |
+| `mise run release` / `release-check` / `build-release` / `publish-release` | CalVer release path; the tag push triggers the GitHub release workflow |
 | `mise run browser` / `browser-status` / `browser-stop` | CDP debug browser for portal work |
 | `mise run add-skills` / `add-mcp-servers` | re-sync skills and MCP registrations from the CSV data |
 | `uv run scripts/*.py` | repo scripts — inventory and rules: `scripts/AGENTS.md` (HAR parsing, upload trace, generic flow recorder `trace_flow.py`, reference generators) |

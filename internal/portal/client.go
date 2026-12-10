@@ -8,8 +8,8 @@ import (
 	"io"
 	"net/http"
 
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/auth"
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/session"
+	"github.com/jr2804/etsi-portal-tool/internal/auth"
+	"github.com/jr2804/etsi-portal-tool/internal/session"
 )
 
 // Client is a high-level ETSI portal client.

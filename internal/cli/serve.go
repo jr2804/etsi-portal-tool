@@ -12,11 +12,11 @@ import (
 	"syscall"
 	"time"
 
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/config"
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/portal"
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/secretspec"
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/vault"
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/web"
+	"github.com/jr2804/etsi-portal-tool/internal/config"
+	"github.com/jr2804/etsi-portal-tool/internal/portal"
+	"github.com/jr2804/etsi-portal-tool/internal/secretspec"
+	"github.com/jr2804/etsi-portal-tool/internal/vault"
+	"github.com/jr2804/etsi-portal-tool/internal/web"
 
 	"github.com/spf13/cobra"
 )

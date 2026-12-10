@@ -13,7 +13,7 @@ bun = "latest"
 # "compile: version \"go1.27.2\" does not match go tool version \"go1.27.1\"".
 go = "1.27.2"
 
-# publish_forge.py (release asset upload) runs locally, not only on GH runners
+# publish_forge.py (forge mirror asset upload) runs on the GitHub runners
 python = "latest"
 
 # Linter/formatter/type checker tools

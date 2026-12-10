@@ -14,7 +14,7 @@ import (
 	"os"
 	"time"
 
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/config"
+	"github.com/jr2804/etsi-portal-tool/internal/config"
 )
 
 // Store manages persistent session cookies.
