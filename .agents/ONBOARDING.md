@@ -7,8 +7,8 @@ project structure or tooling changes significantly.
 
 CLI + web GUI for managing operations on the ETSI portal (`portal.etsi.org`)
 for ETSI delegates. Go single-static-binary, cross-platform, no runtime deps.
-Full docs site at `docs/` (MkDocs Material, built with `mise run docs`); the
-README is the short front door.
+Full docs site at `docs/` (MkDocs Material, built with `mise run docs`,
+published on GitHub Pages); the README is the short front door.
 
 ## Quick start
 

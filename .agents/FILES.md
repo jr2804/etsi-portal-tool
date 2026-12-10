@@ -19,7 +19,7 @@ Kept compact — agents hallucinate less when they know where definitions live.
 | Config dir + settings file | `internal/config/config.go`                | `Dir()`, `File()`, `Load()`, `Settings`; `EnvHome`, `SettingsFile`  |
 | Download cache root         | `internal/config/config.go`                | `CacheRoot()`; `$ETSI_PORTAL_TOOL_HOME/cache` → `$XDG_CACHE_HOME` → `~/.cache/etsi-portal-tool` |
 | Download cache layout       | `internal/portal/cache.go`                 | `meetings/<YYYY-MM-DD>-<MeetingID>/<UID>.<ext>`, cache hits, ZIP extraction |
-| Documentation site config   | `mkdocs.yml` (repo root)                   | `nav`, `theme.name = material`, plugins, `exclude_docs: **/AGENTS.md` |
+| Documentation site config   | `mkdocs.yml` (repo root)                   | `nav`, `theme.name = material`, plugins, `exclude_docs: **/AGENTS.md`; `site_url` = the GitHub Pages address, deployed by `.github/workflows/pages.yml` |
 | Docs toolchain              | `pyproject.toml`, `uv.lock` (repo root)    | dependency group `docs`; tasks `docs`, `docs-serve` |
 | Architecture decisions      | `docs/architecture/decisions/`             | `NNNN-kebab-title.md` (Nygard), `index.md` table + add-a-record workflow |
 | Vault file                  | `internal/vault/vault.go`                      | `Open(configDir)`, `vault.enc`                                      |

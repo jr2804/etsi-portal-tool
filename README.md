@@ -122,7 +122,8 @@ mise run docs-serve   # live reload on http://127.0.0.1:8000
 mise run docs         # strict build into site/ (broken links fail)
 ```
 
-There is no hosted URL yet: the site is built locally (how it is wired:
+The site is published on GitHub Pages:
+<https://jr2804.github.io/etsi-portal-tool/> (how it is wired:
 [Documentation site](docs/development/docs-site.md)).
 
 | Section | Answers |

@@ -24,6 +24,7 @@ lifecycle is Proposed → Accepted → Superseded.
 | [0011](0011-tdoc-writes-not-client-side-gated.md) | TDoc writes are not gated client-side | Accepted | 2026-10-07 |
 | [0012](0012-documentation-site.md) | Documentation site on MkDocs Material, README as front door | Accepted | 2026-10-07 |
 | [0013](0013-github-primary-releases.md) | GitHub is the primary home; ETSI Forge is a push mirror | Accepted | 2026-12-10 |
+| [0014](0014-github-pages-documentation.md) | Documentation site on GitHub Pages | Accepted | 2026-12-10 |
 
 ### Adding a record
 

@@ -1,7 +1,12 @@
 # 0012 — Documentation site on MkDocs Material, README as front door
 
-**Date**: 2026-10-07
+**Date**: 2026-10-07 (amended 2026-12-10)
 **Status**: Accepted
+
+> The publishing target was left open here and is now decided: the site is
+> published on GitHub Pages
+> ([0014](0014-github-pages-documentation.md)). The decision below otherwise
+> stands.
 
 ## Context
 
@@ -34,5 +39,5 @@ binary so it cannot drift. The README becomes a short front door.
 - A Python/uv toolchain now lives in a Go repository (dev-only, locked).
 - Documentation must be regenerated when the CLI surface changes; the tasks
   (`mise run docs`, `docs-gen-reference`) make it mechanical.
-- Publishing the site is still undecided: the forge has no CI runner, so
-  GitLab Pages cannot build it (tracked as an open decision).
+- Publishing the site was left open here; it is now GitHub Pages
+  ([0014](0014-github-pages-documentation.md)).

@@ -47,6 +47,23 @@ mise run format-md    # rumdl: Markdown formatting for docs/ and the rest
 `--strict` is the point: a page that is not reachable, a link that points
 nowhere, or a snippet that does not resolve fails the build instead of shipping.
 
+### Publishing
+
+The site is published on **GitHub Pages**:
+<https://jr2804.github.io/etsi-portal-tool/>
+
+`.github/workflows/pages.yml` builds and deploys it. A push to `main` that
+touches `docs/`, `mkdocs.yml`, `pyproject.toml` or `uv.lock` runs the same
+strict build as the local gate and deploys the result:
+
+```bash
+uv run --group docs mkdocs build --strict   # what the workflow runs
+```
+
+The repository's Pages site is configured with the **GitHub Actions** source.
+A workflow cannot create that setting, so a fresh clone needs one click in
+*Settings → Pages → Source: GitHub Actions*.
+
 ## Generated pages
 
 `docs/reference/cli.md` and `docs/reference/mcp-tools.md` come out of the binary
