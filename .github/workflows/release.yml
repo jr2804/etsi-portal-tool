@@ -1,0 +1,190 @@
+name: release
+
+# One release, one build.
+#
+# A tag push (v*) is the single trigger: the guard job resolves the tag to
+# its commit and reads that commit's message for the [skip release] marker
+# (github.event.head_commit is NULL on a tag push, so the tag is the only
+# reliable pointer to the commit).
+#
+#   guard -> test -> build -> release (GitHub Release) -> forge-mirror
+#
+# build produces the archives ONCE (scripts/release_build.sh). The release
+# job attaches them to the GitHub Release; the forge-mirror job uploads the
+# very same files to the ETSI Forge generic registry, so the two release
+# pages stay in sync without a second build.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to release (vYYYY.M.N)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+  FORGE_URL: https://forge.etsi.org/rep/reimes/etsi-portal-tool.git
+
+jobs:
+  guard:
+    name: guard
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.decide.outputs.release }}
+      sha: ${{ steps.decide.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - id: decide
+        name: resolve the tag and apply the skip rule
+        run: |
+          set -euo pipefail
+          sha="$(git rev-list -n 1 "$TAG")"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "::notice::tag $TAG resolves to $sha"
+
+          # [skip release] is read from the commit the tag resolves to, not
+          # from the push event (head_commit is NULL on a tag push).
+          if git log -1 --pretty=%B "$sha" | grep -qF '[skip release]'; then
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::[skip release] found in $sha - no release will be built"
+            exit 0
+          fi
+          echo "release=true" >> "$GITHUB_OUTPUT"
+
+          # The tag must name the version the binary carries, otherwise the
+          # published archive would be mislabelled.
+          want="${TAG#v}"
+          have="$(grep -oE '"[0-9]+\.[0-9]+\.[0-9]+"' internal/version/version.go | tr -d '"')"
+          if [ "$want" != "$have" ]; then
+            echo "::error::tag $TAG does not match internal/version/version.go ($have)"
+            exit 1
+          fi
+          echo "::notice::tag $TAG matches internal/version/version.go ($have)"
+
+  test:
+    name: test
+    needs: guard
+    if: needs.guard.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: go test ./...
+
+  build:
+    name: build the release archives
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: install uv
+        # uv also resolves the Python version pyproject.toml asks for, so the
+        # offline documentation site builds without pinning a runner image.
+        run: python -m pip install --upgrade uv
+      - name: build the archives
+        # The single build of this release: five platform zips plus
+        # SHA256SUMS.txt, each zip carrying bin/ + site/ + README.txt.
+        run: bash scripts/release_build.sh "$TAG"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-archives
+          path: dist/
+
+  release:
+    name: publish the GitHub release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-archives
+          path: dist
+      - name: render the deterministic changelog
+        run: |
+          set -euo pipefail
+          prev="$(git describe --tags --abbrev=0 "$TAG^" 2>/dev/null || true)"
+          if [ -z "$prev" ]; then
+            prev="$(git rev-list --max-parents=0 "$TAG" | tail -1)"
+          fi
+          python3 scripts/release_notes.py "$prev" "$TAG" > notes.md
+          cat notes.md
+      - name: create or refresh the GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "$TAG" --notes-file notes.md
+            gh release upload "$TAG" dist/*.zip dist/SHA256SUMS.txt --clobber
+          else
+            gh release create "$TAG" dist/*.zip dist/SHA256SUMS.txt \\
+              --title "$TAG" --notes-file notes.md
+          fi
+
+  forge-mirror:
+    name: mirror the release to ETSI Forge
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-archives
+          path: dist
+      - name: push the branch and the released tag to the forge
+        env:
+          FORGE_MIRROR_TOKEN: ${{ secrets.FORGE_MIRROR_TOKEN }}
+        run: |
+          set -euo pipefail
+          git remote add forge "$FORGE_URL"
+          # The token travels in an HTTP header, not in the remote URL, so it
+          # never reaches the reflog or the command line.
+          git -c http.extraheader="PRIVATE-TOKEN: $FORGE_MIRROR_TOKEN" push forge main
+          git -c http.extraheader="PRIVATE-TOKEN: $FORGE_MIRROR_TOKEN" push forge "refs/tags/$TAG:refs/tags/$TAG"
+      - name: upload the same archives to the forge generic registry
+        env:
+          ETSI_FORGE_TOKEN: ${{ secrets.FORGE_MIRROR_TOKEN }}
+        run: python3 .github/workflows/publish_forge.py "$TAG"
+      - name: verify one anonymous download against SHA256SUMS.txt
+        # The forge serves the generic registry through the API route
+        # anonymously; re-download one archive and match its SHA-256 with the
+        # checksum file, the way the local release task used to.
+        run: |
+          set -euo pipefail
+          first_asset="$(ls dist/etsi-portal-tool-*.zip | head -n1 | xargs basename)"
+          expected="$(awk -v f="$first_asset" '{ fn=$2; sub(/^\*/, "", fn) } fn==f {print $1}' dist/SHA256SUMS.txt)"
+          [ -n "$expected" ] || { echo "::error::no SHA256SUMS.txt entry for $first_asset"; exit 1; }
+          url="https://forge.etsi.org/rep/api/v4/projects/reimes%2Fetsi-portal-tool/packages/generic/etsi-portal-tool/$TAG/$first_asset"
+          got="$(curl -fsSL "$url" | sha256sum | cut -d' ' -f1)"
+          [ "$got" = "$expected" ] || { echo "::error::published $first_asset hash mismatch (expected $expected, got $got)"; exit 1; }
+          echo "::notice::$first_asset verified ($got)"
