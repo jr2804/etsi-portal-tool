@@ -29,3 +29,8 @@ the skip rule has a home.
   the two tags that only ever existed on GitHub would otherwise become
   Forge tags for versions that were never released there.
 - The two repositories are mirrored by push, not by a two-way sync.
+- Git pushes authenticate with `Authorization: Basic` (`oauth2:<token>`),
+  not with the API's `PRIVATE-TOKEN` header: with the latter the push stays
+  unauthenticated and git aborts asking for a username on a non-tty runner.
+  Both mirror jobs preflight the token against `/api/v4/user` so a missing or
+  under-scoped secret fails with a clear message instead.
