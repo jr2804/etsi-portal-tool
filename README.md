@@ -2,7 +2,7 @@
 
 <!-- BANNER: 21:9 hero image, centered, width=100% -->
 
-[![Latest release](https://img.shields.io/github/v/release/jr2804/etsi-portal-tool)](https://github.com/jr2804/etsi-portal-tool/releases/latest)
+[![Latest release](https://img.shields.io/github/v/tag/jr2804/etsi-portal-tool)](https://github.com/jr2804/etsi-portal-tool/releases/latest)
 [![Release workflow](https://github.com/jr2804/etsi-portal-tool/actions/workflows/release.yml/badge.svg)](https://github.com/jr2804/etsi-portal-tool/actions/workflows/release.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Go 1.27](https://img.shields.io/badge/go-1.27-00ADD8.svg?logo=go&logoColor=white)](go.mod)

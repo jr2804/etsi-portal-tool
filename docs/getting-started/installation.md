@@ -57,7 +57,10 @@ mise exec -- etsi-portal-tool --version
 ```
 
 The `github:` backend reads the releases of the GitHub repository; `mise`
-finds the binary inside the release archive, under `bin/`.
+finds the binary inside the release archive, under `bin/`. The first GitHub
+release is cut by the release workflow; until it exists, the
+[Forge mirror](https://forge.etsi.org/rep/reimes/etsi-portal-tool/-/releases)
+still carries the earlier releases.
 
 ### Build from source
 
