@@ -165,18 +165,27 @@ jobs:
       - name: push the branch and the released tag to the forge
         env:
           FORGE_MIRROR_TOKEN: ${{ secrets.FORGE_MIRROR_TOKEN }}
+          FORGE_API: https://forge.etsi.org/rep/api/v4
         run: |
           set -euo pipefail
           [ -n "${FORGE_MIRROR_TOKEN:-}" ] || { echo "::error::FORGE_MIRROR_TOKEN is not set - the forge mirror cannot run"; exit 1; }
+
+          # Preflight: an invalid or under-scoped token must fail here with a
+          # clear message, not later as git's "could not read Username" prompt.
+          code="$(curl -s -o /dev/null -w '%{http_code}' -H "PRIVATE-TOKEN: $FORGE_MIRROR_TOKEN" "$FORGE_API/user")"
+          [ "$code" = "200" ] || { echo "::error::FORGE_MIRROR_TOKEN failed the forge API preflight (HTTP $code) - expected a PAT with api scope"; exit 1; }
+
           git remote add forge "$FORGE_URL"
           # A tag push checks the tag out in detached HEAD, so the refs to push
           # are resolved explicitly instead of assumed to exist locally.
           git fetch origin "+refs/heads/main:refs/remotes/origin/main"
           git fetch origin "+refs/tags/$TAG:refs/tags/$TAG"
-          # The token travels in an HTTP header, not in the remote URL, so it
-          # never reaches the reflog or the command line.
-          git -c http.extraheader="PRIVATE-TOKEN: $FORGE_MIRROR_TOKEN" push forge refs/remotes/origin/main:main
-          git -c http.extraheader="PRIVATE-TOKEN: $FORGE_MIRROR_TOKEN" push forge "refs/tags/$TAG:refs/tags/$TAG"
+          # git's HTTP transport authenticates with Basic, not with the API's
+          # PRIVATE-TOKEN header. The token stays in a header, so it never
+          # reaches the reflog or the command line.
+          auth="$(printf 'oauth2:%s' "$FORGE_MIRROR_TOKEN" | base64 | tr -d '\n')"
+          git -c http.extraheader="Authorization: Basic $auth" push forge refs/remotes/origin/main:main
+          git -c http.extraheader="Authorization: Basic $auth" push forge "refs/tags/$TAG:refs/tags/$TAG"
       - name: upload the same archives to the forge generic registry
         env:
           ETSI_FORGE_TOKEN: ${{ secrets.FORGE_MIRROR_TOKEN }}

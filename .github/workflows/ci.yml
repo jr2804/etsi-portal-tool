@@ -31,6 +31,7 @@ jobs:
   forge-mirror:
     name: mirror main to ETSI Forge
     needs: test
+    # Fork pull requests have no secrets, so only pushes can mirror.
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
@@ -41,11 +42,19 @@ jobs:
         env:
           FORGE_MIRROR_TOKEN: ${{ secrets.FORGE_MIRROR_TOKEN }}
           FORGE_URL: https://forge.etsi.org/rep/reimes/etsi-portal-tool.git
+          FORGE_API: https://forge.etsi.org/rep/api/v4
         run: |
           set -euo pipefail
-          if [ -z "${FORGE_MIRROR_TOKEN:-}" ]; then
-            echo "::warning::FORGE_MIRROR_TOKEN is not set - the forge mirror is skipped"
-            exit 0
-          fi
+          [ -n "${FORGE_MIRROR_TOKEN:-}" ] || { echo "::error::FORGE_MIRROR_TOKEN is not set - add it with 'gh secret set FORGE_MIRROR_TOKEN'"; exit 1; }
+
+          # Preflight: an invalid or under-scoped token must fail here with a
+          # clear message, not later as git's "could not read Username" prompt.
+          code="$(curl -s -o /dev/null -w '%{http_code}' -H "PRIVATE-TOKEN: $FORGE_MIRROR_TOKEN" "$FORGE_API/user")"
+          [ "$code" = "200" ] || { echo "::error::FORGE_MIRROR_TOKEN failed the forge API preflight (HTTP $code) - expected a PAT with api scope"; exit 1; }
+
           git remote add forge "$FORGE_URL"
-          git -c http.extraheader="PRIVATE-TOKEN: $FORGE_MIRROR_TOKEN" push forge HEAD:main
+          # git's HTTP transport authenticates with Basic, not with the API's
+          # PRIVATE-TOKEN header: with the latter the push stays unauthenticated
+          # and git aborts asking for a username on a non-tty runner.
+          auth="$(printf 'oauth2:%s' "$FORGE_MIRROR_TOKEN" | base64 | tr -d '\n')"
+          git -c http.extraheader="Authorization: Basic $auth" push forge HEAD:main
