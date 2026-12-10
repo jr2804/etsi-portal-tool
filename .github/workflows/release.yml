@@ -166,10 +166,15 @@ jobs:
           FORGE_MIRROR_TOKEN: ${{ secrets.FORGE_MIRROR_TOKEN }}
         run: |
           set -euo pipefail
+          [ -n "${FORGE_MIRROR_TOKEN:-}" ] || { echo "::error::FORGE_MIRROR_TOKEN is not set - the forge mirror cannot run"; exit 1; }
           git remote add forge "$FORGE_URL"
+          # A tag push checks the tag out in detached HEAD, so the refs to push
+          # are resolved explicitly instead of assumed to exist locally.
+          git fetch origin "+refs/heads/main:refs/remotes/origin/main"
+          git fetch origin "+refs/tags/$TAG:refs/tags/$TAG"
           # The token travels in an HTTP header, not in the remote URL, so it
           # never reaches the reflog or the command line.
-          git -c http.extraheader="PRIVATE-TOKEN: $FORGE_MIRROR_TOKEN" push forge main
+          git -c http.extraheader="PRIVATE-TOKEN: $FORGE_MIRROR_TOKEN" push forge refs/remotes/origin/main:main
           git -c http.extraheader="PRIVATE-TOKEN: $FORGE_MIRROR_TOKEN" push forge "refs/tags/$TAG:refs/tags/$TAG"
       - name: upload the same archives to the forge generic registry
         env:
