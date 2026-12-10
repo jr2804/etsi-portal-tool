@@ -145,8 +145,7 @@ jobs:
             gh release edit "$TAG" --title "$TAG" --notes-file notes.md
             gh release upload "$TAG" dist/*.zip dist/SHA256SUMS.txt --clobber
           else
-            gh release create "$TAG" dist/*.zip dist/SHA256SUMS.txt \\
-              --title "$TAG" --notes-file notes.md
+            gh release create "$TAG" dist/*.zip dist/SHA256SUMS.txt --title "$TAG" --notes-file notes.md
           fi
 
   forge-mirror:
