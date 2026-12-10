@@ -37,6 +37,7 @@ Kept compact — agents hallucinate less when they know where definitions live.
 | Template loader             | `internal/web/templates.go`                    | `//go:embed templates/*`                                            |
 | Vendored web libs           | `internal/web/static/vendor/`                  | `pico.min.css` v2.0.6, `htmx.min.js` v2.0.4                         |
 | PWA assets                  | `internal/web/static/`                         | `manifest.webmanifest`, `sw.js`, `app.js`                           |
+| README banner               | `assets/readme/banner.png`                     | 1680×360 PNG, referenced from the README header                    |
 | Cobra command tree          | `internal/cli/*.go`                            | root, auth, serve, meetings, tdoc, …                                |
 | TDoc identity defaults      | `internal/config/config.go` (`ResolveTDocIdentity`) | flag → `ETSI_SOURCE`/`ETSI_CONTACT` → `config.json`; no built-in default |
 | Build/test tasks            | `.config/mise/conf.d/go.toml`                  | `mise run build\|vet\|test`                                         |
