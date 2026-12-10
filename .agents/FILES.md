@@ -42,4 +42,4 @@ Kept compact — agents hallucinate less when they know where definitions live.
 | Build/test tasks            | `.config/mise/conf.d/go.toml`                  | `mise run build\|vet\|test`                                         |
 | Python structural sorter    | `pyreorder.toml`, `.config/mise/conf.d/format.toml` | `mise run pyreorder-check\|pyreorder-run`; pin in `.config/mise/config.toml` (`"pyreorder" = "latest"`) |
 | Release build + publish     | `scripts/release_build.sh`, `scripts/release_notes.py`, `.github/workflows/publish_forge.py` | `mise run build-release\|publish-release\|release\|release-check`; `ETSI_FORGE_TOKEN` |
-| Go module                   | `go.mod`                                       | `module forge.etsi.org/reimes/etsi-portal-tool`, Go 1.27.1          |
+| Go module                   | `go.mod`                                       | `module github.com/jr2804/etsi-portal-tool`, Go 1.27.1          |

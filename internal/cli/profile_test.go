@@ -3,7 +3,7 @@ package cli
 import (
 	"testing"
 
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/config"
+	"github.com/jr2804/etsi-portal-tool/internal/config"
 )
 
 func TestResolveProfilePrecedence(t *testing.T) {

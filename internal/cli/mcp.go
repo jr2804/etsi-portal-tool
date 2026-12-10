@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"os"
 
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/config"
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/mcp"
+	"github.com/jr2804/etsi-portal-tool/internal/config"
+	"github.com/jr2804/etsi-portal-tool/internal/mcp"
 	"github.com/spf13/cobra"
 )
 

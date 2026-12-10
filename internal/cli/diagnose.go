@@ -4,8 +4,8 @@ package cli
 import (
 	"fmt"
 
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/auth"
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/secretspec"
+	"github.com/jr2804/etsi-portal-tool/internal/auth"
+	"github.com/jr2804/etsi-portal-tool/internal/secretspec"
 	"github.com/spf13/cobra"
 )
 

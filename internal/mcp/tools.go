@@ -10,8 +10,8 @@ import (
 	"sort"
 	"strings"
 
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/portal"
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/version"
+	"github.com/jr2804/etsi-portal-tool/internal/portal"
+	"github.com/jr2804/etsi-portal-tool/internal/version"
 )
 
 // serverVersion is reported in initialize.serverInfo. Kept in

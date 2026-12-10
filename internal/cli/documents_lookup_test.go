@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/portal"
+	"github.com/jr2804/etsi-portal-tool/internal/portal"
 )
 
 // `documents get <display-UID>` renders the row the contribution list gave us.

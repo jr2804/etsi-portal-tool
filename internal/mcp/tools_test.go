@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/config"
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/portal"
+	"github.com/jr2804/etsi-portal-tool/internal/config"
+	"github.com/jr2804/etsi-portal-tool/internal/portal"
 )
 
 // rewriteTransport points every portal request at a test server while keeping

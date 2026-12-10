@@ -28,7 +28,7 @@ import (
 	"strings"
 	"time"
 
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/tlsclient"
+	"github.com/jr2804/etsi-portal-tool/internal/tlsclient"
 )
 
 const (

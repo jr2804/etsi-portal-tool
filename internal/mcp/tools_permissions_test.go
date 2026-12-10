@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/config"
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/portal"
+	"github.com/jr2804/etsi-portal-tool/internal/config"
+	"github.com/jr2804/etsi-portal-tool/internal/portal"
 )
 
 // newPermissionsTestDeps builds Deps whose portal client is redirected to a

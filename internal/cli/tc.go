@@ -4,7 +4,7 @@ package cli
 import (
 	"fmt"
 
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/portal"
+	"github.com/jr2804/etsi-portal-tool/internal/portal"
 	"github.com/pterm/pterm"
 	"github.com/spf13/cobra"
 )

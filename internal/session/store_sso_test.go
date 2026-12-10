@@ -10,7 +10,7 @@ import (
 	"runtime"
 	"testing"
 
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/config"
+	"github.com/jr2804/etsi-portal-tool/internal/config"
 )
 
 func newTestStore(t *testing.T) *Store {

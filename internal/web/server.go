@@ -24,7 +24,7 @@ import (
 	"strings"
 	"time"
 
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/portal"
+	"github.com/jr2804/etsi-portal-tool/internal/portal"
 
 	"github.com/alexedwards/scs/v2"
 	"github.com/go-chi/chi/v5"
@@ -39,7 +39,7 @@ var staticFS embed.FS
 var templatesFS embed.FS
 
 // Version is the build-time version string; overridden at link time via
-// -ldflags "-X forge.etsi.org/reimes/etsi-portal-tool/internal/web.Version=…".
+// -ldflags "-X github.com/jr2804/etsi-portal-tool/internal/web.Version=…".
 var Version = "dev"
 
 // Options configures a Server.

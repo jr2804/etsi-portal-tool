@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"forge.etsi.org/reimes/etsi-portal-tool/internal/cli"
+	"github.com/jr2804/etsi-portal-tool/internal/cli"
 )
 
 func main() {
