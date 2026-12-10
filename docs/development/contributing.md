@@ -44,8 +44,9 @@ build.
 - **Paths are resolved in `internal/config`.** No other package computes a
   state or cache path.
 - **Commits** are conventional, atomic and descriptive; never `git add .` while
-  unrelated work sits in the tree. Substantial or risky work goes through a
-  branch.
+  unrelated work sits in the tree. Work lands linearly on `main`: develop in a
+  worktree off `origin/main`, rebase, then `git push origin HEAD:main`. No
+  long-lived feature branches, no merge requests.
 - **Bulk edits are scripted.** Repetitive changes are done by an idempotent
   script, not by hand.
 

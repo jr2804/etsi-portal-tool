@@ -115,7 +115,9 @@ docs unchanged, but the DOX pass still must happen.
 
 ## User Preferences
 
-No user preferences recorded yet.
+- **Main only.** Work lands directly on `main` — rebase onto `origin/main`,
+  then `git push origin HEAD:main`. No long-lived feature branches, no merge
+  requests.
 
 ## ⛔ No Patching
 
