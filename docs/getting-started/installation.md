@@ -11,13 +11,13 @@ options, in order of recommendation.
 
 - An **ETSI (EOL) account** — ETSI and 3GPP share the same login. Create
   one at <https://portal.etsi.org> if you do not have one.
-- To build from source: **Go 1.26+** and a C toolchain (none for the
+- To build from source: **Go 1.27+** and a C toolchain (none for the
   pre-built binary).
 
 ### Pre-built archive (recommended)
 
 Download the archive for your platform from the
-[releases page](https://forge.etsi.org/rep/reimes/etsi-portal-tool/-/releases).
+[releases page](https://github.com/jr2804/etsi-portal-tool/releases/latest).
 Versions are CalVer (`vYYYY.M.N`); the set is `linux-amd64`, `linux-arm64`,
 `darwin-amd64`, `darwin-arm64`, `windows-amd64`. Each archive is a zip
 containing the matching binary under `bin/` and the offline documentation
@@ -47,9 +47,8 @@ and resolves the version automatically. The verified form (October 2026)
 is a `[tools]` table entry:
 
 ```toml title="mise.toml"
-[tools."gitlab:reimes/etsi-portal-tool"]
+[tools."github:jr2804/etsi-portal-tool"]
 version = "latest"
-api_url = "https://forge.etsi.org/rep/api/v4/"
 ```
 
 ```bash
@@ -57,14 +56,13 @@ mise install               # fetches the latest release
 mise exec -- etsi-portal-tool --version
 ```
 
-The `api_url` points `mise` at the project's GitLab API on the forge; it
-is the only way `mise` finds the releases (the default points at
-gitlab.com, where this project is not hosted).
+The `github:` backend reads the releases of the GitHub repository; `mise`
+finds the binary inside the release archive, under `bin/`.
 
 ### Build from source
 
 ```bash
-git clone https://forge.etsi.org/rep/reimes/etsi-portal-tool.git
+git clone https://github.com/jr2804/etsi-portal-tool.git
 cd etsi-portal-tool
 go build -o bin/etsi-portal-tool ./cmd/etsi-portal-tool/
 ./bin/etsi-portal-tool --version
@@ -77,10 +75,9 @@ GOOS=linux  GOARCH=arm64 go build -o bin/etsi-portal-tool-linux-arm64   ./cmd/et
 GOOS=windows GOARCH=amd64 go build -o bin/etsi-portal-tool-windows-amd64.exe ./cmd/etsi-portal-tool/
 ```
 
-The repository ships an out-of-the-box toolchain pinned by `mise.toml`
-(`go = "latest"`, plus `task`, `pterm`, and the optional docs / MCP
-dependency groups). `mise run build` runs the same `go build ./...` the
-release uses.
+The repository ships an out-of-the-box toolchain pinned in `.config/mise/`
+(`go = "1.27.2"`, plus the optional docs / MCP dependency groups).
+`mise run build` runs the same `go build ./...` the release uses.
 
 ### The web GUI / PWA
 

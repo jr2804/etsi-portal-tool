@@ -42,18 +42,24 @@ mise exec -- go version   # must print the Go version go.mod requires
 
 ### Releases
 
-The forge (`forge.etsi.org`) **has no usable CI runner**: every pipeline job
-ends as `stuck_or_timeout_failure` (never picked up) or `canceled`. Releases are
-therefore built and published **locally**, not by CI (hence no `.gitlab-ci.yml`).
+GitHub is the primary home; the forge (`forge.etsi.org`) is kept as a push
+mirror and **has no usable CI runner**: every pipeline job ends as
+`stuck_or_timeout_failure` (never picked up) or `canceled`.
 
 ```bash
 mise run release-check   # dry run: next CalVer + changelog preview + cross-compile into dist/
-mise run release         # main only: sync origin, bump, changelog, test, tag, push, build, upload + verify
+mise run release         # main only: sync origin, bump, changelog, test, tag, push the tag
 ```
 
-`mise run release` requires `ETSI_FORGE_TOKEN` (a forge GitLab PAT with `api` scope);
-it aborts before tagging when unset. `scripts/release_build.sh` owns the binary
-target list. `scripts/release_notes.py` renders the deterministic
+`mise run release` stops at the tag push. The push triggers
+`.github/workflows/release.yml`: a guard job resolves the tag to its commit
+(`[skip release]` in that commit's message skips the release - a tag push
+has no `head_commit`), the tests run, `scripts/release_build.sh` builds the
+five platform archives **once**, and they are attached to a GitHub Release.
+The `forge-mirror` job then pushes the branch and the tag to the forge and
+uploads the same archives to the forge's **generic package registry**; it
+needs the GitHub secret `FORGE_MIRROR_TOKEN` (a forge GitLab PAT with `api`
+scope). `scripts/release_notes.py` renders the deterministic
 conventional-commit changelog that becomes the release description
 (grouped by type; merge commits excluded; no LLM, no network).
 `.github/workflows/publish_forge.py` uploads `dist/` to the

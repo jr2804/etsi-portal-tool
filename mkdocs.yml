@@ -126,6 +126,7 @@ nav:
           - 0010 Download cache: architecture/decisions/0010-download-cache.md
           - 0011 TDoc writes not client-side gated: architecture/decisions/0011-tdoc-writes-not-client-side-gated.md
           - 0012 Documentation site: architecture/decisions/0012-documentation-site.md
+          - 0013 GitHub primary; ETSI Forge mirror: architecture/decisions/0013-github-primary-releases.md
   - Development:
       - Contributing: development/contributing.md
       - Releases: development/releases.md

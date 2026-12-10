@@ -1,7 +1,11 @@
 # 0007 — Distribution through the generic package registry
 
-**Date**: 2026-09-18 (amended 2026-10-07; 2026-10-13)
+**Date**: 2026-09-18 (amended 2026-10-07; 2026-10-13; 2026-12-10)
 **Status**: Accepted
+
+> The generic package registry is now the **mirror** channel: releases are
+> published on GitHub and mirrored here
+> ([0013](0013-github-primary-releases.md)). The endpoint rules below still hold.
 
 ## Context
 
@@ -21,9 +25,8 @@ publishing, download one asset **anonymously** and compare its SHA-256 with the
 published `SHA256SUMS.txt`. Consumers install through mise with the table form
 
 ```toml
-[tools."gitlab:reimes/etsi-portal-tool"]
+[tools."github:jr2804/etsi-portal-tool"]
 version = "latest"
-api_url = "https://forge.etsi.org/rep/api/v4/"
 ```
 
 ## Consequences

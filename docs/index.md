@@ -70,12 +70,12 @@ registrations — from a terminal, from an agent, or from a local web GUI.
 ### Install
 
 ```bash
-# mise — tracks the newest forge release, no hardcoded version
-mise install            # with the [tools."gitlab:reimes/etsi-portal-tool"] entry
+# mise — tracks the newest GitHub release, no hardcoded version
+mise install            # with the [tools."github:jr2804/etsi-portal-tool"] entry
 ```
 
 Or download a binary from the
-[release page](https://forge.etsi.org/rep/reimes/etsi-portal-tool/-/releases).
+[release page](https://github.com/jr2804/etsi-portal-tool/releases/latest).
 
 [:octicons-arrow-right-24: Installation details](getting-started/installation.md)
 

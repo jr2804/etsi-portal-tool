@@ -1,7 +1,13 @@
 # 0006 — Releases are built and published locally
 
 **Date**: 2026-09-18
-**Status**: Accepted
+**Status**: Superseded by [0013](0013-github-primary-releases.md)
+
+> Releases are now built and published by GitHub Actions, with ETSI Forge
+> kept as a push mirror. The reasoning below still holds for the forge half
+> (it has no usable CI runner); the build moved off the workstation.
+>
+> See [0013](0013-github-primary-releases.md).
 
 ## Context
 

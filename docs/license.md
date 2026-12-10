@@ -5,7 +5,7 @@ title: License
 ## License
 
 etsi-portal-tool is released under the MIT License. The full text is in
-[`LICENSE`](https://forge.etsi.org/rep/reimes/etsi-portal-tool/-/blob/main/LICENSE)
+[`LICENSE`](https://github.com/jr2804/etsi-portal-tool/blob/main/LICENSE)
 in the repository.
 
 ```text
