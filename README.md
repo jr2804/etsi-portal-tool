@@ -1,19 +1,24 @@
 # etsi-portal-tool
 
-<!-- BANNER: 21:9 hero image, centered, width=100% -->
+<p align="center">
+  <img src="assets/readme/banner.png" alt="etsi-portal-tool — meetings, TDocs, contributions and registrations from one static Go binary" width="100%">
+</p>
 
 [![Latest release](https://img.shields.io/github/v/tag/jr2804/etsi-portal-tool)](https://github.com/jr2804/etsi-portal-tool/releases/latest)
 [![Release workflow](https://github.com/jr2804/etsi-portal-tool/actions/workflows/release.yml/badge.svg)](https://github.com/jr2804/etsi-portal-tool/actions/workflows/release.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Go 1.27](https://img.shields.io/badge/go-1.27-00ADD8.svg?logo=go&logoColor=white)](go.mod)
 
-One static binary for ETSI portal work: find meetings, browse and download
-TDocs, file contributions, and manage meeting registrations — from a terminal,
-from an agent (MCP), or from a local web GUI that installs as a PWA. It is for
-ETSI delegates who juggle committees, contributions and registrations around a
-meeting: the portal itself ships only a web UI, so this tool makes the same
-operations scriptable end to end, caches what it fetches, and answers public
-listings without an account.
+ETSI's portal ships only a web UI. `etsi-portal-tool` makes the same operations
+scriptable: find the meetings of any technical body, browse and download TDocs,
+file contributions through the portal's own forms, and manage meeting
+registrations — from your terminal, from an agent over MCP, or from a local web
+GUI you can install as a PWA.
+
+It is built for ETSI delegates who juggle committees, contributions and
+registrations around a meeting: public listings need no account, protected
+documents and writes do, and what you download is cached so you are not
+re-fetching it before every call.
 
 [Documentation](docs/index.md) ·
 [Getting started](docs/getting-started/installation.md) ·
@@ -21,11 +26,24 @@ listings without an account.
 [Reference](docs/reference/cli.md) ·
 [Architecture](docs/architecture/overview.md)
 
-**Contents** — [Try it](#try-it) · [Quick start](#quick-start) ·
+**Contents** — [Why](#why) · [Try it](#try-it) · [Quick start](#quick-start) ·
 [What it does](#what-it-does) · [Requirements](#requirements) ·
 [Web GUI & PWA](#web-gui--pwa) · [Documentation](#documentation) ·
 [Development](#development) · [License](#license) ·
 [Contributing](#contributing) · [Support](#support)
+
+## Why
+
+ETSI work is repetitive: check this week's meetings for a committee, pull the
+agenda's TDocs, confirm your registration, file a contribution — and do it
+again before every call. The portal's web UI is the only supported interface,
+so each of those steps is a trail of clicks through deeply nested pages.
+
+`etsi-portal-tool` wraps the same portal operations in one static binary, so
+the repetitive parts become commands: list meetings, fetch a meeting's TDocs
+into a per-user cache, submit contributions, join or cancel registrations. The
+same operations are also exposed as typed MCP tools, so an agent can do the
+legwork while you keep the keyboard for the decisions.
 
 - **One static binary** — a single Go build with no runtime dependencies;
   five platform archives (linux and darwin on amd64/arm64, windows on amd64)
@@ -38,8 +56,8 @@ listings without an account.
   `~/.config/etsi-portal-tool/<profile>/session.json` and reused by every
   later command, because ETSI throttles logins per source IP
   ([authentication guide](docs/guides/authentication.md)).
-- **Agent-ready** — 23 typed MCP tools over stdio, the list generated from the
-  binary itself ([MCP reference](docs/reference/mcp-tools.md)).
+- **Agent-ready** — 23 typed MCP tools over stdio, the list generated from
+  the binary itself ([MCP reference](docs/reference/mcp-tools.md)).
 - **Local web GUI, installable as a PWA** — `serve` binds the loopback
   interface only and ships a web manifest, so Android and iOS browsers can
   install it to the home screen ([Web GUI & PWA](#web-gui--pwa)).
@@ -50,10 +68,10 @@ listings without an account.
 $ export ETSI_PORTAL_TOOL_PROFILE=work
 $ etsi-portal-tool meetings list --tc STQ -r
 ┌─────────────────────────────────────────────────────────────────────────────┐
-| ID    | Title                         | Date       | Location | Status      |
-| 85820 | STQMOBILE#84                  | 2027-02-02 | Prague   | NOT_STARTED |
-| 85819 | STQ#84-Plenary                | 2027-02-01 | Prague   | NOT_STARTED |
-| 86685 | STQ-Ad hoc call on TS 104 650 | 2026-12-16 | Online   | NOT_STARTED |
+│ ID    | Title                         | Date       | Location | Status      │
+│ 85820 | STQMOBILE#84                  | 2027-02-02 | Prague   | NOT_STARTED │
+│ 85819 | STQ#84-Plenary                | 2027-02-01 | Prague   | NOT_STARTED │
+│ 86685 | STQ-Ad hoc call on TS 104 650 | 2026-12-16 | Online   | NOT_STARTED │
 └─────────────────────────────────────────────────────────────────────────────┘
 INFO: 3 meeting(s) found for STQ.
 ```
