@@ -26,8 +26,10 @@ python = "latest"
 # helper tool for bypassing bot detection on websites during development
 "pipx:cloverlabs-camoufox" = "latest"
 
-# beads + database
-"github:gastownhall/beads" = "latest"
+# beads + database. bd is pinned: 1.4.0 refuses to start on CPUs without its
+# required ISA level ("bd: CPU ISA level is lower than required"), and the
+# git hooks call bd on every commit and push.
+"github:gastownhall/beads" = "1.3.4"
 "github:dolthub/dolt" = "latest"
 
 # CLI tools rg and tree-cli -> use `rg --files | tree-cli --fromfile` to get a nice tree view of the project files
