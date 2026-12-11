@@ -13,19 +13,21 @@ import (
 )
 
 var (
-	docMeetingID  string
-	docTC         string
-	docOutput     string
-	docNoExtract  bool
-	docOverwrite  bool
-	docURLJSON    bool
-	docFilterType string
-	docFilterText string
-	docListJSON   bool
-	docGetJSON    bool
-	docHead       int
-	docTail       int
-	docNbr        int
+	docMeetingID   string
+	docTC          string
+	docOutput      string
+	docNoExtract   bool
+	docOverwrite   bool
+	docURLJSON     bool
+	docFilterType  string
+	docFilterText  string
+	docListJSON    bool
+	docGetJSON     bool
+	docSearchTC    string
+	docSearchLimit int
+	docHead        int
+	docTail        int
+	docNbr         int
 )
 
 var documentsCmd = &cobra.Command{
@@ -40,6 +42,7 @@ publicly visible.
 Subcommands:
 
   list        List all TDocs for a meeting
+  search      Search TDocs by UID or title across committees
   get         Show details for a single TDoc
   download    Download a TDoc by UID or numeric ID
   url         Print the download URL for a TDoc
@@ -212,6 +215,75 @@ Examples:
 
 		pterm.DefaultSection.Println(fmt.Sprintf("TDoc %s", found.UID))
 		pterm.DefaultTable.WithBoxed().WithData(tdocLookupRows(*found)).Render()
+		return nil
+	},
+}
+
+// documentsSearchCmd runs the portal's own contribution search over one or
+// more committees (every top-level committee when --tc is omitted).
+var documentsSearchCmd = &cobra.Command{
+	Use:   "search <query>",
+	Short: "Search TDocs by UID or title across committees",
+	Long: `Search technical documents (contributions) with the portal's own search.
+
+The query is matched case-insensitively against the UID and the title, over
+each committee's whole history (not one meeting). Without --tc every
+top-level committee is searched in parallel; name committees to narrow it.
+Scrapes the contribution portlet via plain HTTP. No authentication
+required - contributions are publicly visible.
+
+Examples:
+
+  etsi-portal-tool documents search agenda
+  etsi-portal-tool documents search "eCall" --tc stq,erm
+  etsi-portal-tool documents search S4-260123 --limit 5 --json
+`,
+	Args: cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		query := strings.TrimSpace(args[0])
+		if query == "" {
+			return fmt.Errorf("search query must not be empty")
+		}
+		var tbids []int
+		if docSearchTC != "" {
+			var err error
+			if tbids, err = portal.ResolveTCs(docSearchTC); err != nil {
+				return err
+			}
+		}
+		pc, err := newPortalClient()
+		if err != nil {
+			return fmt.Errorf("creating portal client: %w", err)
+		}
+		defer pc.Close()
+
+		docs, err := pc.Documents().SearchTDocs(portal.SearchOptions{
+			Query:     query,
+			TBIDs:     tbids,
+			Committee: portal.CommitteeName,
+		})
+		if err != nil {
+			return err
+		}
+		if docSearchLimit > 0 && len(docs) > docSearchLimit {
+			docs = docs[:docSearchLimit]
+		}
+		if len(docs) == 0 {
+			pterm.Warning.Printfln("No documents match %q.", query)
+			return nil
+		}
+		if docListJSON {
+			return printJSON(docs)
+		}
+		rows := make([][]string, 0, len(docs))
+		for _, doc := range docs {
+			rows = append(rows, []string{
+				doc.UID, doc.Committee, doc.Type, doc.Status, truncateString(doc.Title, 60), doc.Meeting, doc.NumericID,
+			})
+		}
+		headers := []string{"UID", "Committee", "Type", "Status", "Title", "Meeting", "DL-ID"}
+		pterm.DefaultTable.WithHasHeader().WithBoxed().WithData(append([][]string{headers}, rows...)).Render()
+		pterm.Info.Printfln("%d document(s) match %q.", len(docs), query)
 		return nil
 	},
 }
@@ -438,6 +510,11 @@ func isNumeric(s string) bool {
 }
 
 func init() {
+	// documents search flags
+	documentsSearchCmd.Flags().StringVarP(&docSearchTC, "tc", "t", "", "Committees to search: comma-separated TBIDs or short codes (default: every top-level committee)")
+	documentsSearchCmd.Flags().IntVar(&docSearchLimit, "limit", 50, "Show at most N results (0 = all)")
+	documentsSearchCmd.Flags().BoolVar(&docListJSON, "json", false, "Print the results as JSON")
+
 	// documents list flags
 	documentsListCmd.Flags().StringVarP(&docMeetingID, "meeting-id", "m", "", "Meeting ID (from meetings list)")
 	documentsListCmd.MarkFlagRequired("meeting-id")
@@ -465,6 +542,7 @@ func init() {
 	documentsDownloadCmd.Flags().MarkHidden("meeting-id")
 
 	documentsCmd.AddCommand(documentsListCmd)
+	documentsCmd.AddCommand(documentsSearchCmd)
 	documentsCmd.AddCommand(documentsGetCmd)
 	documentsCmd.AddCommand(documentsDownloadCmd)
 	documentsCmd.AddCommand(documentsURLCmd)

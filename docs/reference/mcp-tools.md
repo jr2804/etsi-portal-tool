@@ -7,7 +7,7 @@ title: MCP tools reference
 
 ## MCP tools reference
 
-Generated from `etsi-portal-tool` **2026.12.1** — **23 tools**. Regenerate with `mise run
+Generated from `etsi-portal-tool` **2026.12.1** — **24 tools**. Regenerate with `mise run
 docs-gen-reference`; do not edit by hand. The server speaks JSON-RPC 2.0 over stdio; start it with
 `etsi-portal-tool -p <profile> mcp`.
 
@@ -86,6 +86,21 @@ Resolve a TDoc UID (e.g. "S4-260123") to its portal metadata (title, meeting, li
 | Argument | Type | Required | Description |
 | -------- | ---- | -------- | ----------- |
 | `uid` | `string` | yes | TDoc UID, e.g. "S4-260123". |
+
+### `etsi_documents_search`
+
+read-only, no login required.
+
+Search contributions (TDocs) across committees with the portal's own search: the query is matched case-insensitively against the UID and the title,
+over each committee's whole history. Every hit carries uid, numeric_id, type, title, status, meeting, committee and its portal viewer URL. committees
+is a list of committee codes or numeric TBIDs (default: every top-level committee, searched in parallel). Returns {query, committees, count,
+truncated, results}. Public.
+
+| Argument | Type | Required | Description |
+| -------- | ---- | -------- | ----------- |
+| `committees` | `array` | no | Committee codes (e.g. ["STQ", "ERM"]) or numeric TBIDs (e.g. ["275"]). Default: all top-level committees. |
+| `limit` | `integer` | no | Maximum hits to return, in committee then page order (default 50, 0 = all). |
+| `query` | `string` | yes | Search term, e.g. "agenda" or a UID fragment. |
 
 ### `etsi_documents_url`
 

@@ -279,6 +279,7 @@ publicly visible.
 Subcommands:
 
   list List all TDocs for a meeting
+  search Search TDocs by UID or title across committees
   get Show details for a single TDoc
   download Download a TDoc by UID or numeric ID
   url Print the download URL for a TDoc
@@ -392,6 +393,33 @@ etsi-portal-tool documents list -m 82821 -t stq --search "agenda"
 | `--tail` | `int` | — | Show only the last N documents |
 | `-t, --tc` | `string` | — | Committee: TBID or short code (required) |
 | `--type` | `string` | — | Filter by document type (Agenda, Draft, Report, etc.) |
+
+### `documents search`
+
+Search technical documents (contributions) with the portal's own search.
+
+The query is matched case-insensitively against the UID and the title, over
+each committee's whole history (not one meeting). Without --tc every
+top-level committee is searched in parallel; name committees to narrow it.
+Scrapes the contribution portlet via plain HTTP. No authentication
+required - contributions are publicly visible.
+
+Usage: `etsi-portal-tool documents search <query> [flags]`
+
+Examples:
+
+```text
+etsi-portal-tool documents search agenda
+etsi-portal-tool documents search "eCall" --tc stq,erm
+etsi-portal-tool documents search S4-260123 --limit 5 --json
+```
+
+| Flag | Type | Default | Description |
+| ---- | ---- | ------- | ----------- |
+| `-h, --help` | `bool` | — | help for search |
+| `--json` | `bool` | — | Print the results as JSON |
+| `--limit` | `int` | `50` | Show at most N results (0 = all) |
+| `-t, --tc` | `string` | — | Committees to search: comma-separated TBIDs or short codes (default: every top-level committee) |
 
 ### `documents url`
 

@@ -367,6 +367,7 @@ var knownTools = []string{
 	"etsi_meeting_find",
 	"etsi_tdoc_list",
 	"etsi_tdoc_get",
+	"etsi_documents_search",
 	"etsi_auth_status",
 	"etsi_whoami",
 	"etsi_registration_status",
@@ -464,9 +465,10 @@ func TestPublicToolsDoNotEnsureSession(t *testing.T) {
 		{"etsi_committees", `{}`, false},
 		{"etsi_meetings_list", `{"tc":"STQ"}`, false},
 		{"etsi_meeting_get", `{"tc":"STQ","meeting_id":82821}`, true}, // GetMeetings stub returns [] → not found
-		{"etsi_meeting_find", `{"tc":"STQ","query":"STQ#82"}`, true}, // stub list is empty → no match (and it must need no session to say so)
+		{"etsi_meeting_find", `{"tc":"STQ","query":"STQ#82"}`, true},  // stub list is empty → no match (and it must need no session to say so)
 		{"etsi_tdoc_list", `{"meeting_id":1}`, false},
-		{"etsi_tdoc_get", `{"uid":"S4-260123"}`, true},      // stub row is STQ(26)082029 → UID mismatch
+		{"etsi_tdoc_get", `{"uid":"S4-260123"}`, true}, // stub row is STQ(26)082029 → UID mismatch
+		{"etsi_documents_search", `{"query":"title","committees":["STQ"]}`, false},
 		{"etsi_workitem_show", `{"wki_id":"78260"}`, false}, // report page is public: no session needed
 	}
 	for _, tc := range tests {
@@ -1074,5 +1076,48 @@ func TestTDocShowCuratedSubsetOnly(t *testing.T) {
 	}
 	if meta["uid"] != "STQ(26)082029" || meta["title"] != "Existing Title" {
 		t.Errorf("meta = %v", meta)
+	}
+}
+
+func TestDocumentsSearchReturnsTaggedHits(t *testing.T) {
+	d := newStubDeps(t)
+	tool := toolByName(t, d.registry(), "etsi_documents_search")
+	out, err := tool.Handler(json.RawMessage(`{"query":"contribution","committees":["STQ","275"]}`))
+	if err != nil {
+		t.Fatalf("handler: %v", err)
+	}
+	var got struct {
+		Query      string `json:"query"`
+		Committees []string
+		Count      int
+		Truncated  bool
+		Results    []map[string]any
+	}
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("output is not JSON: %v\n%s", err, out)
+	}
+	// "STQ" and its TBID 275 are the same body: one request, one scope.
+	if got.Query != "contribution" || len(got.Committees) != 1 || got.Committees[0] != "STQ" {
+		t.Fatalf("query/committees = %q/%v", got.Query, got.Committees)
+	}
+	if got.Count != 1 || len(got.Results) != 1 || got.Truncated {
+		t.Fatalf("count=%d results=%d truncated=%v", got.Count, len(got.Results), got.Truncated)
+	}
+	hit := got.Results[0]
+	if hit["uid"] != "STQ(26)082029" || hit["numeric_id"] != "339450" || hit["committee"] != "STQ" {
+		t.Fatalf("hit = %v", hit)
+	}
+	if hit["url"] != "https://portal.etsi.org/ngppapp/ContributionCreation.aspx?primarykeys=339450" {
+		t.Fatalf("url = %v", hit["url"])
+	}
+}
+
+func TestDocumentsSearchRejectsBadArguments(t *testing.T) {
+	d := newStubDeps(t)
+	tool := toolByName(t, d.registry(), "etsi_documents_search")
+	for _, args := range []string{`{"query":"  "}`, `{"query":"x","committees":["NOSUCH"]}`, `not json`} {
+		if _, err := tool.Handler(json.RawMessage(args)); err == nil {
+			t.Errorf("args %s: want an error", args)
+		}
 	}
 }

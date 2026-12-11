@@ -20,6 +20,10 @@ type ScrapedTDoc struct {
 	For       string `json:"for,omitempty"`
 	Meeting   string `json:"meeting,omitempty"`
 	Source    string `json:"source,omitempty"`
+
+	// Committee context, set only by SearchTDocs (a search spans bodies).
+	TBID      int    `json:"tbid,omitempty"`
+	Committee string `json:"committee,omitempty"`
 }
 
 // contributionIDRe matches viewContribution(N) in onclick handlers.

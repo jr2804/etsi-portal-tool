@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/jr2804/etsi-portal-tool/internal/portal"
@@ -242,6 +243,68 @@ func Tools(d Deps) []Tool {
 					out.DownloadURL = portal.ContributionViewerURL(td.NumericID)
 				}
 				return marshal(out)
+			}),
+		},
+		{
+			Name:        "etsi_documents_search",
+			Description: "Search contributions (TDocs) across committees with the portal's own search: the query is matched case-insensitively against the UID and the title, over each committee's whole history. Every hit carries uid, numeric_id, type, title, status, meeting, committee and its portal viewer URL. committees is a list of committee codes or numeric TBIDs (default: every top-level committee, searched in parallel). Returns {query, committees, count, truncated, results}. Public.",
+			InputSchema: obj(map[string]any{
+				"query":      prop("string", true, "Search term, e.g. \"agenda\" or a UID fragment."),
+				"committees": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Committee codes (e.g. [\"STQ\", \"ERM\"]) or numeric TBIDs (e.g. [\"275\"]). Default: all top-level committees."},
+				"limit":      prop("integer", false, "Maximum hits to return, in committee then page order (default 50, 0 = all)."),
+			}),
+			Handler: withClient(false, func(raw json.RawMessage, pc *portal.Client) (string, error) {
+				var a struct {
+					Query      string   `json:"query"`
+					Committees []string `json:"committees"`
+					Limit      *int     `json:"limit"`
+				}
+				if err := parseArgs(raw, &a); err != nil {
+					return "", err
+				}
+				query := strings.TrimSpace(a.Query)
+				if query == "" {
+					return "", fmt.Errorf("query is required")
+				}
+				tbids, scopes, err := resolveCommitteeScopes(a.Committees)
+				if err != nil {
+					return "", err
+				}
+				docs, err := pc.Documents().SearchTDocs(portal.SearchOptions{
+					Query:     query,
+					TBIDs:     tbids,
+					Committee: portal.CommitteeName,
+				})
+				if err != nil {
+					return "", err
+				}
+				if len(scopes) == 0 {
+					scopes = []string{"all top-level committees"}
+				}
+				limit := defaultSearchLimit
+				if a.Limit != nil {
+					limit = *a.Limit
+				}
+				truncated := false
+				if limit >= 0 && len(docs) > limit {
+					docs = docs[:limit]
+					truncated = true
+				}
+				type hit struct {
+					*portal.ScrapedTDoc
+					URL string `json:"url"`
+				}
+				results := make([]hit, 0, len(docs))
+				for i := range docs {
+					results = append(results, hit{ScrapedTDoc: &docs[i], URL: portal.ContributionViewerURL(docs[i].NumericID)})
+				}
+				return marshal(map[string]any{
+					"query":      query,
+					"committees": scopes,
+					"count":      len(results),
+					"truncated":  truncated,
+					"results":    results,
+				})
 			}),
 		},
 		{
@@ -813,4 +876,36 @@ func marshal(v any) (string, error) {
 		return "", err
 	}
 	return string(b), nil
+}
+
+// defaultSearchLimit caps etsi_documents_search results when limit is unset.
+const defaultSearchLimit = 50
+
+// resolveCommitteeScopes turns the tool's committee argument into TBIDs. An
+// empty list means "every top-level committee" and yields no TBIDs, which is
+// what SearchOptions expects. Every entry must resolve: a mistyped code is an
+// error, never a silently narrower search.
+func resolveCommitteeScopes(names []string) (tbids []int, scopes []string, err error) {
+	seen := map[int]bool{}
+	for _, raw := range names {
+		name := strings.TrimSpace(raw)
+		if name == "" {
+			continue
+		}
+		tbid := portal.LookupCommitteeByName(name)
+		if tbid == 0 {
+			if n, convErr := strconv.Atoi(name); convErr == nil && n > 0 {
+				tbid = n
+			} else {
+				return nil, nil, fmt.Errorf("unknown committee %q (use a committee code or a numeric TBID)", name)
+			}
+		}
+		if seen[tbid] {
+			continue
+		}
+		seen[tbid] = true
+		tbids = append(tbids, tbid)
+		scopes = append(scopes, portal.CommitteeName(tbid))
+	}
+	return tbids, scopes, nil
 }

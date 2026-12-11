@@ -52,6 +52,17 @@ Meetings.svc REST API), technical documents, and work items (via HTML scraping).
   numeric id and status come from `span.gridChkBox` attributes (`pk`,
   `contribStatus`) and the text columns are indexed from the END of the row
   (type, source, status, title).
+- **Committee-wide search:** `DocumentService.SearchTDocs(SearchOptions)` runs
+  the portlet's own `searchText` filter (`ContributionPortlet.aspx?tbid=N&
+  searchText=Q`, matched on UID and title) per committee, in bounded parallel
+  (`SearchConcurrency`). The first response is capped at 50 rows: when the page
+  has a page-size dropdown, one ASP.NET postback with `ddlNbItemsPerPage=0`
+  (All) plus the hidden `__VIEWSTATE`/`__EVENTVALIDATION`/`__VIEWSTATEGENERATOR`
+  fields expands it (verified live 2026-12-11). Hits are tagged with
+  `ScrapedTDoc.TBID`/`Committee`. A committee that fails is skipped while
+  another answers; the call errors only when every committee fails. Rows come
+  from `parsePortletRows` (`oddrow`/`evenrow`, `colUID`…, id in
+  `viewContribution(N)`). No session needed.
 - **Session dependency:** Portal methods always use the cached cookie jar from
   auth.Client. Callers (CLI commands) are responsible for ensuring an active
   session before calling portal methods.

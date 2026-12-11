@@ -78,6 +78,7 @@ by each tool's `withClient(auth bool)` flag).
 | `etsi_meeting_find` | Find meetings by title, short title, number or id across the whole history (every match) |
 | `etsi_tdoc_list` | List TDocs for a meeting (meeting-scoped) |
 | `etsi_tdoc_get` | Get one TDoc's metadata (display UID or numeric ID) |
+| `etsi_documents_search` | Search contributions by UID or title across committees (every top-level committee unless narrowed) |
 | `etsi_workitem_show` | Show one work item's report page (public: no session needed) |
 
 #### Authenticated, read-only
@@ -121,6 +122,10 @@ A few recipes for common agent tasks, all using only MCP tools:
 - "Download the latest draft."
   - `etsi_documents_url` (authenticated) to confirm the URL
   - `etsi_documents_download` (authenticated) to write the file
+- "Find every contribution about eCall."
+  - `etsi_documents_search` with `query: "eCall"` (no auth; add
+    `committees: ["STQ", "ERM"]` to narrow, `limit` to cap)
+  - `etsi_documents_download` (authenticated) with a hit's `uid`
 - "Am I registered for meeting 82821?"
   - `etsi_registration_status` with `meeting_id: 82821`
 - "Upload the report."

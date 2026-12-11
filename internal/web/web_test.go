@@ -409,6 +409,8 @@ func TestHandlerRegistersRoutes(t *testing.T) {
 		{"/about", http.StatusOK},
 		{"/offline", http.StatusOK},
 		{"/login", http.StatusOK},
+		{"/search", http.StatusSeeOther}, // authenticated view
+
 		{"/", http.StatusSeeOther}, // handleHome redirects unauthenticated users to /login
 	}
 
@@ -1091,5 +1093,146 @@ func TestResolveMeetingTBIDsEmptySpecFallsBackToSTQ(t *testing.T) {
 func TestResolveMeetingTBIDsInvalidSpec(t *testing.T) {
 	if _, err := resolveMeetingTBIDs("NOSUCHTC"); err == nil {
 		t.Fatal("expected error for unknown TC spec")
+	}
+}
+
+// ---------------------------------------------------------------------------
+// /search
+// ---------------------------------------------------------------------------
+
+func TestHandleSearchRequiresAuth(t *testing.T) {
+	s := testServer(t)
+	resp := testRequest(t, s, "GET", "/search?q=agenda", nil)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusSeeOther {
+		t.Errorf("search unauthenticated = %d, want 303", resp.StatusCode)
+	}
+	if loc := resp.Header.Get("Location"); loc != "/login" {
+		t.Errorf("Location = %q, want /login", loc)
+	}
+}
+
+// authedClient serves s on one origin with a cookie jar and promotes
+// s.SetPreAuthenticated into the session, so later requests pass requireAuth.
+// It carries a cookie jar: ts.Client() has none.
+// It returns a getter that does not follow redirects.
+func authedClient(t *testing.T, s *Server) func(path string) (int, string) {
+	t.Helper()
+	ts := httptest.NewServer(s.Handler())
+	t.Cleanup(ts.Close)
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := &http.Client{Jar: jar}
+	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		return http.ErrUseLastResponse
+	}
+	resp, err := client.Get(ts.URL + "/about")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	return func(path string) (int, string) {
+		resp, err := client.Get(ts.URL + path)
+		if err != nil {
+			t.Fatalf("GET %s: %v", path, err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		return resp.StatusCode, string(body)
+	}
+}
+
+// searchStub records the options of the last search and returns one hit.
+func searchStub(opts *portal.SearchOptions) (portal.ScrapedTDoc, func(portal.SearchOptions) ([]portal.ScrapedTDoc, error)) {
+	hit := portal.ScrapedTDoc{UID: "S4-260123", NumericID: "4242", Title: "eCall <test> report",
+		Type: "Draft", Status: "Available", Meeting: "S4#146", Committee: "STQ", TBID: 275}
+	fn := func(got portal.SearchOptions) ([]portal.ScrapedTDoc, error) {
+		*opts = got
+		return []portal.ScrapedTDoc{hit}, nil
+	}
+	return hit, fn
+}
+
+func TestHandleSearchRendersHits(t *testing.T) {
+	s := testServer(t)
+	s.SetPreAuthenticated("admin")
+	var got portal.SearchOptions
+	_, fn := searchStub(&got)
+	s.SetSearchFunc(fn)
+
+	status, page := authedClient(t, s)("/search?q=eCall&tc=STQ&limit=25")
+	if status != http.StatusOK {
+		t.Fatalf("status = %d\n%s", status, page)
+	}
+	body := []byte(page)
+	if got.Query != "eCall" || len(got.TBIDs) != 1 || got.TBIDs[0] != 275 {
+		t.Fatalf("search options = %+v, want query eCall over STQ (tbid 275)", got)
+	}
+	for _, want := range []string{
+		`id="search-results"`, `href="/tdocs/4242"`, `>S4-260123</a>`,
+		`href="/download/S4-260123"`, `eCall &lt;test&gt; report`, `S4#146`,
+		`1 result for`, ` in STQ`, `value="25" selected`, `value="STQ" selected`,
+		`aria-current="page"`, // the nav entry is marked active
+	} {
+		if !strings.Contains(string(body), want) {
+			t.Errorf("page lacks %q", want)
+		}
+	}
+}
+
+func TestHandleSearchPartialAndErrors(t *testing.T) {
+	s := testServer(t)
+	s.SetPreAuthenticated("admin")
+	var got portal.SearchOptions
+	_, fn := searchStub(&got)
+	s.SetSearchFunc(fn)
+	get := authedClient(t, s)
+
+	// A search over every committee passes no TBIDs.
+	status, body := get("/search/partials/results?q=title")
+	if status != http.StatusOK {
+		t.Fatalf("partial status = %d\n%s", status, body)
+	}
+	if len(got.TBIDs) != 0 || got.Query != "title" {
+		t.Errorf("options = %+v, want no TBIDs", got)
+	}
+	if !strings.HasPrefix(strings.TrimSpace(string(body)), `<div id="search-results">`) {
+		t.Errorf("partial must start with the results element:\n%.120s", body)
+	}
+
+	// Truncation: three hits, limit 2.
+	s.SetSearchFunc(func(portal.SearchOptions) ([]portal.ScrapedTDoc, error) {
+		return []portal.ScrapedTDoc{{UID: "A-1"}, {UID: "A-2"}, {UID: "A-3"}}, nil
+	})
+	_, body = get("/search/partials/results?q=a&limit=2")
+	if strings.Count(body, "<tr>") != 3 || !strings.Contains(body, "showing the first 2") {
+		t.Errorf("limit not applied:\n%s", body)
+	}
+
+	// A portal failure is reported in the page, not as a 500.
+	s.SetSearchFunc(func(portal.SearchOptions) ([]portal.ScrapedTDoc, error) {
+		return nil, errors.New("portal down")
+	})
+	status, body = get("/search?q=a")
+	if status != http.StatusOK || !strings.Contains(body, "portal down") {
+		t.Errorf("failure page: status %d\n%.400s", status, body)
+	}
+
+	for path, want := range map[string]int{
+		"/search?q=a&limit=-1":  http.StatusBadRequest,
+		"/search?q=a&tc=NOSUCH": http.StatusBadRequest,
+	} {
+		if status, _ := get(path); status != want {
+			t.Errorf("GET %s = %d, want %d", path, status, want)
+		}
+	}
+	if status, _ := get("/search/partials/results"); status != http.StatusBadRequest {
+		t.Errorf("partial without q = %d, want 400", status)
+	}
+	// No term: the page renders with the prompt and does not call the portal.
+	if status, body = get("/search"); status != http.StatusOK || !strings.Contains(body, "Enter a term to search") {
+		t.Errorf("empty search page: status %d\n%.300s", status, body)
 	}
 }

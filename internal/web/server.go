@@ -35,7 +35,10 @@ import (
 //go:embed all:static
 var staticFS embed.FS
 
-//go:embed templates
+// all: keeps the _partial_*.html files, which embed's directory pattern would
+// otherwise exclude (names starting with "_").
+//
+//go:embed all:templates
 var templatesFS embed.FS
 
 // Version is the build-time version string; overridden at link time via
@@ -65,7 +68,8 @@ type Server struct {
 	log           *slog.Logger
 	loginFn       LoginFunc // injected by SetLoginFunc; may be nil
 	vaultFns      VaultCallbacks
-	preAuthedUser string // set by SetPreAuthenticated when boot-time auth succeeded
+	searchFn      SearchFunc // injected by SetSearchFunc; nil = the portal client's search
+	preAuthedUser string     // set by SetPreAuthenticated when boot-time auth succeeded
 }
 
 // New constructs a Server. The portal.Client must be non-nil; it provides the
@@ -207,6 +211,8 @@ func (s *Server) Handler() http.Handler {
 			r.Post("/tdocs/{id}/edit", s.handleTDocEdit)
 			r.Post("/tdocs/{id}/upload", s.handleTDocUpload)
 			r.Get("/download/{uid}", s.handleDownload)
+			r.Get("/search", s.handleSearch)
+			r.Get("/search/partials/results", s.handleSearchPartial)
 		})
 	})
 

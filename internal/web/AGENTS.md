@@ -68,8 +68,21 @@ cmd/etsi-portal-tool
 - **Further web-side gaps (recorded, `.agents/POLICIES.md`):** no web views
   for `register person|roles`, `workitems`, `documents url`, or the bulk
   `download` family — those are CLI/MCP surfaces. The web GUI covers the
-  delegate flows (meetings, TDocs, registration, download by UID) and grows
-  only on a real need.
+  delegate flows (meetings, TDocs, search, registration, download by UID) and
+  grows only on a real need.
+- **Document search (`/search`, `search.go`):** the portal's committee-wide
+  contribution search (`portal.DocumentService.SearchTDocs`), reached from the
+  header nav and the mobile bottom nav. Query params: `q` (term), `tc`
+  (committee code/TBID, empty = every top-level committee), `limit` (default
+  50, `0` = all). The page renders `search.html`; the form is HTMX-wired to
+  `GET /search/partials/results`, which returns only the `_partial_search.html`
+  block. A portal failure renders as a message on the page, never a 500.
+  `Server.SetSearchFunc` injects the search (tests use it — the web package
+  cannot build a `portal.Client`).
+- **Partials need `//go:embed all:templates`.** embed's plain directory
+  pattern skips files whose name starts with `_`, so `templates` alone shipped
+  no `_partial_*.html` and `renderPartial` failed with "unknown partial
+  template". Keep `all:`.
 
 ## Bind-address policy
 
@@ -128,6 +141,7 @@ The script is idempotent and overwrites existing PNGs.
 |-----------------------------------|----------------------|-------|
 | `server.go`                       | web package          | router, middleware, security headers |
 | `handlers.go`                     | web package          | all HTTP handlers + view-models |
+| `search.go`                       | web package          | `/search` page + HTMX results partial, `SetSearchFunc` |
 | `templates.go` + `templates/*`    | web package          | layout/page/partial templates |
 | `static/`                         | web package          | vendored libs + PWA assets |
 | `internal/cli/serve.go`           | cli package          | wires vault, portal client, web server |

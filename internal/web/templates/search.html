@@ -1,0 +1,81 @@
+{{ define "content" -}}
+<hgroup>
+    <h2>Search documents</h2>
+    <p>Contributions (TDocs) by UID or title, across committees.</p>
+</hgroup>
+
+<form method="get" action="/search" hx-get="/search/partials/results" hx-target="#search-results" hx-swap="outerHTML" hx-trigger="submit">
+    <div class="grid">
+        <label>
+            Search
+            <input type="search" name="q" value="{{ .Query }}" placeholder="e.g. agenda" required autofocus>
+        </label>
+        <label>
+            Committee
+            <select name="tc">
+                <option value="">— All committees —</option>
+                {{ range .Committees -}}
+                <option value="{{ .Name }}" {{ if eq .Name $.TCName }}selected{{ end }}>{{ .Name }} — {{ .Desc }}</option>
+                {{- end }}
+            </select>
+        </label>
+        <label>
+            Show
+            <select name="limit">
+                {{ range .LimitChoices -}}
+                <option value="{{ .N }}" {{ if eq .N $.Limit }}selected{{ end }}>{{ .Label }}</option>
+                {{- end }}
+            </select>
+        </label>
+    </div>
+    <button type="submit">Search</button>
+</form>
+
+{{ template "search_results" . }}
+{{- end }}
+{{ define "search_results" -}}
+<div id="search-results">
+{{ if not .Searched -}}
+<article>Enter a term to search contribution UIDs and titles across committees.</article>
+{{- else if .SearchFailure -}}
+<article class="error">
+    <p>The portal search failed:</p>
+    <pre>{{ .SearchFailure }}</pre>
+    <p>The ETSI portal may be unreachable or the session expired. Retry, or <a href="/login">log in again</a>.</p>
+</article>
+{{- else if .Results -}}
+<p>{{ len .Results }} result{{ if ne (len .Results) 1 }}s{{ end }} for <q>{{ .Query }}</q>{{ if .Scope }} in {{ .Scope }}{{ end }}{{ if .Truncated }} · showing the first {{ len .Results }}{{ end }}
+</p>
+<figure>
+    <table role="grid">
+        <thead>
+            <tr>
+                <th scope="col">UID</th>
+                <th scope="col">Title</th>
+                <th scope="col">Type</th>
+                <th scope="col">Status</th>
+                <th scope="col">Meeting</th>
+                <th scope="col">Committee</th>
+                <th scope="col"><span class="visually-hidden">Download</span></th>
+            </tr>
+        </thead>
+        <tbody>
+            {{ range .Results -}}
+            <tr>
+                <td><a href="/tdocs/{{ .NumericID }}">{{ .UID }}</a></td>
+                <td>{{ .Title }}</td>
+                <td><small>{{ .Type }}</small></td>
+                <td>{{ .Status }}</td>
+                <td><small>{{ .Meeting }}</small></td>
+                <td><small>{{ .Committee }}</small></td>
+                <td><a href="/download/{{ .UID }}" aria-label="Download {{ .UID }}">Download</a></td>
+            </tr>
+            {{- end }}
+        </tbody>
+    </table>
+</figure>
+{{- else -}}
+<article>No contributions match <q>{{ .Query }}</q>.</article>
+{{- end }}
+</div>
+{{- end }}

@@ -173,6 +173,24 @@ etsi-portal-tool tdoc show 339463 --json
 Read-only. Useful for verifying state before an edit, or for
 double-checking the contribution ID after a `tdoc create`.
 
+### Finding a TDoc
+
+`documents list --search` only filters inside one meeting. To find a
+contribution anywhere, use the portal's own search — it matches the UID and
+the title, case-insensitively, over each committee's whole history:
+
+```bash
+etsi-portal-tool documents search agenda
+etsi-portal-tool documents search "eCall" --tc stq,erm     # two committees only
+etsi-portal-tool documents search S4-260123 --limit 5 --json
+```
+
+Without `--tc` every top-level committee is searched in parallel, so a broad
+term takes a few seconds and returns a lot; `--limit` (default 50, `0` = all)
+caps the table. Each row carries the committee, which a meeting-scoped listing
+does not need. No login required. The same search is the MCP tool
+`etsi_documents_search` and the **Search** page of the web GUI.
+
 ### Reserved TDocs and no-payload entries
 
 A "Reserved" entry is a TDoc that exists on the contribution list
