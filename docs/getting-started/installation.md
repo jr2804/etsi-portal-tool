@@ -4,7 +4,7 @@ title: Installation
 
 ## Installation
 
-A single static Go binary with no runtime dependencies. Three install
+A single static Go binary with no runtime dependencies. Four install
 options, in order of recommendation.
 
 ### Requirements
@@ -61,6 +61,23 @@ finds the binary inside the release archive, under `bin/`. The first GitHub
 release is cut by the release workflow; until it exists, the
 [Forge mirror](https://forge.etsi.org/rep/reimes/etsi-portal-tool/-/releases)
 still carries the earlier releases.
+
+### Install via PyPI (`uv` / `pip` / `pipx`)
+
+Every release also publishes platform wheels for the five release targets
+to PyPI (`etsi-portal-tool`), installing the native static Go binary
+directly on your `PATH` with no Python wrapper overhead
+([ADR 0015](../architecture/decisions/0015-pypi-wheel-distribution.md)):
+
+```bash
+uv tool install etsi-portal-tool        # persistent install on PATH
+uvx etsi-portal-tool --version          # run directly without installing
+pip install etsi-portal-tool            # inside a virtual environment
+```
+
+PyPI wheels carry only the binary; read the documentation online at
+<https://jr2804.github.io/etsi-portal-tool/> or download a release archive
+above for the bundled offline site.
 
 ### Build from source
 

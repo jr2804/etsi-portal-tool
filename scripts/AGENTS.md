@@ -36,6 +36,7 @@ toolchain — see "Local Contracts".
 | Debug-browser lifecycle for tracing: start/stop/status a CDP-enabled Chrome/Edge and publish its WebSocket URL | `browser_debug.ps1` (via `mise run browser` / `browser-stop` / `browser-status`) |
 | Go side that locates and invokes the bridge script | `internal/cli/auth.go` → `authLoginViaBrowser()` / `resolveScript()` |
 | Release cross-compile step (owns the target platform list) | `release_build.sh` |
+| PyPI wheel packer: repacks the 5 compiled `dist/` archives into PEP 427 `.data/scripts/` binary wheels under `dist/wheels/` | `build_wheels.py` |
 | Release changelog generator (deterministic, conventional-commit → Markdown) | `release_notes.py` |
 | Release note text embedded by `release_build.sh` at build time | `release-readme.txt` (data, not a script) |
 | HAR digester: parses a saved DevTools HAR into the request shape (the work-item chain's provenance; also used for externally supplied HARs) | `parse_har.py` |

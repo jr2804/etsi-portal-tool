@@ -25,6 +25,7 @@ lifecycle is Proposed → Accepted → Superseded.
 | [0012](0012-documentation-site.md) | Documentation site on MkDocs Material, README as front door | Accepted | 2026-10-07 |
 | [0013](0013-github-primary-releases.md) | GitHub is the primary home; ETSI Forge is a push mirror | Accepted | 2026-12-10 |
 | [0014](0014-github-pages-documentation.md) | Documentation site on GitHub Pages | Accepted | 2026-12-10 |
+| [0015](0015-pypi-wheel-distribution.md) | PyPI wheel distribution via Trusted Publishing | Accepted | 2026-12-11 |
 
 ### Adding a record
 

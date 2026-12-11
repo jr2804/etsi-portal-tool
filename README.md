@@ -80,8 +80,10 @@ INFO: 3 meeting(s) found for STQ.
 
 1. **Install** — download a platform archive from the
    [release page](https://github.com/jr2804/etsi-portal-tool/releases/latest)
-   and put the binary on your `PATH`, or `mise install`, or build it yourself
-   with `go build -o bin/etsi-portal-tool ./cmd/etsi-portal-tool/`.
+   and put the binary on your `PATH`, install from PyPI
+   (`uv tool install etsi-portal-tool` / `pip install etsi-portal-tool`),
+   use `mise install`, or build from source with
+   `go build -o bin/etsi-portal-tool ./cmd/etsi-portal-tool/`.
    Details: [Installation](docs/getting-started/installation.md).
 2. **Pick a profile** — `export ETSI_PORTAL_TOOL_PROFILE=work`. Every command
    needs one; the vault, the cached session and the settings are isolated per

@@ -129,6 +129,7 @@ nav:
           - 0012 Documentation site: architecture/decisions/0012-documentation-site.md
           - 0013 GitHub primary; ETSI Forge mirror: architecture/decisions/0013-github-primary-releases.md
           - 0014 Documentation site on GitHub Pages: architecture/decisions/0014-github-pages-documentation.md
+          - 0015 PyPI wheel distribution: architecture/decisions/0015-pypi-wheel-distribution.md
   - Development:
       - Contributing: development/contributing.md
       - Releases: development/releases.md

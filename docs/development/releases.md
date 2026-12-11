@@ -31,7 +31,12 @@ mise run release         # main only: sync origin, bump, changelog, test, tag, p
 6. mirrors the branch, the tag and the same archives to ETSI Forge (the
    `forge-mirror` job, which needs the `FORGE_MIRROR_TOKEN` secret) and
    re-downloads one archive anonymously to match its SHA-256 against
-   `SHA256SUMS.txt`.
+   `SHA256SUMS.txt`;
+7. repacks the same five binaries into PEP 427 platform wheels with
+   `scripts/build_wheels.py`, validates them (`twine check --strict` plus an
+   isolated `uvx` smoke test), and publishes them to PyPI via OIDC Trusted
+   Publishing (the `pypi` job — `id-token: write`, empty environment, no
+   stored token secret; see [ADR 0015](../architecture/decisions/0015-pypi-wheel-distribution.md)).
 
 `scripts/release_build.sh` cross-compiles the same five targets, then packages
 each as a zip containing the binary under `bin/`, the matching offline

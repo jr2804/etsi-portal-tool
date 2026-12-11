@@ -51,20 +51,16 @@ mise run release-check   # dry run: next CalVer + changelog preview + cross-comp
 mise run release         # main only: sync origin, bump, changelog, test, tag, push the tag
 ```
 
-`mise run release` stops at the tag push. The push triggers
-`.github/workflows/release.yml`: a guard job resolves the tag to its commit
-(`[skip release]` in that commit's message skips the release - a tag push
-has no `head_commit`), the tests run, `scripts/release_build.sh` builds the
-five platform archives **once**, and they are attached to a GitHub Release.
-The `forge-mirror` job then pushes the branch and the tag to the forge and
-uploads the same archives to the forge's **generic package registry**; it
-needs the GitHub secret `FORGE_MIRROR_TOKEN` (a forge GitLab PAT with `api`
-scope). `scripts/release_notes.py` renders the deterministic
-conventional-commit changelog that becomes the release description
-(grouped by type; merge commits excluded; no LLM, no network).
-`.github/workflows/publish_forge.py` uploads `dist/` to the
-project's **generic package registry** and attaches the release asset links.
-Two constraints, both verified against the live forge:
+`mise run release` stops at the tag push, triggering `.github/workflows/release.yml`:
+`guard` checks `[skip release]` and `version.go`, `test` runs the Go suite,
+`build` runs `scripts/release_build.sh` **once** for the five platform archives,
+and `release` attaches them to a GitHub Release with `scripts/release_notes.py`.
+Two parallel downstream jobs consume the same archives: `forge-mirror` pushes
+the branch/tag and uploads to the Forge generic registry via `publish_forge.py`
+(needs `FORGE_MIRROR_TOKEN`, `api` scope), and `pypi` repacks the five binaries
+into PEP 427 wheels via `scripts/build_wheels.py`, validates them, and publishes
+to PyPI via OIDC Trusted Publishing (`id-token: write`, empty environment).
+Two verified Forge constraints:
 
 - The release **asset links must use the API route**
   (`/api/v4/projects/reimes%2Fetsi-portal-tool/packages/generic/...`): the web
