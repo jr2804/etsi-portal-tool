@@ -2,6 +2,7 @@
 description = "Compile-check all packages, then build executables into bin/ (suffix follows GOEXE: .exe on windows)"
 shell = "bash -c"
 run = '''
+export CGO_ENABLED=0
 set -e
 go build ./...
 ext="$(go env GOEXE)"
@@ -14,12 +15,12 @@ done
 [tasks.vet]
 description = "Run go vet on all packages (go vet ./...)"
 shell = "bash -c"
-run = "go vet ./..."
+run = "CGO_ENABLED=0 go vet ./..."
 
 [tasks.test]
 description = "Run all Go tests (go test ./...)"
 shell = "bash -c"
-run = "go test ./..."
+run = "CGO_ENABLED=0 go test ./..."
 
 [tasks.build-release]
 description = "Cross-compile all release targets into dist/ (+ SHA256SUMS.txt)"
@@ -38,6 +39,7 @@ arg "<tag>" default="auto" help="Release tag, or 'auto' (used only when HEAD is 
 '''
 shell = "bash -c"
 run = '''
+export CGO_ENABLED=0
 set -euo pipefail
 tag="{{usage.tag}}"
 preview=0
@@ -83,6 +85,7 @@ python .github/workflows/publish_forge.py "$tag"
 description = "Cut a release: sync main, bump CalVer, test, tag, push (the GitHub workflow builds, publishes and mirrors)"
 shell = "bash -c"
 run = '''
+export CGO_ENABLED=0
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
@@ -168,6 +171,7 @@ echo "== the release workflow now builds, publishes (GitHub + PyPI) and mirrors 
 description = "Dry-run the release: compute next CalVer + changelog preview + cross-compile all targets into dist/ (no push)"
 shell = "bash -c"
 run = '''
+export CGO_ENABLED=0
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 # Previous release tag -> changelog range prev_tag..HEAD. With no tags at all

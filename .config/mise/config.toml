@@ -58,3 +58,10 @@ GITLAB_HOST="forge.etsi.org"
 # version mismatch described next to it. A go that is too old now fails with a
 # clear "go.mod requires go >= 1.27.1" instead of a confusing mismatch.
 GOTOOLCHAIN="local"
+
+# The project builds without CGO (root AGENTS.md). Without this, go defaults
+# to CGO_ENABLED=1 on Linux, every `go test`/`go build` wants a C compiler, and
+# the gcc shim fails with "No version is set for shim: gcc" - which aborted a
+# `mise run release` after the version bump. Tasks set it too; this covers
+# plain `go` calls in a mise shell.
+CGO_ENABLED="0"
