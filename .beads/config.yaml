@@ -6,7 +6,11 @@
 # Issue prefix for this repository (used by bd init)
 # If not set, bd init will auto-detect from directory name
 # Example: issue-prefix: "myproject" creates issues like "myproject-1", "myproject-2", etc.
-# issue-prefix: ""
+issue-prefix: "etsi"
+export:
+    auto: true
+sync:
+    remote: "git+https://github.com/jr2804/etsi-portal-tool.git"
 
 # Use no-db mode: JSONL-only, no Dolt database
 # When true, bd will use .beads/issues.jsonl as the source of truth
@@ -54,4 +58,9 @@
 # - linear.api_key  → use LINEAR_API_KEY env var instead
 # - github.token    → use GITHUB_TOKEN env var instead
 
-sync.remote: "git+https://forge.etsi.org/rep/reimes/etsi-portal-tool"
+# Dolt remote: the GitHub origin, holding the tracker history as the git ref
+# refs/dolt/data (bd >= 1.3). `bd bootstrap` clones it on a fresh clone and
+# `bd sync` pulls/pushes it. Do NOT point sync.remote at the forge mirror
+# (forge.etsi.org/rep/reimes/etsi-portal-tool): it carries no Dolt data
+# (verified 2026-12-11, `git ls-remote forge 'refs/dolt/*'` is empty) and
+# `bd bootstrap` then fails with "remote at that url contains no Dolt data".

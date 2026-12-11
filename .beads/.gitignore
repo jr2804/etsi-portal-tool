@@ -76,3 +76,6 @@ bd.db
 # Config files (metadata.json, config.yaml) are tracked by git by default
 # since no pattern above ignores them.
 README.md
+# Added by bd (missing required patterns)
+*.gate.lock*
+dolt-server-config.yaml

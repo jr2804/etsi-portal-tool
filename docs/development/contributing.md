@@ -67,14 +67,20 @@ refuses to do, and why every script stays standalone.
 
 ### Issue tracking
 
-Local-first with [beads](https://github.com/gastownhall/beads), an embedded
-Dolt-backed tracker; issues live in the repository next to the code:
+Local-first with [beads](https://github.com/gastownhall/beads): an embedded
+Dolt database in `.beads/` (git-ignored) whose history lives on the GitHub
+`origin` as the git ref `refs/dolt/data`. `.beads/issues.jsonl` is a tracked,
+auto-generated export for reading and review — never edit it by hand.
 
 ```bash
+bd bootstrap && bd hooks install   # fresh clone: pull the Dolt data, wire the hooks
 bd ready          # what can be worked on
 bd show <id>      # details, dependencies, notes
 bd close <id> --reason "..."
+bd sync           # pull, repair, push — after issue edits, before committing
 ```
+
+The forge mirror carries no Dolt data; never point `sync.remote` at it.
 
 ### Project layout
 

@@ -115,3 +115,6 @@ and callers transparently fall back to the vault. The tree always compiles.
 ## Available tools
 
 Inventory of CLIs, MCP servers, skills and project tasks: `.agents/TOOLS.md`.
+Issue tracker: `bd` (beads, prefix `etsi-`), embedded Dolt in `.beads/`, history on the GitHub
+`origin` ref `refs/dolt/data`. Fresh clone: `bd bootstrap && bd hooks install`; after
+issue edits: `bd sync`, then commit the regenerated `.beads/issues.jsonl`.

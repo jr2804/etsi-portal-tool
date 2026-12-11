@@ -16,7 +16,7 @@ current (see `.agents/MAINTENANCE.md`).
 | Tool | When | Purpose |
 | ---- | ---- | ------- |
 | mise | build, test, toolchain | task runner + tool pins (`.config/mise/`) |
-| bd (beads) | task tracking, blockers | Dolt-backed issue tracker: `bd ready`, `bd show`, `bd update --claim` |
+| bd (beads) | task tracking, blockers | Embedded Dolt tracker (`.beads/`), history on the GitHub `origin` ref `refs/dolt/data`: fresh clone `bd bootstrap && bd hooks install`; `bd ready`, `bd show`, `bd update --claim`; `bd sync` after edits |
 | uv | Python scripts, docs | PEP 723 `scripts/*.py` without a venv; `uv run` |
 | Go 1.27.2 (exact pin) | all Go work | build/vet/test, `GOTOOLCHAIN=local`, no CGO |
 | rumdl | markdown lint/format | `mise run format-md`, config `.config/rumdl.toml` |
