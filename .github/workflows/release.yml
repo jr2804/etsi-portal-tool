@@ -107,7 +107,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
         # uv also resolves the Python version pyproject.toml asks for, so the
         # offline documentation site builds without pinning a runner image.
       - name: build the archives
@@ -229,7 +229,7 @@ jobs:
         with:
           name: release-archives
           path: dist
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
       - name: build platform wheels from the release archives
         run: python3 scripts/build_wheels.py "$TAG"
       - name: validate wheel metadata and smoke-test install
