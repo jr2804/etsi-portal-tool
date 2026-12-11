@@ -8,11 +8,14 @@ name: release
 # reliable pointer to the commit).
 #
 #   guard -> test -> build -> release (GitHub Release) -> forge-mirror
+#                                                      \-> pypi (PyPI wheels)
 #
 # build produces the archives ONCE (scripts/release_build.sh). The release
 # job attaches them to the GitHub Release; the forge-mirror job uploads the
-# very same files to the ETSI Forge generic registry, so the two release
-# pages stay in sync without a second build.
+# very same files to the ETSI Forge generic registry; the pypi job repacks
+# the very same binaries into PEP 427 platform wheels (scripts/build_wheels.py)
+# and publishes them to PyPI via Trusted Publishing (OIDC), so all three
+# channels stay in sync without a second build.
 
 on:
   push:
@@ -208,3 +211,38 @@ jobs:
           got="$(curl -fsSL "$url" | sha256sum | cut -d' ' -f1)"
           [ "$got" = "$expected" ] || { echo "::error::published $first_asset hash mismatch (expected $expected, got $got)"; exit 1; }
           echo "::notice::$first_asset verified ($got)"
+
+  pypi:
+    name: publish wheels to PyPI
+    needs: release
+    runs-on: ubuntu-latest
+    # No `environment:` — the PyPI Trusted Publisher for etsi-portal-tool is
+    # configured against release.yml with an empty environment.
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-archives
+          path: dist
+      - uses: astral-sh/setup-uv@v5
+      - name: build platform wheels from the release archives
+        run: python3 scripts/build_wheels.py "$TAG"
+      - name: validate wheel metadata and smoke-test install
+        run: |
+          set -euo pipefail
+          uvx twine check --strict dist/wheels/*.whl
+          want="etsi-portal-tool version ${TAG#v}"
+          got="$(uvx --isolated --no-index --find-links dist/wheels etsi-portal-tool --version)"
+          echo "installed wheel reported: $got"
+          [ "$got" = "$want" ] || { echo "::error::wheel smoke test mismatch (expected '$want', got '$got')"; exit 1; }
+      - name: publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/wheels/
+          skip-existing: true
+          verbose: true

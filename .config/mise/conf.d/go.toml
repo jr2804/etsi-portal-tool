@@ -26,6 +26,11 @@ description = "Cross-compile all release targets into dist/ (+ SHA256SUMS.txt)"
 shell = "bash -c"
 run = "bash scripts/release_build.sh \"$tag\""
 
+[tasks.build-wheels]
+description = "Repackage the dist/ release archives into PEP 427 binary wheels under dist/wheels/"
+shell = "bash -c"
+run = "python scripts/build_wheels.py ${tag:-}"
+
 [tasks.publish-release]
 description = "Upload dist/ artifacts to the forge release (arg: tag, 'auto' = tag at HEAD only, 'check' = preview; needs ETSI_FORGE_TOKEN)"
 usage = '''
@@ -65,9 +70,10 @@ python .github/workflows/publish_forge.py "$tag"
 #
 # The task stops there on purpose: the tag push triggers
 # .github/workflows/release.yml, which runs the tests, builds the five platform
-# archives ONCE and attaches them to a GitHub Release; its forge-mirror job
-# then pushes the branch and the tag to ETSI Forge and uploads the same
-# archives to the Forge generic registry. Nothing is built or published here.
+# archives ONCE and attaches them to a GitHub Release; downstream jobs then
+# mirror the branch, tag and archives to ETSI Forge and repack the same
+# binaries into PEP 427 wheels published to PyPI via Trusted Publishing (OIDC).
+# Nothing is built or published here.
 #
 # A [skip release] marker in the message of the commit the tag resolves to
 # makes the workflow skip the release (the guard job reads the tag, not the
@@ -149,11 +155,11 @@ git commit -m "chore(release): $tag"
 git tag -a "$tag" -m "Release $tag"
 
 # The tag push is the trigger: the workflow builds, publishes the GitHub
-# Release and mirrors the release to ETSI Forge.
+# Release, mirrors to ETSI Forge, and publishes wheels to PyPI.
 git push origin main "$tag"
 
 echo "== tagged $tag and pushed to origin (GitHub) =="
-echo "== the release workflow now builds, publishes and mirrors it =="
+echo "== the release workflow now builds, publishes (GitHub + PyPI) and mirrors it =="
 '''
 
 # Same pipeline as `release` through the artifact build — no version bump on
@@ -192,5 +198,6 @@ python scripts/release_notes.py "$prev_tag"
 # the release set - it names the artifacts after the newest tag, and the real
 # `mise run release` renames them from the tag it has just cut.
 bash scripts/release_build.sh
+python scripts/build_wheels.py
 echo "== dry-run ok (nothing pushed, nothing published) - artifacts are a rehearsal, named after $prev_tag =="
 '''
