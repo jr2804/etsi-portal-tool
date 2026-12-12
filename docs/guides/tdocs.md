@@ -228,7 +228,9 @@ The `tdoc` commands are for the ETSI portal's contribution form
   register.
 - **Deliverable drafts** — ETSI drafts (`ETSI EN/TS/TR/ES/GS`) are a
   separate document lifecycle with their own procedures (the
-  `etsi-drafting` and `etsi-directives` skills cover them).
+  `etsi-drafting` and `etsi-directives` skills cover them). To find one in
+  the standards catalogue or to fetch its Word source, see
+  [Standards and drafts](standards.md).
 
 ### What's next
 

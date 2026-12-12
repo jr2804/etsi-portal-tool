@@ -48,5 +48,9 @@ prose rules and ADR format:
   `--help` output and MCP `tools/list`; regenerate rather than retype.
 - **Explain, don't instruct** in `architecture/`. Usage instructions belong in
   `guides/` or `getting-started/`; do not duplicate them.
+- **The site is published** at <https://jr2804.github.io/etsi-portal-tool/> by
+  `.github/workflows/pages.yml` on every push to `main` that touches `docs/`,
+  `mkdocs.yml`, `pyproject.toml` or `uv.lock` (details:
+  `development/docs-site.md`). No release is needed for a docs change.
 - **README stays short.** It is a front door (what it is, install, three
   commands, links into this site). Depth belongs here, never in the README.

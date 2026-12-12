@@ -80,6 +80,8 @@ by each tool's `withClient(auth bool)` flag).
 | `etsi_tdoc_get` | Get one TDoc's metadata (display UID or numeric ID) |
 | `etsi_documents_search` | Search contributions by UID or title across committees (every top-level committee unless narrowed) |
 | `etsi_workitem_show` | Show one work item's report page (public: no session needed) |
+| `etsi_standards_search` | Search the standards catalogue (published deliverables and drafts on approval) by title or ETSI number |
+| `etsi_standards_bodies` | Resolve a technical body name for `etsi_standards_search` |
 
 #### Authenticated, read-only
 
@@ -91,6 +93,7 @@ These require a session (cached or fresh) and do not modify the portal.
 | `etsi_documents_download` | Download a TDoc to disk (writes the file; does not mutate the portal) |
 | `etsi_tdoc_show` | Show a TDoc's current portal-side state |
 | `etsi_workitems` | List work items for a committee |
+| `etsi_workitem_draft` | Download a work item's member-only Word source to disk |
 | `etsi_meeting_roles` | List available meeting roles (Delegate, Chair, ...) |
 | `etsi_permissions` | Show the portal's per-item write-permission flags |
 | `etsi_auth_status` | Whether the session is authenticated |

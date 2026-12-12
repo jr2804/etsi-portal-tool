@@ -8,7 +8,7 @@
 # ADR 0014). Material needs it for the sitemap and the canonical links.
 
 site_name: etsi-portal-tool
-site_description: CLI and MCP server for ETSI portal operations — meetings, TDocs, registrations.
+site_description: CLI, MCP server and web GUI for ETSI portal operations — meetings, TDocs, contributions, registrations, the standards catalogue and work-item drafts.
 site_url: https://jr2804.github.io/etsi-portal-tool/
 repo_url: https://github.com/jr2804/etsi-portal-tool
 repo_name: jr2804/etsi-portal-tool
@@ -100,6 +100,7 @@ nav:
       - Authentication and profiles: guides/authentication.md
       - Downloading documents: guides/downloads.md
       - Working with TDocs: guides/tdocs.md
+      - Standards and drafts: guides/standards.md
       - Meeting reports: guides/meeting-reports.md
       - MCP integration: guides/mcp.md
       - Troubleshooting: guides/troubleshooting.md

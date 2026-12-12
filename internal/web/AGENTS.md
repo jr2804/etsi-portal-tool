@@ -79,6 +79,16 @@ cmd/etsi-portal-tool
   block. A portal failure renders as a message on the page, never a 500.
   `Server.SetSearchFunc` injects the search (tests use it — the web package
   cannot build a `portal.Client`).
+- **Standards (`/standards`, `standards.go`):** the standards catalogue
+  (`portal.SpecService.SearchSpecs`, anonymous) with the same shape as
+  `/search`: query params `q`, `tb` (TBID or body name), `type`, `status`,
+  `current=1`, `page`; the form is HTMX-wired to `GET /standards/partials/results`
+  (`_partial_standards.html`). The body/type selectors are loaded through
+  `specFilters`; a vocabulary failure only leaves the selectors short. The
+  search runs only when `q` is set. `GET /standards/draft/{wki}` streams the
+  member-only Word source as an attachment (`no-store`); no session → 401
+  "Members only", no source → 404, other failures → 502. Tests inject
+  `SetSpecSearchFunc`, `SetSpecFiltersFunc`, `SetDraftFunc`.
 - **Partials need `//go:embed all:templates`.** embed's plain directory
   pattern skips files whose name starts with `_`, so `templates` alone shipped
   no `_partial_*.html` and `renderPartial` failed with "unknown partial
@@ -142,6 +152,7 @@ The script is idempotent and overwrites existing PNGs.
 | `server.go`                       | web package          | router, middleware, security headers |
 | `handlers.go`                     | web package          | all HTTP handlers + view-models |
 | `search.go`                       | web package          | `/search` page + HTMX results partial, `SetSearchFunc` |
+| `standards.go`                    | web package          | `/standards` page + results partial + `/standards/draft/{wki}`; `SetSpecSearchFunc`, `SetSpecFiltersFunc`, `SetDraftFunc` |
 | `templates.go` + `templates/*`    | web package          | layout/page/partial templates |
 | `static/`                         | web package          | vendored libs + PWA assets |
 | `internal/cli/serve.go`           | cli package          | wires vault, portal client, web server |

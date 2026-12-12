@@ -20,6 +20,8 @@ Meetings.svc REST API), technical documents, and work items (via HTML scraping).
 | TDoc download via TDocOutput/TDoc.aspx | `portal.DocumentService` |
 | Download cache layout + hits (cache.go) | `portal.MeetingDownloader` |
 | Work items via Portal_WI/form1.asp scraping | `portal.WorkItemService` |
+| Work-item Word source download (`workitem_word.go`) | `portal.WorkItemService` |
+| Standards catalogue search + filter vocabulary (`standards.go`) | `portal.SpecService` |
 | Committee/TBID types and known mappings | `portal/types.go` |
 
 ## Local Contracts
@@ -107,6 +109,21 @@ Meetings.svc REST API), technical documents, and work items (via HTML scraping).
   `KnownCommittees` hierarchy (self first, then registered children), so a body
   with unregistered sub-committees will under-report. Golden parser fixture:
   `testdata/workitems_form1.html`.
+- **Standards catalogue (`standards.go`, observed live 2026-12-12):** the JSON
+  feed behind etsi.org/standards — `https://www.etsi.org/custom/standardssearch/data.php`
+  — takes the free-text query, a numeric `TB` tb_id, a type code and a status
+  set, and pages 50 rows (`total_count` is a string). `SpecService.SearchSpecs`
+  wraps it; `SpecService.Filters` reads the vocabulary (bodies, types);
+  `ResolveBody` accepts a TBID or a body name that *starts* with the code
+  (case-insensitive) and errors on ambiguity. Anonymous: no session. Fixture:
+  `testdata/standards_search.json`.
+- **Word source (`workitem_word.go`):** `LogonRedirection.asp?wki_id=N` streams
+  the editable `.docx` with a session; without one the portal redirects to
+  its NTaccount page, surfaced as `ErrLoginRedirect`; a work item with no
+  source is `ErrNoWordSource`. The authenticated download path was not
+  exercised live on 2026-12-12 (no session on the machine) — verify on first
+  real use. Not part of the TDoc download cache: the file goes where the
+  caller asks.
 - **TDoc form field mapping (verified live 2026-10-13):** the
   `ContributionCreation.aspx` form is dropdown-driven. The portal stores the
   chosen option's VALUE and renders the option's TEXT alongside it. The

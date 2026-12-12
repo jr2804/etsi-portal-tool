@@ -5,8 +5,9 @@ title: etsi-portal-tool
 ## etsi-portal-tool
 
 Command-line tool and MCP server for ETSI portal operations: find meetings,
-browse and download TDocs, file contributions, and manage meeting
-registrations — from a terminal, from an agent, or from a local web GUI.
+browse and download TDocs, file contributions, manage meeting
+registrations, search the standards catalogue and fetch work-item drafts —
+from a terminal, from an agent, or from a local web GUI.
 
 <div class="grid cards" markdown>
 
@@ -25,7 +26,7 @@ registrations — from a terminal, from an agent, or from a local web GUI.
 
     Task-shaped recipes: authentication and profiles (including headless agent
     login), downloading and caching documents, filing TDocs, meeting reports,
-    MCP integration, troubleshooting.
+    standards and work-item drafts, MCP integration, troubleshooting.
 
     [:octicons-arrow-right-24: Downloading documents](guides/downloads.md)
 
@@ -57,6 +58,8 @@ registrations — from a terminal, from an agent, or from a local web GUI.
 | Meetings | list and inspect meetings for any technical body, including sub-body expansion |
 | Documents | list a meeting's TDocs, resolve a UID, download single files or a whole meeting into a per-user cache |
 | Contributions | create, edit and upload TDocs through the portal's own forms |
+| Standards | search the standards catalogue, resolve a technical body, read a work item, download its member-only Word source |
+| Work items | list a committee's work items and show one work item's report page |
 | Registration | check, sign up for, and cancel meeting registrations; read roles and permission tokens |
 | Automation | typed MCP tools over stdio, plus a local web GUI with PWA install — the list lives in the [MCP reference](reference/mcp-tools.md) |
 

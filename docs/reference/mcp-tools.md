@@ -7,7 +7,7 @@ title: MCP tools reference
 
 ## MCP tools reference
 
-Generated from `etsi-portal-tool` **2026.12.2** — **24 tools**. Regenerate with `mise run
+Generated from `etsi-portal-tool` **2026.12.2** — **27 tools**. Regenerate with `mise run
 docs-gen-reference`; do not edit by hand. The server speaks JSON-RPC 2.0 over stdio; start it with
 `etsi-portal-tool -p <profile> mcp`.
 
@@ -220,6 +220,48 @@ from etsi_workitems.
 | Argument | Type | Required | Description |
 | -------- | ---- | -------- | ----------- |
 | `wki_id` | `string` | yes | Work item id from etsi_workitems (the WKI-ID column), e.g. 78260. |
+
+### `etsi_standards_search`
+
+read-only, no login required.
+
+Search the ETSI standards catalogue (the data behind <https://www.etsi.org/standards>) by title or ETSI number: published deliverables and drafts on
+approval, each with deliverable, type, status, body, title, work-item reference, wki_id, PDF and archive URLs and word_url. 50 results to a page. Take
+the wki_id to etsi_workitem_draft for the member-only Word source. Public.
+
+| Argument | Type | Required | Description |
+| -------- | ---- | -------- | ----------- |
+| `current` | `boolean` | no | Only the current version of each deliverable (default false). |
+| `limit` | `integer` | no | Maximum results to return from the page (default 50, 0 = all). |
+| `page` | `integer` | no | Result page, 1-based (default 1). |
+| `query` | `string` | yes | Search term: title words or an ETSI number, e.g. "eCall" or "103683". |
+| `status` | `array` | no | Statuses to keep. Default: all four. |
+| `tb` | `string` | no | Technical body: numeric TBID or name (e.g. "520" or "MSG"); see etsi_standards_bodies. Default: all. |
+| `type` | `string` | no | Deliverable type code: TS, TR, EN, EG, ES, GS, ... |
+
+### `etsi_standards_bodies`
+
+read-only, no login required.
+
+List the technical bodies the standards search can filter by (TBID and name): the vocabulary for the tb argument of etsi_standards_search. Public.
+
+| Argument | Type | Required | Description |
+| -------- | ---- | -------- | ----------- |
+| `term` | `string` | no | Keep only bodies whose name contains this text (case-insensitive). |
+
+### `etsi_workitem_draft`
+
+read-only, login required.
+
+Download the member-only editable Word source (the draft) of a work item from the ETSI portal. Requires login (members, NSOs, STF members,
+rapporteurs, ETSI staff). Saved under <cache>/drafts/ unless output gives a file path; an existing file is kept unless refresh is set. Returns wki_id,
+file_path, file_name, file_size, cached. Not mutating on the portal.
+
+| Argument | Type | Required | Description |
+| -------- | ---- | -------- | ----------- |
+| `output` | `string` | no | Explicit file path to save to (default: the download cache, drafts/ folder). |
+| `refresh` | `boolean` | no | Fetch again when the file is already there (default false). |
+| `wki_id` | `string` | yes | Work item id, e.g. 63498 (from etsi_standards_search or etsi_workitems). |
 
 ### `etsi_workitems`
 

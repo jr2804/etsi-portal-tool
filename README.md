@@ -8,6 +8,7 @@
 [![Release workflow](https://github.com/jr2804/etsi-portal-tool/actions/workflows/release.yml/badge.svg)](https://github.com/jr2804/etsi-portal-tool/actions/workflows/release.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Go 1.27](https://img.shields.io/badge/go-1.27-00ADD8.svg?logo=go&logoColor=white)](go.mod)
+[![PyPI](https://img.shields.io/pypi/v/etsi-portal-tool)](https://pypi.org/project/etsi-portal-tool/)
 
 ETSI's portal ships only a web UI. `etsi-portal-tool` makes the same operations
 scriptable: find the meetings of any technical body, browse and download TDocs,
@@ -20,17 +21,17 @@ registrations around a meeting: public listings need no account, protected
 documents and writes do, and what you download is cached so you are not
 re-fetching it before every call.
 
-[Documentation](docs/index.md) ·
-[Getting started](docs/getting-started/installation.md) ·
-[Guides](docs/guides/authentication.md) ·
-[Reference](docs/reference/cli.md) ·
-[Architecture](docs/architecture/overview.md)
+**[Read the documentation →](https://jr2804.github.io/etsi-portal-tool/)** —
+[Getting started](https://jr2804.github.io/etsi-portal-tool/getting-started/installation.md) ·
+[Guides](https://jr2804.github.io/etsi-portal-tool/guides/authentication.md) ·
+[CLI reference](https://jr2804.github.io/etsi-portal-tool/reference/cli.md) ·
+[MCP tools](https://jr2804.github.io/etsi-portal-tool/reference/mcp-tools.md) ·
+[Architecture](https://jr2804.github.io/etsi-portal-tool/architecture/overview.md)
 
 **Contents** — [Why](#why) · [Try it](#try-it) · [Quick start](#quick-start) ·
 [What it does](#what-it-does) · [Requirements](#requirements) ·
 [Web GUI & PWA](#web-gui--pwa) · [Documentation](#documentation) ·
-[Development](#development) · [License](#license) ·
-[Contributing](#contributing) · [Support](#support)
+[License](#license) · [Contributing](#contributing) · [Support](#support)
 
 ## Why
 
@@ -55,9 +56,10 @@ legwork while you keep the keyboard for the decisions.
 - **One login, many commands** — the session is cached per profile at
   `~/.config/etsi-portal-tool/<profile>/session.json` and reused by every
   later command, because ETSI throttles logins per source IP
-  ([authentication guide](docs/guides/authentication.md)).
-- **Agent-ready** — 23 typed MCP tools over stdio, the list generated from
-  the binary itself ([MCP reference](docs/reference/mcp-tools.md)).
+  ([authentication guide](https://jr2804.github.io/etsi-portal-tool/guides/authentication.md)).
+- **Agent-ready** — 27 typed MCP tools over stdio, the list generated from
+  the binary itself
+  ([MCP reference](https://jr2804.github.io/etsi-portal-tool/reference/mcp-tools.md)).
 - **Local web GUI, installable as a PWA** — `serve` binds the loopback
   interface only and ships a web manifest, so Android and iOS browsers can
   install it to the home screen ([Web GUI & PWA](#web-gui--pwa)).
@@ -84,7 +86,8 @@ INFO: 3 meeting(s) found for STQ.
    (`uv tool install etsi-portal-tool` / `pip install etsi-portal-tool`),
    use `mise install`, or build from source with
    `go build -o bin/etsi-portal-tool ./cmd/etsi-portal-tool/`.
-   Details: [Installation](docs/getting-started/installation.md).
+   Details:
+   [Installation](https://jr2804.github.io/etsi-portal-tool/getting-started/installation.md).
 2. **Pick a profile** — `export ETSI_PORTAL_TOOL_PROFILE=work`. Every command
    needs one; the vault, the cached session and the settings are isolated per
    profile, and the tool never guesses one.
@@ -95,12 +98,12 @@ INFO: 3 meeting(s) found for STQ.
    `etsi-portal-tool vault init`, then `etsi-portal-tool vault set <username>`,
    then `etsi-portal-tool auth login --vault --verify`. SecretSpec is the
    other credential source
-   ([Authentication](docs/guides/authentication.md)).
+   ([Authentication](https://jr2804.github.io/etsi-portal-tool/guides/authentication.md)).
 5. **Fetch a document** — `etsi-portal-tool documents download <UID>` stores it
    in the per-user cache under `~/.cache/etsi-portal-tool/meetings/`.
 
-[Quickstart](docs/getting-started/quickstart.md) walks the same flow with
-explanations.
+[Quickstart](https://jr2804.github.io/etsi-portal-tool/getting-started/quickstart.md)
+walks the same flow with explanations.
 
 ## What it does
 
@@ -110,7 +113,9 @@ explanations.
 | Documents | list a meeting's TDocs, resolve a UID, download single files or a whole meeting into a per-user cache |
 | Contributions | create, edit, upload and revise TDocs through the portal's own forms |
 | Registration | check, join and cancel meeting registrations; read roles and permission tokens |
-| Automation | typed MCP tools over stdio, plus a local web GUI — the list lives in the [MCP reference](docs/reference/mcp-tools.md) |
+| Standards | search the catalogue of published deliverables and drafts on approval; download a work item's member-only Word source |
+| Work items | list a committee's work items; show one work item's report page |
+| Automation | typed MCP tools over stdio, plus a local web GUI — the list lives in the [MCP reference](https://jr2804.github.io/etsi-portal-tool/reference/mcp-tools.md) |
 
 ## Requirements
 
@@ -129,40 +134,25 @@ browsers can install it to the home screen and run it offline.
 
 Binding anything but loopback requires `--bind-public`, and the server has no
 built-in authentication — put TLS and a real auth layer in front of it first.
-See the [MCP & GUI guide](docs/guides/mcp.md).
+See the
+[MCP & GUI guide](https://jr2804.github.io/etsi-portal-tool/guides/mcp.md).
 
 <!-- SCREENSHOT: web GUI (serve) meeting list in a browser, 16:9, max-width 720px — none committed yet -->
 
 ## Documentation
 
-The documentation site is built from `docs/` with MkDocs Material:
+The full documentation is published at
+**<https://jr2804.github.io/etsi-portal-tool/>** — built from `docs/` with
+MkDocs Material and redeployed automatically on every change to `main`. This
+page is the front door; the site holds the depth.
 
-```bash
-mise run docs-serve   # live reload on http://127.0.0.1:8000
-mise run docs         # strict build into site/ (broken links fail)
-```
-
-The site is published on GitHub Pages:
-<https://jr2804.github.io/etsi-portal-tool/> (how it is wired:
-[Documentation site](docs/development/docs-site.md)).
-
-| Section | Answers |
-| ------- | ------- |
-| [Getting started](docs/getting-started/installation.md) | "install it and show me" |
-| [Guides](docs/guides/authentication.md) | "how do I accomplish X?" |
-| [Reference](docs/reference/cli.md) | "what exactly does this flag accept?" |
-| [Architecture](docs/architecture/overview.md) | "why is it built this way?" — incl. [ADRs](docs/architecture/decisions/index.md) |
-
-## Development
-
-```bash
-mise run build     # go build ./...
-mise run vet       # go vet ./...
-mise run test      # go test ./...
-```
-
-Releases are built and published by GitHub Actions; ETSI Forge is kept as a
-push mirror — see [Releases](docs/development/releases.md).
+| You want to… | Go to |
+| ------------ | ----- |
+| install it and see it work | [Getting started](https://jr2804.github.io/etsi-portal-tool/getting-started/quickstart.md) |
+| accomplish a task (authenticate, download, file a TDoc, find a draft, write a meeting report) | [Guides](https://jr2804.github.io/etsi-portal-tool/guides/authentication.md) |
+| check a flag or an MCP schema | [CLI reference](https://jr2804.github.io/etsi-portal-tool/reference/cli.md) · [MCP tools](https://jr2804.github.io/etsi-portal-tool/reference/mcp-tools.md) |
+| understand why it is built this way | [Architecture](https://jr2804.github.io/etsi-portal-tool/architecture/overview.md) (incl. ADRs) |
+| build the site locally, contribute, cut a release | [Documentation site](https://jr2804.github.io/etsi-portal-tool/development/docs-site.md) · [Contributing](https://jr2804.github.io/etsi-portal-tool/development/contributing.md) · [Releases](https://jr2804.github.io/etsi-portal-tool/development/releases.md) |
 
 ## License
 
@@ -170,18 +160,20 @@ MIT — see [LICENSE](LICENSE). Not affiliated with or endorsed by ETSI.
 
 ## Contributing
 
-Read [Contributing](docs/development/contributing.md) for the work contract,
-the repo gates and the local-first `bd` issue tracker. The gates:
-
-```bash
-mise run build && mise run vet && mise run test && mise run docs && mise run format-md
-```
+Read [Contributing](https://jr2804.github.io/etsi-portal-tool/development/contributing.md)
+for the work contract, the repo gates and the local-first `bd` issue tracker.
+Every change passes `build`, `vet`, `test`, the strict docs build and the
+Markdown formatter before it lands. Releases are built and published by
+GitHub Actions; ETSI Forge is kept as a push mirror
+([Releases](https://jr2804.github.io/etsi-portal-tool/development/releases.md)).
 
 ## Support
 
-No hosted docs or public issue tracker yet. If something does not work, run
-`etsi-portal-tool diagnose` for a full auth + session report and check the
-[Troubleshooting guide](docs/guides/troubleshooting.md).
+If something does not work, run `etsi-portal-tool diagnose` for a full auth +
+session report and check the
+[Troubleshooting guide](https://jr2804.github.io/etsi-portal-tool/guides/troubleshooting.md).
+To report a bug or request an operation the tool does not cover yet, open an
+issue on GitHub.
 
 Primary: [github.com/jr2804/etsi-portal-tool](https://github.com/jr2804/etsi-portal-tool).
 ETSI Forge ([forge.etsi.org/rep/reimes/etsi-portal-tool](https://forge.etsi.org/rep/reimes/etsi-portal-tool))

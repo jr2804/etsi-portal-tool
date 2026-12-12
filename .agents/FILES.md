@@ -32,6 +32,9 @@ Kept compact — agents hallucinate less when they know where definitions live.
 | TDoc scrape / download URLs | `internal/portal/documents.go`, `download.go`  | `/tb.aspx?...`, `/TDocOutput/TDoc.aspx?uid=N`                       |
 | Work-programme scrape URL   | `internal/portal/workitems.go`                 | `/Portal_WI/form1.asp?tbid=N&SubTB=N,634&Alone=1`                   |
 | Portal types                | `internal/portal/types.go`                     | `Committee`, `TBID`, meeting/TDoc structs                           |
+| Standards catalogue feed    | `internal/portal/standards.go`                 | `www.etsi.org/custom/standardssearch/data.php` (JSON, 50/page); vocabulary `standardssearch.php` |
+| Work-item Word source URL   | `internal/portal/workitem_word.go`             | `LogonRedirection.asp?wki_id=N` (member-only)                      |
+| Standards web page          | `internal/web/standards.go`                    | `/standards`, `/standards/partials/results`, `/standards/draft/{wki}` |
 | Web routes + middleware     | `internal/web/server.go`                       | chi router, `requireAuth`, CSRF, session cookie `etsi_web_session`  |
 | HTTP handlers + view-models | `internal/web/handlers.go`                     | `baseData`, `{{ .CSRFField }}`                                      |
 | Template loader             | `internal/web/templates.go`                    | `//go:embed templates/*`                                            |

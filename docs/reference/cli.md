@@ -923,6 +923,97 @@ Usage: `etsi-portal-tool serve [flags]`
 | `-h, --help` | `bool` | — | help for serve |
 | `--no-auto-login` | `bool` | — | Skip the boot-time session reuse — always show /login first. |
 
+## `standards`
+
+Search the ETSI standards catalogue - the same data as
+<https://www.etsi.org/standards> - and download the member-only Word source of a
+work item.
+
+The search is public and needs no login. Each hit carries the work item's WKI
+id, which is the key to the editable Word draft ('standards draft', members
+only).
+
+Usage: `etsi-portal-tool standards [command]`
+
+Aliases: `standards, standard, spec, specs`
+
+Examples:
+
+```text
+etsi-portal-tool standards search eCall
+etsi-portal-tool standards search "eCall" --tc 520 --type TS --current
+etsi-portal-tool standards search 103683 --json
+etsi-portal-tool standards bodies msg
+etsi-portal-tool standards draft 63498
+```
+
+| Flag | Type | Default | Description |
+| ---- | ---- | ------- | ----------- |
+| `-h, --help` | `bool` | — | help for standards |
+
+### `standards bodies`
+
+List the technical bodies the standards search can filter by
+
+Usage: `etsi-portal-tool standards bodies [term] [flags]`
+
+| Flag | Type | Default | Description |
+| ---- | ---- | ------- | ----------- |
+| `-h, --help` | `bool` | — | help for bodies |
+| `--json` | `bool` | — | Print the bodies as JSON |
+
+### `standards draft`
+
+Download the editable Word source (the draft) of a work item.
+
+The source sits behind the ETSI portal login - members, NSOs, STF members,
+rapporteurs and ETSI staff only - so a session is required ('auth login').
+Take the WKI id from 'standards search' or 'workitems list'.
+
+Usage: `etsi-portal-tool standards draft <WKI-ID> [flags]`
+
+Examples:
+
+```text
+etsi-portal-tool standards draft 63498
+etsi-portal-tool standards draft 63498 --out ./drafts --overwrite
+```
+
+| Flag | Type | Default | Description |
+| ---- | ---- | ------- | ----------- |
+| `-h, --help` | `bool` | — | help for draft |
+| `--json` | `bool` | — | Print the saved path as JSON |
+| `-o, --out` | `string` | `.` | Directory to save the file in |
+| `--overwrite` | `bool` | — | Fetch again when the file is already there |
+
+### `standards search`
+
+Search published ETSI deliverables and drafts on approval. The query is
+matched by the ETSI server against the title and the ETSI number. Results come
+50 to a page; --page selects another one. Every status is searched unless
+--status narrows it (published, on-approval, withdrawn, historical).
+
+Usage: `etsi-portal-tool standards search <query> [flags]`
+
+Examples:
+
+```text
+etsi-portal-tool standards search "mobile edge computing"
+etsi-portal-tool standards search 103683 --current
+etsi-portal-tool standards search emergency --type EN --status on-approval
+```
+
+| Flag | Type | Default | Description |
+| ---- | ---- | ------- | ----------- |
+| `--current` | `bool` | — | Only the current version of each deliverable |
+| `-h, --help` | `bool` | — | help for search |
+| `--json` | `bool` | — | Print the results as JSON |
+| `--limit` | `int` | `50` | Show at most N results of the page (0 = all) |
+| `--page` | `int` | `1` | Result page (50 results per page) |
+| `--status` | `string` | — | Comma-separated statuses (published, on-approval, withdrawn, historical); default: all |
+| `-t, --tc` | `string` | — | Technical body: TBID or name (see 'standards bodies') |
+| `--type` | `string` | — | Deliverable type: TS, TR, EN, EG, ES, GS, … |
+
 ## `tc`
 
 Work with ETSI technical committees (TCs).
@@ -1340,6 +1431,31 @@ etsi-portal-tool wi list -t 275
 | Flag | Type | Default | Description |
 | ---- | ---- | ------- | ----------- |
 | `-h, --help` | `bool` | — | help for workitems |
+
+### `workitems draft`
+
+Download the editable Word source (the draft) of a work item.
+
+The source sits behind the ETSI portal login, so a session is required
+('auth login'). Take the id from the WKI-ID column of 'workitems list'.
+
+Usage: `etsi-portal-tool workitems draft <WKI-ID> [flags]`
+
+Aliases: `draft, word, source`
+
+Examples:
+
+```text
+etsi-portal-tool workitems draft 78260
+etsi-portal-tool workitems draft 78260 --out ./drafts --overwrite
+```
+
+| Flag | Type | Default | Description |
+| ---- | ---- | ------- | ----------- |
+| `-h, --help` | `bool` | — | help for draft |
+| `--json` | `bool` | — | Print the saved path as JSON |
+| `-o, --out` | `string` | `.` | Directory to save the file in |
+| `--overwrite` | `bool` | — | Fetch again when the file is already there |
 
 ### `workitems list`
 

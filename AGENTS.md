@@ -107,7 +107,7 @@ docs unchanged, but the DOX pass still must happen.
 | `internal/secretspec/AGENTS.md` | `internal/secretspec/` | SecretSpec Go SDK wrapper (credential resolution; build tag `embed_lib`)            |
 | `internal/session/AGENTS.md`    | `internal/session/`    | Persistent SSO cookie session per profile (portal + docbox scope)                   |
 | `internal/vault/AGENTS.md`      | `internal/vault/`      | Argon2id + AES-256-GCM encrypted credential vault (fallback source)                 |
-| `internal/portal/AGENTS.md`     | `internal/portal/`     | High-level portal REST API + HTML scraping (meetings, TDocs, work items)            |
+| `internal/portal/AGENTS.md`     | `internal/portal/`     | High-level portal REST API + HTML scraping (meetings, TDocs, work items, standards)            |
 | `internal/web/AGENTS.md`        | `internal/web/`        | Local web GUI (M4): Chi + html/template + HTMX, PWA for Android/iOS                 |
 | `internal/mcp/AGENTS.md`        | `internal/mcp/`        | MCP stdio server exposing portal ops as typed agent tools (zero-dep JSON-RPC)        |
 | `internal/version/AGENTS.md`    | `internal/version/`    | Release version constant; bumped only by `mise run release`                          |
