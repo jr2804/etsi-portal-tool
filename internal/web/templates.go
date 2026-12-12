@@ -72,7 +72,7 @@ func loadTemplates() (*templates, error) {
 	}
 
 	// Sanity check: required pages must all be present.
-	for _, must := range []string{"login", "tc", "meetings", "meeting_detail", "tdoc_manage", "vault", "search", "about", "error", "offline"} {
+	for _, must := range []string{"login", "tc", "meetings", "meeting_detail", "tdoc_manage", "vault", "search", "standards", "about", "error", "offline"} {
 		if _, ok := t.pages[must]; !ok {
 			return nil, fmt.Errorf("missing required template page: %s", must)
 		}

@@ -33,6 +33,7 @@
                 <li><a href="/tc">Committees</a></li>
                 <li><a href="/meetings">Meetings</a></li>
                 <li><a href="/search">Search</a></li>
+                <li><a href="/standards">Standards</a></li>
                 {{ if .User -}}
                 <li>
                     <details role="list" dir="rtl">
@@ -72,6 +73,9 @@
         </a>
         <a href="/search" {{ if eq .Active "search" }}aria-current="page"{{ end }}>
             <span aria-hidden="true">🔍</span><span>Search</span>
+        </a>
+        <a href="/standards" {{ if eq .Active "standards" }}aria-current="page"{{ end }}>
+            <span aria-hidden="true">📚</span><span>Standards</span>
         </a>
         <a href="/about" {{ if eq .Active "about" }}aria-current="page"{{ end }}>
             <span aria-hidden="true">ℹ️</span><span>About</span>

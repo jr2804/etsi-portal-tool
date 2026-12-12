@@ -68,8 +68,11 @@ type Server struct {
 	log           *slog.Logger
 	loginFn       LoginFunc // injected by SetLoginFunc; may be nil
 	vaultFns      VaultCallbacks
-	searchFn      SearchFunc // injected by SetSearchFunc; nil = the portal client's search
-	preAuthedUser string     // set by SetPreAuthenticated when boot-time auth succeeded
+	searchFn      SearchFunc      // injected by SetSearchFunc; nil = the portal client's search
+	specFn        SpecSearchFunc  // injected by SetSpecSearchFunc; nil = the portal client's search
+	specFiltersFn SpecFiltersFunc // injected by SetSpecFiltersFunc; nil = the portal client's vocabulary
+	draftFn       DraftFunc       // injected by SetDraftFunc; nil = the portal client's download
+	preAuthedUser string          // set by SetPreAuthenticated when boot-time auth succeeded
 }
 
 // New constructs a Server. The portal.Client must be non-nil; it provides the
@@ -213,6 +216,9 @@ func (s *Server) Handler() http.Handler {
 			r.Get("/download/{uid}", s.handleDownload)
 			r.Get("/search", s.handleSearch)
 			r.Get("/search/partials/results", s.handleSearchPartial)
+			r.Get("/standards", s.handleStandards)
+			r.Get("/standards/partials/results", s.handleStandardsPartial)
+			r.Get("/standards/draft/{wki}", s.handleWorkItemDraft)
 		})
 	})
 

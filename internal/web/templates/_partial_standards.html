@@ -1,0 +1,52 @@
+{{ define "standards_results" -}}
+<div id="standards-results">
+{{ if not .Searched -}}
+<article>Enter a term to search ETSI deliverables by title or number. Every hit's WKI-ID opens its Word draft (members).</article>
+{{- else if .SearchFailure -}}
+<article class="error">
+    <p>The standards search failed:</p>
+    <pre>{{ .SearchFailure }}</pre>
+    <p>The ETSI server may be unreachable. Retry later.</p>
+</article>
+{{- else if .Result.Specs -}}
+<p>
+    <strong>{{ .Result.Total }}</strong> match{{ if ne .Result.Total 1 }}es{{ end }} for
+    <q>{{ .Query }}</q>{{ if .TB }} in {{ .TB }}{{ end }}
+    {{- if gt .Result.Pages 1 }} · page {{ .Result.Page }} of {{ .Result.Pages }}{{ end }}
+</p>
+<figure>
+    <table role="grid">
+        <thead>
+            <tr>
+                <th scope="col">Deliverable</th>
+                <th scope="col">Title</th>
+                <th scope="col">Status</th>
+                <th scope="col">Body</th>
+                <th scope="col">WI reference</th>
+                <th scope="col">WKI-ID</th>
+                <th scope="col"><span class="visually-hidden">Files</span></th>
+            </tr>
+        </thead>
+        <tbody>
+            {{ range .Result.Specs -}}
+            <tr>
+                <td><small>{{ .Deliverable }}</small></td>
+                <td>{{ .Title }}</td>
+                <td><small>{{ .Status }}</small></td>
+                <td><small>{{ .Body }}</small></td>
+                <td><small>{{ .Reference }}</small></td>
+                <td><small>{{ .WKIID }}</small></td>
+                <td>
+                    {{ if .PDFURL }}<a href="{{ .PDFURL }}">PDF</a>{{ end }}
+                    {{ if .PDFURL }} · {{ end }}<a href="/standards/draft/{{ .WKIID }}" aria-label="Download the Word draft of {{ .Deliverable }}">Draft</a>
+                </td>
+            </tr>
+            {{- end }}
+        </tbody>
+    </table>
+</figure>
+{{- else -}}
+<article>No standards match <q>{{ .Query }}</q>.</article>
+{{- end }}
+</div>
+{{- end }}
