@@ -7,6 +7,8 @@ package mcp
 import (
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -563,6 +565,125 @@ func Tools(d Deps) []Tool {
 			}),
 		},
 		{
+			Name:        "etsi_standards_search",
+			Description: "Search the ETSI standards catalogue (the data behind https://www.etsi.org/standards) by title or ETSI number: published deliverables and drafts on approval, each with deliverable, type, status, body, title, work-item reference, wki_id, PDF and archive URLs and word_url. 50 results to a page. Take the wki_id to etsi_workitem_draft for the member-only Word source. Public.",
+			InputSchema: obj(map[string]any{
+				"query":   prop("string", true, "Search term: title words or an ETSI number, e.g. \"eCall\" or \"103683\"."),
+				"tb":      prop("string", false, "Technical body: numeric TBID or name (e.g. \"520\" or \"MSG\"); see etsi_standards_bodies. Default: all."),
+				"type":    prop("string", false, "Deliverable type code: TS, TR, EN, EG, ES, GS, ..."),
+				"status":  map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "enum": []string{"published", "on-approval", "withdrawn", "historical"}, "description": "Statuses to keep. Default: all four."},
+				"current": prop("boolean", false, "Only the current version of each deliverable (default false)."),
+				"page":    prop("integer", false, "Result page, 1-based (default 1)."),
+				"limit":   prop("integer", false, "Maximum results to return from the page (default 50, 0 = all)."),
+			}),
+			Handler: withClient(false, func(raw json.RawMessage, pc *portal.Client) (string, error) {
+				var a struct {
+					Query   string   `json:"query"`
+					TB      string   `json:"tb"`
+					Type    string   `json:"type"`
+					Status  []string `json:"status"`
+					Current bool     `json:"current"`
+					Page    int      `json:"page"`
+					Limit   *int     `json:"limit"`
+				}
+				if err := parseArgs(raw, &a); err != nil {
+					return "", err
+				}
+				opts := portal.SpecOptions{Query: a.Query, Type: a.Type, Statuses: a.Status, CurrentOnly: a.Current, Page: a.Page}
+				if strings.TrimSpace(a.TB) != "" {
+					body, err := pc.Specs().ResolveBody(a.TB)
+					if err != nil {
+						return "", err
+					}
+					opts.TBID = body.ID
+				}
+				page, err := pc.Specs().SearchSpecs(opts)
+				if err != nil {
+					return "", err
+				}
+				truncated := false
+				if a.Limit != nil && *a.Limit > 0 && len(page.Specs) > *a.Limit {
+					page.Specs, truncated = page.Specs[:*a.Limit], true
+				}
+				return marshal(struct {
+					*portal.SpecPage
+					Truncated bool `json:"truncated"`
+				}{page, truncated})
+			}),
+		},
+		{
+			Name:        "etsi_standards_bodies",
+			Description: "List the technical bodies the standards search can filter by (TBID and name): the vocabulary for the tb argument of etsi_standards_search. Public.",
+			InputSchema: obj(map[string]any{
+				"term": prop("string", false, "Keep only bodies whose name contains this text (case-insensitive)."),
+			}),
+			Handler: withClient(false, func(raw json.RawMessage, pc *portal.Client) (string, error) {
+				var a struct {
+					Term string `json:"term"`
+				}
+				if err := parseArgs(raw, &a); err != nil {
+					return "", err
+				}
+				filters, err := pc.Specs().Filters()
+				if err != nil {
+					return "", err
+				}
+				bodies := filters.Bodies
+				if term := strings.ToLower(strings.TrimSpace(a.Term)); term != "" {
+					bodies = bodies[:0]
+					for _, b := range filters.Bodies {
+						if strings.Contains(strings.ToLower(b.Name), term) {
+							bodies = append(bodies, b)
+						}
+					}
+				}
+				return marshal(bodies)
+			}),
+		},
+		{
+			Name:        "etsi_workitem_draft",
+			Description: "Download the member-only editable Word source (the draft) of a work item from the ETSI portal. Requires login (members, NSOs, STF members, rapporteurs, ETSI staff). Saved under <cache>/drafts/ unless output gives a file path; an existing file is kept unless refresh is set. Returns wki_id, file_path, file_name, file_size, cached. Not mutating on the portal.",
+			InputSchema: obj(map[string]any{
+				"wki_id":  prop("string", true, "Work item id, e.g. 63498 (from etsi_standards_search or etsi_workitems)."),
+				"output":  prop("string", false, "Explicit file path to save to (default: the download cache, drafts/ folder)."),
+				"refresh": prop("boolean", false, "Fetch again when the file is already there (default false)."),
+			}),
+			Handler: withClient(true, func(raw json.RawMessage, pc *portal.Client) (string, error) {
+				var a struct {
+					WKIID   string `json:"wki_id"`
+					Output  string `json:"output"`
+					Refresh bool   `json:"refresh"`
+				}
+				if err := parseArgs(raw, &a); err != nil {
+					return "", err
+				}
+				body, name, err := pc.WorkItems().DownloadWordSource(a.WKIID)
+				if err != nil {
+					return "", err
+				}
+				dest := strings.TrimSpace(a.Output)
+				if dest == "" {
+					cacheRoot, err := d.resolveCacheRoot()
+					if err != nil {
+						return "", fmt.Errorf("resolving cache directory: %w", err)
+					}
+					dest = filepath.Join(cacheRoot, "drafts", name)
+				}
+				res := draftResult{WKIID: a.WKIID, FilePath: dest, FileName: filepath.Base(dest), FileSize: len(body)}
+				if info, err := os.Stat(dest); err == nil && !a.Refresh {
+					res.Cached, res.FileSize = true, int(info.Size())
+					return marshal(res)
+				}
+				if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+					return "", fmt.Errorf("creating %s: %w", filepath.Dir(dest), err)
+				}
+				if err := os.WriteFile(dest, body, 0o644); err != nil {
+					return "", fmt.Errorf("writing %s: %w", dest, err)
+				}
+				return marshal(res)
+			}),
+		},
+		{
 			Name:        "etsi_workitems",
 			Description: "List work items (ETSI Work Programme) for one committee: code, title, version, status, next status, rapporteur, sub-committee. Requires login.",
 			InputSchema: obj(map[string]any{
@@ -876,6 +997,15 @@ func marshal(v any) (string, error) {
 		return "", err
 	}
 	return string(b), nil
+}
+
+// draftResult is the JSON shape of etsi_workitem_draft.
+type draftResult struct {
+	WKIID    string `json:"wki_id"`
+	FilePath string `json:"file_path"`
+	FileName string `json:"file_name"`
+	FileSize int    `json:"file_size"`
+	Cached   bool   `json:"cached"`
 }
 
 // defaultSearchLimit caps etsi_documents_search results when limit is unset.

@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -146,6 +147,21 @@ func newStubDeps(t *testing.T) *stubDeps {
 		meetingsSvc + "/GetPermissions": func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			fmt.Fprint(w, `["CREATE_MEETING"]`)
+		},
+		"/custom/standardssearch/data.php": func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			fmt.Fprintf(w, `[{"total_count":"1","wki_id":"63498","TITLE":"eCall test","WKI_REFERENCE":"RTS/MSG-001132",
+				"EDSpathname":"etsi_ts/103600_103699/103683/02.01.01_60/","EDSPDFfilename":"ts_103683v020101p.pdf","EDSARCfilename":"",
+				"ETSI_DELIVERABLE":"ETSI TS 103 683 V2.1.1 (2023-02)","STATUS_CODE":"12","ACTION_TYPE":"PU","IsCurrent":"1","superseded":"0","TB":"MSG"}]`)
+		},
+		"/custom/standardssearch/standardssearch.php": func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			fmt.Fprint(w, `{"keywords":[],"stdTypes":[{"name":"ETSI Standard","type":"ES"}],"tbs":[{"tb_title":"MSG - Mobile Standards Group","tb_id":"520"}]}`)
+		},
+		"/webapp/workprogram/LogonRedirection.asp": func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/octet-stream")
+			w.Header().Set("Content-Disposition", `attachment; filename="ts_103683v020101a.docx"`)
+			fmt.Fprint(w, "PK\x03\x04draft")
 		},
 		"/ngppapp/ContributionUpload.aspx": func(w http.ResponseWriter, r *http.Request) {
 			switch {
@@ -384,6 +400,9 @@ var knownTools = []string{
 	"etsi_tdoc_show",
 	"etsi_workitems",
 	"etsi_workitem_show",
+	"etsi_standards_search",
+	"etsi_standards_bodies",
+	"etsi_workitem_draft",
 	"etsi_register_list",
 }
 
@@ -469,7 +488,9 @@ func TestPublicToolsDoNotEnsureSession(t *testing.T) {
 		{"etsi_tdoc_list", `{"meeting_id":1}`, false},
 		{"etsi_tdoc_get", `{"uid":"S4-260123"}`, true}, // stub row is STQ(26)082029 → UID mismatch
 		{"etsi_documents_search", `{"query":"title","committees":["STQ"]}`, false},
-		{"etsi_workitem_show", `{"wki_id":"78260"}`, false}, // report page is public: no session needed
+		{"etsi_workitem_show", `{"wki_id":"78260"}`, false},   // report page is public: no session needed
+		{"etsi_standards_search", `{"query":"eCall"}`, false}, // public standards catalogue
+		{"etsi_standards_bodies", `{}`, false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1119,5 +1140,83 @@ func TestDocumentsSearchRejectsBadArguments(t *testing.T) {
 		if _, err := tool.Handler(json.RawMessage(args)); err == nil {
 			t.Errorf("args %s: want an error", args)
 		}
+	}
+}
+
+func TestStandardsSearchResolvesBodyAndTruncates(t *testing.T) {
+	d := newStubDeps(t)
+	tool := toolByName(t, d.registry(), "etsi_standards_search")
+	out, err := tool.Handler(json.RawMessage(`{"query":"eCall","tb":"MSG","type":"ts","status":["published"],"limit":0}`))
+	if err != nil {
+		t.Fatalf("handler: %v", err)
+	}
+	var got struct {
+		Total     int              `json:"total"`
+		Specs     []map[string]any `json:"specs"`
+		Truncated bool             `json:"truncated"`
+	}
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("output is not JSON: %v\n%s", err, out)
+	}
+	if got.Total != 1 || len(got.Specs) != 1 || got.Truncated {
+		t.Fatalf("total=%d specs=%d truncated=%v", got.Total, len(got.Specs), got.Truncated)
+	}
+	if got.Specs[0]["wki_id"] != "63498" || got.Specs[0]["status"] != "Published" || got.Specs[0]["type"] != "TS" {
+		t.Fatalf("spec = %v", got.Specs[0])
+	}
+	if got.Specs[0]["pdf_url"] != "https://www.etsi.org/deliver/etsi_ts/103600_103699/103683/02.01.01_60/ts_103683v020101p.pdf" {
+		t.Fatalf("pdf_url = %v", got.Specs[0]["pdf_url"])
+	}
+	for _, args := range []string{`{"query":"x","tb":"NOSUCH"}`, `{"query":"x","status":["draft"]}`, `not json`} {
+		if _, err := tool.Handler(json.RawMessage(args)); err == nil {
+			t.Errorf("args %s: want an error", args)
+		}
+	}
+}
+
+func TestStandardsBodiesFilter(t *testing.T) {
+	d := newStubDeps(t)
+	tool := toolByName(t, d.registry(), "etsi_standards_bodies")
+	out, err := tool.Handler(json.RawMessage(`{"term":"mobile"}`))
+	if err != nil {
+		t.Fatalf("handler: %v", err)
+	}
+	if !strings.Contains(out, `"id":520`) {
+		t.Fatalf("bodies = %s", out)
+	}
+}
+
+func TestWorkitemDraftSavesToCacheAndKeepsExisting(t *testing.T) {
+	d := newStubDeps(t)
+	tool := toolByName(t, d.registry(), "etsi_workitem_draft")
+	out, err := tool.Handler(json.RawMessage(`{"wki_id":"63498"}`))
+	if err != nil {
+		t.Fatalf("handler: %v", err)
+	}
+	var res struct {
+		FilePath string `json:"file_path"`
+		Cached   bool   `json:"cached"`
+		Bytes    int    `json:"file_size"`
+	}
+	if err := json.Unmarshal([]byte(out), &res); err != nil {
+		t.Fatalf("output is not JSON: %v\n%s", err, out)
+	}
+	if d.ensureCalls != 1 || res.Cached || !strings.HasSuffix(res.FilePath, "/drafts/ts_103683v020101a.docx") {
+		t.Fatalf("ensureCalls=%d res=%+v", d.ensureCalls, res)
+	}
+	if _, err := os.Stat(res.FilePath); err != nil {
+		t.Fatalf("draft not written: %v", err)
+	}
+	// The stub hands out a fresh cache root per client, so the hit is proven
+	// with an explicit output path: the file is there, so it is kept.
+	dest := filepath.Join(t.TempDir(), "out.docx")
+	_ = os.WriteFile(dest, []byte("old"), 0o644)
+	out, _ = tool.Handler(json.RawMessage(`{"wki_id":"63498","output":` + strconv.Quote(dest) + `}`))
+	if !strings.Contains(out, `"cached":true`) || !strings.Contains(out, `"file_size":3`) {
+		t.Fatalf("existing file = %s", out)
+	}
+	out, _ = tool.Handler(json.RawMessage(`{"wki_id":"63498","output":` + strconv.Quote(dest) + `,"refresh":true}`))
+	if !strings.Contains(out, `"cached":false`) || !strings.Contains(out, `"file_size":9`) {
+		t.Fatalf("refresh = %s", out)
 	}
 }
